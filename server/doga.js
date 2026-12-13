@@ -96,10 +96,11 @@ async function basla(pool, playerId, tip, urunId) {
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
     const bitis = new Date(Date.now() + gun * saat * 60 * 60 * 1000);
 
+    // Balık tutmada araç yoktur; arac_id NULL kalır (kısıt buna izin verir)
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,$4,0,$5) RETURNING id, bitis`,
-      [playerId, tip, cikti, arac || 'el', bitis]);
+      [playerId, tip, cikti, arac, bitis]);
     const ad = tip === 'odun' ? 'Odun kesme' : tip === 'maden' ? 'Maden çıkarma' : 'Balık tutma';
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, ad]);
