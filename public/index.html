@@ -84,10 +84,11 @@
   <section id="sayfaDoga" class="sayfa" hidden>
     <h2>Doğa — <span id="dogaYer"></span></h2>
     <p class="bos" id="dogaBilgi"></p>
-    <div class="satir">
+    <div class="satir" id="dogaDugmeler">
       <button id="balikBtn">Balık tut (1 iş günü)</button>
       <button id="odunBtn">Odun kes (1 iş günü)</button>
     </div>
+    <p class="bos" id="dogaYok"></p>
     <div id="madenKutu"></div>
     <p class="hata" id="hataDoga"></p>
     <div id="dogaCalisma"></div>
@@ -335,6 +336,15 @@ async function dogaYukle() {
     $('#hataDoga').textContent = 'Yoldasın; seyahat bitmeden iş yapamazsın.';
   } else {
     $('#hataDoga').textContent = '';
+  }
+
+  // Yalnızca bulunduğun beyliğin yapabildiği işler görünür.
+  // Karasu'da balık, Yeşilova'da odun; diğer beyliğin düğmesi hiç çıkmaz.
+  const balikBtn = $('#balikBtn'), odunBtn = $('#odunBtn');
+  balikBtn.hidden = !v.deniz;
+  odunBtn.hidden = !v.orman;
+  if (!v.deniz && !v.orman && !v.madenler.length) {
+    $('#dogaCalisma').innerHTML = '<p class="bos">Bu beyliğin doğal kaynağı yok; burada yapabileceğin bir doğa işi bulunmuyor.</p>';
   }
 
   $('#madenKutu').innerHTML = v.madenler.length
