@@ -12,7 +12,7 @@
   <nav id="sekmeler" hidden>
     <button data-sayfa="karakter" class="aktif">Karakter</button>
     <button data-sayfa="harita">Harita</button>
-    <button data-sayfa="envanter">Envanter</button>
+    <button data-sayfa="cadir">Çadır</button>
     <button data-sayfa="doga">Doğa</button>
     <button data-sayfa="ilanlar">İş İlanları</button>
     <button data-sayfa="pazar">Pazar</button>
@@ -86,8 +86,12 @@
     <p class="hata" id="hataSeyahat"></p>
   </section>
 
-  <section id="sayfaEnvanter" class="sayfa" hidden>
-    <h2>Envanter</h2>
+  <section id="sayfaCadir" class="sayfa" hidden>
+    <h2>Çadır</h2>
+    <div id="cadirDurum"></div>
+    <p class="hata" id="hataDepo"></p>
+
+    <h3>Yanındaki ürünler</h3>
     <div class="cubuk"><div id="envDoluluk"></div></div>
     <p class="etiket" id="envYazi"></p>
     <div id="envListe"></div>
@@ -95,10 +99,6 @@
     <p class="bos">Yalnızca elinde olan ürünler görünür. Ye: yiyeceklerde çıkar.
       Sat: birim fiyat 1-20 akçe arasıdır, elinde birden fazla varsa adet seçersin.
       Eve bırak: çadırına koyar (çadır kurulu olmalı).</p>
-
-    <h3>Çadır ve Depo</h3>
-    <div id="cadirDurum"></div>
-    <p class="hata" id="hataDepo"></p>
   </section>
 
   <section id="sayfaDoga" class="sayfa" hidden>
@@ -226,7 +226,7 @@ function sayfaAc(ad) {
   $('#sayfa' + ad[0].toUpperCase() + ad.slice(1)).hidden = false;
   if (ad === 'karakter') karakterYukle();
   if (ad === 'harita') haritaYukle();
-  if (ad === 'envanter') envanterYukle();
+  if (ad === 'cadir') envanterYukle();
   if (ad === 'doga') dogaYukle();
   if (ad === 'ilanlar') ilanYukle();
   if (ad === 'pazar') pazarYukle();
@@ -370,6 +370,25 @@ function buradaBulunduguKendiMi() {
 // --- ENVANTER ---------------------------------------------------------------
 async function envanterYukle() {
   const v = await api('/envanter');
+  const d = await api('/depo');
+
+  // Üstte çadır ve depo durumu
+  $('#cadirDurum').innerHTML = d.kurulu
+    ? `<div class="kartlar">
+         <div class="kart"><span class="etiket">Çadırım</span><strong>Kurulu</strong></div>
+         <div class="kart"><span class="etiket">Bulunduğu beylik</span><strong>${d.cadir.beylik_ad}</strong></div>
+         <div class="kart"><span class="etiket">Depo</span><strong>${d.agirlik.toFixed(1)} / ${d.kapasite}</strong></div>
+       </div>
+       <div class="cubuk"><div style="width:${Math.min(100, d.doluluk)}%"></div></div>
+       ${d.urunler.length
+         ? '<table><tr><th>Depodaki ürün</th><th>Adet</th><th>Ağırlık</th><th></th></tr>' +
+           d.urunler.map(x => `<tr><td>${x.simge} ${x.ad}</td><td>${x.adet}</td>
+             <td>${x.toplam_agirlik}</td>
+             <td><button data-depoal="${x.item_id}">Yanıma al</button></td></tr>`).join('') + '</table>'
+         : '<p class="bos">Depo boş.</p>'}`
+    : `<p class="bos">Çadırın henüz kurulu değil. Yanındaki ürünler listesinden
+       "Çadırı kur" dersen ${d.kapasite} birimlik depo açılır.</p>`;
+
   $('#envDoluluk').style.width = Math.min(100, (v.agirlik / v.limit) * 100) + '%';
   $('#envYazi').textContent = `${v.agirlik.toFixed(1)} / ${v.limit} birim`;
 
