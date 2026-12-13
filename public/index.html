@@ -275,8 +275,11 @@ async function karakterYukle() {
 
   // --- ENVANTER: yalnızca üzerinde taşıdıkların (depodakiler burada görünmez) ---
   const s2 = v.satisSiniri || { min: 1, max: 20 };
-  $('#envDoluluk').style.width = Math.min(100, (v.envanter.agirlik / v.envanter.limit) * 100) + '%';
-  $('#envYazi').textContent = `${v.envanter.agirlik.toFixed(1)} / ${v.envanter.limit} birim`;
+  // Sunucudan gelen değer metin olabilir; sayıya çevirip yazıyoruz
+  const envAgirlik = Number(v.envanter.agirlik) || 0;
+  const envLimit = Number(v.envanter.limit) || 200;
+  $('#envDoluluk').style.width = Math.min(100, (envAgirlik / envLimit) * 100) + '%';
+  $('#envYazi').textContent = `${envAgirlik.toFixed(1)} / ${envLimit} birim`;
   $('#envListe').innerHTML = v.envanter.urunler.length
     ? '<table><tr><th>Ürün</th><th>Adet</th><th>Ağırlık</th><th>İşlem</th></tr>' +
       v.envanter.urunler.map(u => `<tr>
