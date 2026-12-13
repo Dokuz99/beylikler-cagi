@@ -60,7 +60,25 @@ async function register(pool, username, password, beylikId) {
       [username, hash, beylikId, akce]);
     const p = yeni[0];
 
-    // Başlangıç paketi: 2 ekmek ve çadır eşyası
+    // --- Başlangıç paketi: her yeni oyuncuya verilir ---
+    // Ürünler katalogda yoksa ekle
+    await c.query(
+      `INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
+         ('ekmek',  'Ekmek',       '🍞', 'yiyecek',  1),
+         ('balta',  'Demir Balta', '🪓', 'alet',     2),
+         ('kazma',  'Kazma',       '⛏️', 'alet',     2),
+         ('olta',   'Olta',        '🎣', 'alet',     1),
+         ('cadir_esya','Çadır',    '⛺', 'konut',  100)
+       ON CONFLICT (id) DO NOTHING`);
+
+    // Aletler: balta, kazma, olta — her biri 1 adet
+    await c.query(
+      `INSERT INTO inventory (player_id, item_id, qty)
+       SELECT $1, v.item_id, 1
+       FROM (VALUES ('balta'), ('kazma'), ('olta')) AS v(item_id)
+       ON CONFLICT (player_id, item_id) DO NOTHING`, [p.id]);
+
+    // Yiyecek ve konut
     let ekmek = 2;
     try {
       const { rows: e } = await c.query(
@@ -68,10 +86,6 @@ async function register(pool, username, password, beylikId) {
       if (e.length) ekmek = Number(String(e[0].value).replace(/^"|"$/g, '')) || 2;
     } catch { ekmek = 2; }
 
-    await c.query(
-      `INSERT INTO items (id, ad, simge, kategori, agirlik)
-       VALUES ('ekmek','Ekmek','🍞','yiyecek',1)
-       ON CONFLICT (id) DO NOTHING`);
     await c.query(
       `INSERT INTO inventory (player_id, item_id, qty) VALUES ($1,'ekmek',$2)
        ON CONFLICT (player_id, item_id) DO NOTHING`, [p.id, ekmek]);
