@@ -27,11 +27,16 @@ async function liste(pool, playerId) {
       `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
 
+    // Pazar yalnızca BULUNDUĞUN beyliğin ilanlarını gösterir.
+    // Ticaret yolu açılırsa o beyliklerin ilanları da eklenir.
+    const { rows: [yer] } = await c.query(
+      `SELECT COALESCE(bulundugu_beylik, beylik_id) AS yer_id FROM players WHERE id=$1`,
+      [playerId]);
     const { rows: yollar } = await c.query(
       `SELECT beylik_a, beylik_b FROM ticaret_yollari
-        WHERE acik = TRUE AND (beylik_a=$1 OR beylik_b=$1)`, [p.beylik_id]);
-    const erisilebilir = [p.beylik_id, ...yollar.map(y =>
-      y.beylik_a === p.beylik_id ? y.beylik_b : y.beylik_a)];
+        WHERE acik = TRUE AND (beylik_a=$1 OR beylik_b=$1)`, [yer.yer_id]);
+    const erisilebilir = [yer.yer_id, ...yollar.map(y =>
+      y.beylik_a === yer.yer_id ? y.beylik_b : y.beylik_a)];
 
     // Aynı ürün + aynı fiyat tek satırda toplanır; satıcı bilgisi gösterilmez.
     const { rows } = await c.query(
@@ -53,7 +58,7 @@ async function liste(pool, playerId) {
     const beylikEnvanter = await inv.beylikListele(c, p.beylik_id);
 
     return { satirlar: rows, ilanlarim: benim.rows, ortak: await ortakMi(c),
-      beylik_id: p.beylik_id, erisilebilir, beylikEnvanter };
+      beylik_id: yer.yer_id, erisilebilir, beylikEnvanter };
   } finally { c.release(); }
 }
 
@@ -111,12 +116,16 @@ async function al(pool, playerId, itemId, fiyat, adet) {
       `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [tutar, playerId]);
     if (!rowCount) throw new Error('Yeterli akçen yok');
 
+    // Yalnızca bulunduğun beyliğin ilanlarından alınabilir
+    const { rows: [yer] } = await c.query(
+      `SELECT COALESCE(bulundugu_beylik, beylik_id) AS yer_id FROM players WHERE id=$1`,
+      [playerId]);
     const { rows } = await c.query(
       `SELECT id, satici, player_id, beylik_id, adet FROM pazar
         WHERE beylik_id=$1 AND item_id=$2 AND fiyat=$3 AND adet > 0
           AND NOT (satici='oyuncu' AND player_id=$4)
         ORDER BY random() FOR UPDATE`,
-      [p.beylik_id, itemId, fiyat, playerId]);
+      [yer.yer_id, itemId, fiyat, playerId]);
 
     const toplam = rows.reduce((s, r) => s + Number(r.adet), 0);
     if (toplam < adet)

@@ -149,12 +149,8 @@
 
   <section id="sayfaPazar" class="sayfa" hidden>
     <h2>Pazar — <span id="pazarYer"></span></h2>
-    <p class="bos">Pazar şimdilik yalnızca kendi beyliğinde çalışır. Beylikler arası ticaret,
-      ticaret yolları açıldığında başlayacak.</p>
-    <div class="satir">
-      <button id="pazarDoldur">Pazarı doldur (ekmek, balta, kazma, olta)</button>
-    </div>
-    <p class="hata" id="hataDoldur"></p>
+    <p class="bos">Pazar yalnızca bulunduğun beyliğin ilanlarını gösterir. Beylikler arası
+      ticaret, ticaret yolları açıldığında başlayacak.</p>
     <div id="pazarListe"></div>
     <p class="bos">Ürününü satmak için Karakter sekmesindeki envanter listesinden "Sat" düğmesini kullan.
       Birim fiyat 1-20 akçe arasıdır; aynı ürün ve aynı fiyattaki ilanlar tek satırda toplanır.</p>
@@ -712,17 +708,6 @@ async function pazarYukle() {
     } catch (e) { alert(e.message); }
   });
 }
-
-// Pazarı doldur: ekmek, balta, kazma, olta her beyliğin pazarına girer
-$('#pazarDoldur').onclick = async () => {
-  $('#hataDoldur').textContent = '';
-  try {
-    const out = await api('/pazar/doldur', { method: 'POST' });
-    $('#hataDoldur').textContent =
-      out.eklenen > 0 ? `Eklenen satır: ${out.eklenen}` : 'Kayıtlar zaten vardı; pazar dolu.';
-    await pazarYukle();
-  } catch (e) { $('#hataDoldur').textContent = e.message; }
-};
 
 // Satış artık Karakter sekmesindeki envanter listesinden yapılır;
 // pazar sekmesindeki eski "Satışa koy" formu kaldırıldı.
