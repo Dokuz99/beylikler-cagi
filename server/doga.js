@@ -93,7 +93,7 @@ async function basla(pool, playerId, tip, urunId) {
       `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, arac]);
     if (!a || Number(a.qty) < 1) {
       const adlar = { balta: 'balta', kazma: 'kazma', olta: 'olta' };
-      throw new Error(`${adlar[arac]} gerekir. Pazarda ${arac} satılıyor (10 akçe).`);
+      throw new Error(`${adlar[arac]} gerekir`);
     }
 
     const gun = sayi(duz(await ayar(c, 'is_sure_gun', 1)));
