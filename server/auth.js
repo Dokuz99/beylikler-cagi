@@ -51,10 +51,32 @@ async function register(pool, username, password, beylikId) {
        RETURNING id, username, beylik_id, akce, guc, zeka, karizma`, [username, hash, beylikId]);
     const p = yeni[0];
 
-    // Başlangıç: çadır eşyası ve isteğe bağlı ürünler
+    // Başlangıç: çadır eşyası
     await c.query(
       `INSERT INTO inventory (player_id, item_id, qty) VALUES ($1,'cadir_esya',1)
        ON CONFLICT (player_id, item_id) DO NOTHING`, [p.id]);
+
+    // Yeni oyuncu için pazarda satışa hazır temel ürünler:
+    // ekmek, balta, kazma, olta — her biri 10 akçe, 1 adet.
+    try {
+      await c.query(
+        `INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
+           ('ekmek','Ekmek','🍞','yiyecek',1),
+           ('balta','Demir Balta','🪓','alet',2),
+           ('kazma','Kazma','⛏️','alet',2),
+           ('olta','Olta','🎣','alet',1)
+         ON CONFLICT (id) DO NOTHING`);
+      await c.query(
+        `INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
+         SELECT $1, 'beylik', v.item_id, 10, 1
+         FROM (VALUES ('ekmek'),('balta'),('kazma'),('olta')) AS v(item_id)
+         WHERE NOT EXISTS (
+           SELECT 1 FROM pazar p
+            WHERE p.beylik_id=$1 AND p.satici='beylik' AND p.item_id=v.item_id)`,
+        [beylikId]);
+    } catch (e) {
+      console.error('Pazar başlangıç ürünleri eklenemedi:', e.message);
+    }
 
     return { player: p, token: token(p) };
   });
