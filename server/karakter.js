@@ -28,19 +28,31 @@ async function durum(pool, playerId) {
     if (!p) throw new Error('Oyuncu bulunamadı');
     const a = await ayarlar(c);
 
+    // Yemekler: yalnızca elinde olanlar (etki sütunları arayüzde gösterilmez)
     const { rows: yemekler } = await c.query(
-      `SELECT i.id, i.ad, i.simge, y.karin, y.guc, y.zeka, y.karizma,
-              COALESCE(inv.qty,0) AS elde
+      `SELECT i.id, i.ad, i.simge, inv.qty AS elde
          FROM yemek_etkileri y
          JOIN items i ON i.id = y.item_id
-         LEFT JOIN inventory inv ON inv.item_id = i.id AND inv.player_id = $1
-        ORDER BY (COALESCE(inv.qty,0) > 0) DESC, i.ad`, [playerId]);
+         JOIN inventory inv ON inv.item_id = i.id AND inv.player_id = $1
+        WHERE inv.qty > 0
+        ORDER BY i.ad`, [playerId]);
+
+    // Üzerinde taşıdığı ürünler (depodakiler burada görünmez)
+    const { rows: urunler } = await c.query(
+      `SELECT i.item_id, it.ad, it.simge, it.kategori, it.agirlik, i.qty,
+              ROUND(i.qty * it.agirlik, 2) AS toplam_agirlik
+         FROM inventory i JOIN items it ON it.id = i.item_id
+        WHERE i.player_id=$1
+        ORDER BY it.kategori, it.ad`, [playerId]);
+    const yemekIdler = new Set(yemekler.map(y => y.id));
 
     const { rows: [agirlik] } = await c.query(
       `SELECT COALESCE(SUM(i.qty * it.agirlik),0) AS w
          FROM inventory i JOIN items it ON it.id = i.item_id
         WHERE i.player_id=$1`, [playerId]);
     const envanterLimit = sayi(duz(await ayar(c, 'envanter_limit', 200)));
+    const { rows: cadir } = await c.query(
+      `SELECT 1 FROM cadirlar WHERE player_id=$1`, [playerId]);
 
     return {
       karakter: {
@@ -52,7 +64,15 @@ async function durum(pool, playerId) {
         mesgul: p.busy_until && new Date(p.busy_until) > new Date() ? p.busy_reason : null
       },
       yemekler,
-      envanter: { agirlik, limit: envanterLimit },
+      envanter: {
+        urunler: urunler.map(u => ({
+          ...u,
+          yenilebilir: yemekIdler.has(u.item_id),
+          cadir_esya: u.item_id === 'cadir_esya'
+        })),
+        agirlik, limit: envanterLimit
+      },
+      cadirKurulu: cadir.length > 0,
       kurallar: a
     };
   } finally { c.release(); }
