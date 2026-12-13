@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beylikler Çağı</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Beylikler Çağı</h1>
+  <div id="sagUst">
+    <span id="oturumDurum"></span>
+    <span id="oturum"></span>
+  </div>
+</header>
+
+<main>
+  <section id="panelGiris" class="girisPaneli">
+    <h2>Giriş</h2>
+    <form id="formGiris">
+      <label>Kullanıcı adı <input name="username" autocomplete="username" required></label>
+      <label>Şifre <input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Giriş yap</button>
+    </form>
+    <p class="hata" id="hataGiris"></p>
+    <p class="bos">Hesabın yok mu? <button type="button" id="kayitGec" class="baglanti">Kayıt ol</button></p>
+  </section>
+
+  <section id="panelKayit" class="girisPaneli" hidden>
+    <h2>Kayıt ol</h2>
+    <form id="formKayit">
+      <label>Kullanıcı adı <input name="username" autocomplete="username" required></label>
+      <label>Şifre <input name="password" type="password" autocomplete="new-password" required></label>
+      <label>Beylik
+        <select name="beylikId" id="beylikSecim" required>
+          <option value="">Beylikler yükleniyor...</option>
+        </select>
+      </label>
+      <button type="submit">Kayıt ol</button>
+    </form>
+    <p class="hata" id="hataKayit"></p>
+    <p class="bos">Zaten hesabın var mı? <button type="button" id="girisGec" class="baglanti">Giriş yap</button></p>
+  </section>
+
+  <section id="sayfaKarakter" class="sayfa" hidden>
+    <h2 id="karakterAd"></h2>
+    <div class="kartlar">
+      <div class="kart"><span class="etiket">Beylik</span><strong id="k-beylik"></strong></div>
+      <div class="kart"><span class="etiket">Akçe</span><strong id="k-akce"></strong></div>
+      <div class="kart"><span class="etiket">Güç</span><strong id="k-guc"></strong></div>
+      <div class="kart"><span class="etiket">Zeka</span><strong id="k-zeka"></strong></div>
+      <div class="kart"><span class="etiket">Karizma</span><strong id="k-karizma"></strong></div>
+      <div class="kart"><span class="etiket">Saygınlık</span><strong id="k-sayginlik"></strong></div>
+    </div>
+    <div id="beylikOzet"></div>
+  </section>
+
+  <section id="sayfaBeylikler" class="sayfa" hidden>
+    <h2>Beylikler ve Doğa Yapısı</h2>
+    <div id="beylikListe"></div>
+  </section>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+
+function jeton() { return localStorage.getItem('jeton'); }
+function setJeton(t) { t ? localStorage.setItem('jeton', t) : localStorage.removeItem('jeton'); }
+
+async function api(yol, secenekler = {}) {
+  const r = await fetch('/api' + yol, {
+    ...secenekler,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(jeton() ? { Authorization: 'Bearer ' + jeton() } : {})
+    }
+  });
+  const veri = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(veri.hata || 'Bir hata oldu');
+  return veri;
+}
+
+// Paneller arası geçiş
+$('#kayitGec').onclick = () => { $('#panelGiris').hidden = true; $('#panelKayit').hidden = false; };
+$('#girisGec').onclick = () => { $('#panelKayit').hidden = true; $('#panelGiris').hidden = false; };
+
+function goster(oturumVar) {
+  $('#panelGiris').hidden = oturumVar;
+  $('#panelKayit').hidden = true;
+  if (!oturumVar) $('#panelGiris').hidden = false;
+  $('#sayfaKarakter').hidden = !oturumVar;
+  $('#sayfaBeylikler').hidden = !oturumVar;
+  $('#oturum').innerHTML = oturumVar ? '<button id="cikis">Çıkış</button>' : '';
+  if (oturumVar) $('#cikis').onclick = () => { setJeton(null); goster(false); };
+}
+
+async function karakterYukle() {
+  const { player } = await api('/ben');
+  $('#karakterAd').textContent = player.username;
+  $('#k-beylik').textContent = player.beylik;
+  $('#k-akce').textContent = player.akce;
+  $('#k-guc').textContent = player.guc;
+  $('#k-zeka').textContent = player.zeka;
+  $('#k-karizma').textContent = player.karizma;
+  $('#k-sayginlik').textContent = '%' + Number(player.sayginlik).toFixed(0);
+  $('#oturumDurum').textContent = player.beylik;
+  $('#beylikOzet').innerHTML = `<p class="bos">Beyliğin: ${player.beylik} —
+    deniz: ${player.kiyi ? 'var' : 'yok'}, orman: ${player.orman ? 'var' : 'yok'}.</p>`;
+}
+
+async function beylikleriYukle(deneme = 1) {
+  const kutu = $('#beylikSecim');
+  const zamanAsimi = new Promise((_, reddet) =>
+    setTimeout(() => reddet(new Error('istek zaman aşımı')), 8000));
+  try {
+    const veri = await Promise.race([api('/beylikler'), zamanAsimi]);
+    const beylikler = (veri && veri.beylikler) || [];
+    if (!beylikler.length) {
+      kutu.innerHTML = '<option value="">Beylik bulunamadı</option>';
+      return;
+    }
+    kutu.innerHTML = beylikler.map(b => `<option value="${b.id}">${b.ad}</option>`).join('');
+    $('#beylikListe').innerHTML = beylikler.map(b => `
+      <div class="beylikKart">
+        <h3 style="border-color:${b.renk}">${b.ad}</h3>
+        <p>${b.aciklama}</p>
+        <p class="bos">Oyuncu: ${b.oyuncu_sayisi} · Saygınlık: %${Number(b.sayginlik).toFixed(0)}</p>
+        <p><strong>Doğa yapısı:</strong>
+          deniz ${b.kiyi ? '✔' : '—'}, orman ${b.orman ? '✔' : '—'}</p>
+        <table><tr><th>Kaynak</th><th>Tür</th><th>Ürün</th><th>Günlük verim</th></tr>
+          ${b.dogal_kaynaklar.map(k => `<tr>
+            <td>${k.simge} ${k.ad}</td><td>${k.tip}</td><td>${k.urun_id}</td><td>${k.verim}</td>
+          </tr>`).join('')}
+        </table>
+      </div>`).join('');
+  } catch (e) {
+    if (deneme < 3) {
+      kutu.innerHTML = '<option value="">Yeniden deneniyor...</option>';
+      setTimeout(() => beylikleriYukle(deneme + 1), 1500);
+      return;
+    }
+    kutu.innerHTML = '<option value="">Liste yüklenemedi</option>';
+    $('#hataKayit').textContent = 'Beylik listesi yüklenemedi: ' + e.message;
+  }
+}
+
+$('#formGiris').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#hataGiris').textContent = '';
+  try {
+    const { token } = await api('/giris', { method: 'POST',
+      body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+    setJeton(token);
+    goster(true);
+    await karakterYukle();
+  } catch (err) { $('#hataGiris').textContent = err.message; }
+};
+
+$('#formKayit').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#hataKayit').textContent = '';
+  try {
+    const { token } = await api('/kayit', { method: 'POST',
+      body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+    setJeton(token);
+    goster(true);
+    await karakterYukle();
+  } catch (err) { $('#hataKayit').textContent = err.message; }
+};
+
+(async function basla() {
+  await beylikleriYukle();
+  if (!jeton()) return goster(false);
+  goster(true);
+  try { await karakterYukle(); }
+  catch { setJeton(null); goster(false); }
+})();
+</script>
+</body>
+</html>

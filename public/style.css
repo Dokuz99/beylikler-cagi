@@ -1,0 +1,64 @@
+:root {
+  --parsomen: #f3e6c8;
+  --kagit: #fbf3e2;
+  --kahve: #4a3722;
+  --altin: #b58b3c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: var(--kahve);
+  background: repeating-linear-gradient(45deg, #e9d9b6, #e9d9b6 12px, #e3d1ab 12px, #e3d1ab 24px);
+}
+header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 22px; background: var(--kahve); color: var(--parsomen);
+  border-bottom: 4px double var(--altin);
+}
+header h1 { margin: 0; font-size: 22px; letter-spacing: 2px; }
+#sagUst { display: flex; align-items: center; gap: 14px; }
+#oturumDurum { font-size: 14px; color: var(--altin); }
+main {
+  max-width: 900px; margin: 26px auto; padding: 0 18px;
+  display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+section {
+  background: var(--kagit); border: 2px solid var(--altin); border-radius: 6px;
+  padding: 18px; box-shadow: 3px 3px 0 rgba(74,55,34,.15);
+}
+section h2 { margin-top: 0; border-bottom: 1px solid var(--altin); padding-bottom: 6px; }
+.girisPaneli { max-width: 380px; margin: 0 auto; width: 100%; }
+.girisPaneli h2 { text-align: center; }
+.sayfa { grid-column: 1 / -1; }
+label { display: block; margin: 10px 0; font-size: 14px; }
+input, select {
+  width: 100%; padding: 8px; margin-top: 4px; font: inherit;
+  border: 1px solid var(--altin); border-radius: 4px; background: #fffdf7;
+}
+button {
+  font: inherit; padding: 9px 18px; cursor: pointer; color: var(--parsomen);
+  background: var(--kahve); border: 1px solid var(--altin); border-radius: 4px;
+}
+button:hover { background: var(--altin); color: var(--kahve); }
+.baglanti {
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: var(--altin); text-decoration: underline; font: inherit;
+}
+.hata { color: #8c2d1b; min-height: 20px; font-size: 14px; }
+.bos { color: #7a6a52; font-style: italic; font-size: 14px; }
+.kartlar { display: flex; flex-wrap: wrap; gap: 12px; }
+.kart {
+  flex: 1 1 110px; background: #fffdf7; border: 1px solid var(--altin);
+  border-radius: 6px; padding: 10px; text-align: center;
+}
+.kart .etiket { display: block; font-size: 12px; text-transform: uppercase; color: #7a6a52; }
+.kart strong { font-size: 20px; }
+.beylikKart {
+  background: #fffdf7; border: 1px solid var(--altin); border-radius: 6px;
+  padding: 14px; margin-bottom: 14px;
+}
+.beylikKart h3 { margin: 0 0 8px; border-bottom: 3px solid var(--altin); padding-bottom: 6px; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+th, td { text-align: left; padding: 7px; border-bottom: 1px solid #e0cfa8; font-size: 14px; }
+th { font-size: 12px; text-transform: uppercase; color: #7a6a52; }

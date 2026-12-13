@@ -1,14 +1,20 @@
-// BEYLİKLER ÇAĞI - 1. Adım: beylikler ve doğa yapısı
-// Bu sürümde oyun mantığı yok; beyliklerin ve doğal kaynakların
-// veritabanında hazır olmasını sağlar ve listeler.
+// BEYLİKLER ÇAĞI - Beylikler, doğa yapısı ve giriş
 const express = require('express');
 const { Pool } = require('pg');
 const fs = require('fs');
 const path = require('path');
+const auth = require('./auth');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
 app.use(express.json());
+
+// Giriş gerektirmeyen adresler
+const ACIK = new Set(['/api/kayit', '/api/giris', '/api/beylikler', '/api/urunler', '/api/ayarlar']);
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api') || ACIK.has(req.path)) return next();
+  return auth.requireAuth(req, res, next);
+});
 
 const wrap = fn => async (req, res) => {
   try { res.json(await fn(req)); }
@@ -17,50 +23,66 @@ const wrap = fn => async (req, res) => {
     res.status(400).json({ hata: e.message });
   }
 };
+const uid = r => r.user.id;
 
-// Beylikler: kendi özellikleri ve doğa yapısı ile birlikte
+// --- BEYLİKLER --------------------------------------------------------------
 app.get('/api/beylikler', wrap(async () => {
   const { rows: beylikler } = await pool.query(
     `SELECT id, ad, aciklama, kiyi, orman, sayginlik, hazine, renk, konum_x, konum_y
        FROM beyliks ORDER BY id`);
-
   for (const b of beylikler) {
     const { rows: kaynaklar } = await pool.query(
-      `SELECT tip, urun_id, verim, tukendi FROM kaynaklar
-        WHERE beylik_id=$1 ORDER BY tip, urun_id`, [b.id]);
-    const { rows: urunler } = await pool.query(
-      `SELECT i.id, i.ad, i.simge, i.kategori, i.agirlik
+      `SELECT k.tip, k.urun_id, k.verim, k.tukendi, i.ad, i.simge, i.kategori
          FROM kaynaklar k JOIN items i ON i.id = k.urun_id
-        WHERE k.beylik_id=$1 ORDER BY i.ad`, [b.id]);
-    b.dogal_kaynaklar = kaynaklar.map(k => ({
-      tip: k.tip, urun: k.urun_id, verim: k.verim, tukendi: k.tukendi
-    }));
-    b.uretilen_urunler = urunler;
+        WHERE k.beylik_id=$1 ORDER BY k.tip, i.ad`, [b.id]);
+    const { rows: oyuncu } = await pool.query(
+      `SELECT COUNT(*) AS n FROM players WHERE beylik_id=$1`, [b.id]);
+    b.dogal_kaynaklar = kaynaklar;
+    b.oyuncu_sayisi = Number(oyuncu[0].n);
     b.ozellikler = {
-      deniz: b.kiyi,          // balık tutulabilir
-      orman: b.orman,         // ağaç kesilebilir
+      deniz: b.kiyi,
+      orman: b.orman,
       madenler: kaynaklar.filter(k => k.tip === 'maden').map(k => k.urun_id)
     };
   }
-  return { beylikler, oyun: 'Beylikler Çağı', adim: 'beylikler ve doğa yapısı' };
+  return { beylikler, oyun: 'Beylikler Çağı' };
 }));
 
-// Ürün kataloğu
 app.get('/api/urunler', wrap(async () => ({
   urunler: (await pool.query(
     `SELECT id, ad, simge, kategori, agirlik FROM items ORDER BY kategori, ad`)).rows
 })));
 
-// Oyun ayarları
 app.get('/api/ayarlar', wrap(async () => ({
   ayarlar: (await pool.query(
     `SELECT key, value, note FROM game_config ORDER BY key`)).rows
 })));
 
-// Sağlık kontrolü
+// --- GİRİŞ / KAYIT ----------------------------------------------------------
+app.post('/api/kayit', wrap(async r => {
+  const { username, password, beylikId } = r.body;
+  return auth.register(pool, String(username || ''), String(password || ''), Number(beylikId));
+}));
+
+app.post('/api/giris', wrap(async r => {
+  const { username, password } = r.body;
+  return auth.login(pool, String(username || ''), String(password || ''));
+}));
+
+// Karakter: seçtiği beylik ve özellikleri
+app.get('/api/ben', wrap(async r => {
+  const { rows: [p] } = await pool.query(
+    `SELECT p.id, p.username, p.akce, p.guc, p.zeka, p.karizma, p.meslek,
+            b.id AS beylik_id, b.ad AS beylik, b.kiyi, b.orman, b.sayginlik, b.renk
+       FROM players p JOIN beyliks b ON b.id = p.beylik_id
+      WHERE p.id=$1`, [uid(r)]);
+  if (!p) throw new Error('Oyuncu bulunamadı');
+  return { player: p };
+}));
+
 app.get('/', (_req, res) => res.json({ durum: 'calisiyor', oyun: 'Beylikler Çağı' }));
 
-// --- Veritabanı kurulumu ---------------------------------------------------
+// --- VERİTABANI -------------------------------------------------------------
 async function kur() {
   if (!process.env.DATABASE_URL) {
     console.error('HATA: DATABASE_URL tanımlı değil. Railway > sunucu > Variables ekranında ekleyin.');
@@ -71,23 +93,23 @@ async function kur() {
     console.log('Veritabanı kurulu.');
   } else {
     for (const f of ['schema.sql', 'seed.sql']) {
-      const sql = fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8');
-      await pool.query(sql);
+      await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' çalıştırıldı.');
     }
   }
-  // Eksik beylik varsa tamamla (şema sonradan güncellenirse)
+  await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema_v2.sql'), 'utf8'));
+  console.log('schema_v2.sql uygulandı (oyuncular).');
+
   const { rows: sayi } = await pool.query(`SELECT COUNT(*) AS n FROM beyliks`);
   if (Number(sayi[0].n) < 3) {
-    const seed = fs.readFileSync(path.join(__dirname, '..', 'db', 'seed.sql'), 'utf8');
-    await pool.query(seed);
+    await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'seed.sql'), 'utf8'));
     console.log('Eksik beylikler tamamlandı.');
   }
   const { rows: son } = await pool.query(
-    `SELECT ad, kiyi, orman, sayginlik FROM beyliks ORDER BY id`);
+    `SELECT ad, kiyi, orman FROM beyliks ORDER BY id`);
   console.log('Beylikler: ' + son.map(b =>
     `${b.ad} (deniz:${b.kiyi ? 'var' : 'yok'}, orman:${b.orman ? 'var' : 'yok'})`).join(' | '));
-  console.log('Üç beylik ve doğa yapısı hazır.');
+  console.log('Üç beylik, doğa yapısı ve oyuncular hazır.');
 }
 
 const PORT = process.env.PORT || 3000;
