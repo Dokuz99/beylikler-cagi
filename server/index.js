@@ -10,6 +10,7 @@ const doga = require('./doga');
 const pazar = require('./pazar');
 const seyahat = require('./seyahat');
 const harita = require('./harita');
+const pazardoldur = require('./pazardoldur');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -112,6 +113,7 @@ app.post('/api/ilanlar/bitir', wrap(async r => isler.bitir(pool, uid(r), Number(
 
 // --- PAZAR ------------------------------------------------------------------
 app.get('/api/pazar', wrap(async r => pazar.liste(pool, uid(r))));
+app.post('/api/pazar/doldur', wrap(async r => pazardoldur.doldur(pool, uid(r))));
 app.post('/api/pazar/beylik-sat', wrap(async r => {
   const { itemId, fiyat, adet } = r.body;
   return pazar.beylikSat(pool, uid(r), String(itemId || ''), fiyat, adet);
