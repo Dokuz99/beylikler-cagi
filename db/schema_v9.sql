@@ -38,7 +38,7 @@ ON CONFLICT (beylik_id, item_id) DO NOTHING;
 
 INSERT INTO game_config (key, value, note) VALUES
  ('arac_baslangic_fiyat', '10', 'Pazarda balta, kazma ve oltanın başlangıç fiyatı'),
- ('balik_arac', 'olta', 'Balık tutmanın aracı'),
- ('odun_arac', 'balta', 'Odun kesmenin aracı'),
- ('maden_arac', 'kazma', 'Maden çıkarmanın aracı')
+ ('balik_arac', '"olta"', 'Balık tutmanın aracı'),
+ ('odun_arac', '"balta"', 'Odun kesmenin aracı'),
+ ('maden_arac', '"kazma"', 'Maden çıkarmanın aracı')
 ON CONFLICT (key) DO NOTHING;
