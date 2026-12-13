@@ -12,6 +12,8 @@ const seyahat = require('./seyahat');
 const harita = require('./harita');
 const pazardoldur = require('./pazardoldur');
 const karakter = require('./karakter');
+const depo = require('./depo');
+const envanterIslem = require('./envanter_islem');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -94,10 +96,25 @@ app.post('/api/karakter/ye', wrap(async r =>
 app.post('/api/karakter/gunsonu', wrap(async () => karakter.gunSonu(pool)));
 
 // --- ENVANTER ---------------------------------------------------------------
-app.get('/api/envanter', wrap(async r => {
-  const c = await pool.connect();
-  try { return await inv.listele(c, uid(r)); }
-  finally { c.release(); }
+// Envanter: yalnızca elinde olan ürünler, her birinin yapabilecekleri ile
+app.get('/api/envanter', wrap(async r => envanterIslem.liste(pool, uid(r))));
+
+// Ürün işlemleri: sat (1-20 akçe), eve bırak
+app.post('/api/envanter/sat', wrap(async r => {
+  const { itemId, fiyat, adet } = r.body;
+  return envanterIslem.sat(pool, uid(r), String(itemId || ''), fiyat, adet);
+}));
+app.post('/api/envanter/eve', wrap(async r => {
+  const { itemId, adet } = r.body;
+  return envanterIslem.eveBirak(pool, uid(r), String(itemId || ''), adet);
+}));
+
+// Çadır ve depo
+app.get('/api/depo', wrap(async r => depo.durum(pool, uid(r))));
+app.post('/api/depo/cadir', wrap(async r => depo.cadirKur(pool, uid(r))));
+app.post('/api/depo/al', wrap(async r => {
+  const { itemId, adet } = r.body;
+  return depo.depodanAl(pool, uid(r), String(itemId || ''), adet);
 }));
 
 // --- HARİTA VE SEYAHAT ------------------------------------------------------
@@ -162,7 +179,7 @@ async function kur() {
                    'schema_v10.sql', 'schema_v11.sql', 'schema_v12.sql',
                    'schema_v13.sql', 'schema_v14.sql', 'schema_v15.sql',
                    'schema_v16.sql', 'schema_v17.sql', 'schema_v18.sql',
-                   'schema_v19.sql', 'schema_v20.sql']) {
+                   'schema_v19.sql', 'schema_v20.sql', 'schema_v21.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');

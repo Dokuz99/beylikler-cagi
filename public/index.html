@@ -91,6 +91,14 @@
     <div class="cubuk"><div id="envDoluluk"></div></div>
     <p class="etiket" id="envYazi"></p>
     <div id="envListe"></div>
+    <p class="hata" id="hataIslem"></p>
+    <p class="bos">Yalnızca elinde olan ürünler görünür. Ye: yiyeceklerde çıkar.
+      Sat: birim fiyat 1-20 akçe arasıdır, elinde birden fazla varsa adet seçersin.
+      Eve bırak: çadırına koyar (çadır kurulu olmalı).</p>
+
+    <h3>Çadır ve Depo</h3>
+    <div id="cadirDurum"></div>
+    <p class="hata" id="hataDepo"></p>
   </section>
 
   <section id="sayfaDoga" class="sayfa" hidden>
@@ -364,11 +372,109 @@ async function envanterYukle() {
   const v = await api('/envanter');
   $('#envDoluluk').style.width = Math.min(100, (v.agirlik / v.limit) * 100) + '%';
   $('#envYazi').textContent = `${v.agirlik.toFixed(1)} / ${v.limit} birim`;
+
+  const s = v.satisSiniri || { min: 1, max: 20 };
+  // Yalnızca elinde olan ürünler listelenir (sunucu zaten öyle döndürüyor)
   $('#envListe').innerHTML = v.urunler.length
-    ? '<table><tr><th>Ürün</th><th>Adet</th><th>Ağırlık</th></tr>' +
-      v.urunler.map(u => `<tr><td>${u.simge} ${u.ad}</td><td>${u.qty}</td><td>${u.toplam_agirlik}</td></tr>`).join('') +
+    ? '<table><tr><th>Ürün</th><th>Adet</th><th>Ağırlık</th><th>İşlem</th></tr>' +
+      v.urunler.map(u => `<tr>
+        <td>${u.simge} ${u.ad}</td><td>${u.qty}</td><td>${u.toplam_agirlik}</td>
+        <td class="islemHucresi">
+          ${u.cadir_esya && !v.cadirKurulu ? `<button data-kur="1">Çadırı kur</button>` : ''}
+          ${u.yenilebilir ? `<button data-ye2="${u.item_id}">Ye</button>` : ''}
+          <button data-sat="${u.item_id}" data-adet="${u.qty}">Sat</button>
+          ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}
+        </td></tr>`).join('') +
       '</table>'
     : '<p class="bos">Envanterin boş.</p>';
+
+  // Çadır ve depo durumu
+  const d = await api('/depo');
+  $('#cadirDurum').innerHTML = d.kurulu
+    ? `<p><strong>Çadırın kurulu</strong> — ${d.cadir.beylik_ad} · Depo:
+        ${d.agirlik.toFixed(1)} / ${d.kapasite} birim (doluluk %${d.doluluk})</p>
+       ${d.urunler.length
+         ? '<table><tr><th>Depodaki ürün</th><th>Adet</th><th>Ağırlık</th><th></th></tr>' +
+           d.urunler.map(x => `<tr><td>${x.simge} ${x.ad}</td><td>${x.adet}</td>
+             <td>${x.toplam_agirlik}</td>
+             <td><button data-depoal="${x.item_id}">Envantere al</button></td></tr>`).join('') + '</table>'
+         : '<p class="bos">Depo boş.</p>'}`
+    : `<p class="bos">Çadırın henüz kurulu değil. Envanterindeki çadırı "Çadırı kur" ile kurarsan
+       ${d.kapasite} birimlik depo açılır.</p>`;
+
+  // --- Düğmeler ---
+  const b = (sel, fn) => $$(sel).forEach(x => x.onclick = fn);
+
+  b('[data-kur]', async () => {
+    try {
+      const out = await api('/depo/cadir', { method: 'POST' });
+      alert(`Çadır kuruldu: ${out.beylik}. Depo kapasitesi ${out.kapasite} birim.`);
+      await envanterYukle();
+    } catch (e) { $('#hataDepo').textContent = e.message; }
+  });
+
+  b('[data-ye2]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.ye2;
+    try {
+      const out = await api('/karakter/ye', { method: 'POST', body: JSON.stringify({ itemId }) });
+      alert(`${out.yedi} yedin. Karın: ${out.karin}/${out.limit}`);
+      await envanterYukle(); await karakterYukle();
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+
+  b('[data-sat]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.sat;
+    const elinde = Number(ev.currentTarget.dataset.adet);
+    const u = v.urunler.find(x => x.item_id === itemId);
+    const adetSor = elinde > 1
+      ? prompt(`${u.ad} — elinde ${elinde} adet var. Kaç adet satacaksın?`, '1')
+      : null;
+    if (elinde > 1 && adetSor === null) return;
+    const adet = elinde > 1 ? Number(adetSor) : 1;
+    if (!Number.isInteger(adet) || adet < 1 || adet > elinde) {
+      $('#hataIslem').textContent = `Geçersiz adet (1-${elinde} arası olmalı)`; return;
+    }
+    const fiyatSor = prompt(
+      `${u.ad} — birim fiyat kaç akçe? (${s.min}-${s.max} arası)`, String(s.min));
+    if (fiyatSor === null) return;
+    const fiyat = Number(fiyatSor);
+    if (!Number.isInteger(fiyat) || fiyat < s.min || fiyat > s.max) {
+      $('#hataIslem').textContent = `Fiyat ${s.min}-${s.max} akçe arasında olmalı`; return;
+    }
+    try {
+      const out = await api('/envanter/sat', { method: 'POST',
+        body: JSON.stringify({ itemId, fiyat, adet }) });
+      alert(`${out.adet} adet ${u.ad} pazara kondu, birim fiyat ${out.fiyat} akçe.`);
+      await envanterYukle(); await pazarYukle && null;
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+
+  b('[data-eve]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.eve;
+    const elinde = Number(ev.currentTarget.dataset.adet);
+    const u = v.urunler.find(x => x.item_id === itemId);
+    const adetSor = elinde > 1 ? prompt(`${u.ad} — kaç adet eve bırakacaksın?`, '1') : null;
+    if (elinde > 1 && adetSor === null) return;
+    const adet = elinde > 1 ? Number(adetSor) : 1;
+    if (!Number.isInteger(adet) || adet < 1 || adet > elinde) {
+      $('#hataIslem').textContent = `Geçersiz adet (1-${elinde} arası olmalı)`; return;
+    }
+    try {
+      const out = await api('/envanter/eve', { method: 'POST',
+        body: JSON.stringify({ itemId, adet }) });
+      alert(`${out.adet} adet ${u.ad} depoya bırakıldı. Depo: ${out.depo_agirlik.toFixed(1)}/${out.kapasite}`);
+      await envanterYukle();
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+
+  b('[data-depoal]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.depoal;
+    try {
+      const out = await api('/depo/al', { method: 'POST', body: JSON.stringify({ itemId, adet: 1 }) });
+      await envanterYukle();
+    } catch (e) { $('#hataDepo').textContent = e.message; }
+  });
+
   $('#satUrun').innerHTML = v.urunler
     .map(u => `<option value="${u.item_id}">${u.simge} ${u.ad} (${u.qty})</option>`).join('');
 }
