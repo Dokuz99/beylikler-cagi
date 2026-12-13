@@ -1,4 +1,4 @@
-// BEYLİKLER ÇAĞI - Beylikler, doğa, envanter, beylik işleri ve pazar
+// BEYLİKLER ÇAĞI - Ana sunucu: beylikler, doğa, seyahat, envanter, işler, pazar
 const express = require('express');
 const { Pool } = require('pg');
 const fs = require('fs');
@@ -8,12 +8,13 @@ const inv = require('./inventory');
 const isler = require('./isler');
 const doga = require('./doga');
 const pazar = require('./pazar');
+const seyahat = require('./seyahat');
+const harita = require('./harita');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
 app.use(express.json());
 
-// Giriş gerektirmeyen adresler
 const ACIK = new Set(['/api/kayit', '/api/giris', '/api/beylikler', '/api/urunler', '/api/ayarlar']);
 app.use((req, res, next) => {
   if (!req.path.startsWith('/api') || ACIK.has(req.path)) return next();
@@ -43,11 +44,8 @@ app.get('/api/beylikler', wrap(async () => {
       `SELECT COUNT(*) AS n FROM players WHERE beylik_id=$1`, [b.id]);
     b.dogal_kaynaklar = kaynaklar;
     b.oyuncu_sayisi = Number(oyuncu[0].n);
-    b.ozellikler = {
-      deniz: b.kiyi,
-      orman: b.orman,
-      madenler: kaynaklar.filter(k => k.tip === 'maden').map(k => k.urun_id)
-    };
+    b.ozellikler = { deniz: b.kiyi, orman: b.orman,
+      madenler: kaynaklar.filter(k => k.tip === 'maden').map(k => k.urun_id) };
   }
   return { beylikler, oyun: 'Beylikler Çağı' };
 }));
@@ -58,8 +56,7 @@ app.get('/api/urunler', wrap(async () => ({
 })));
 
 app.get('/api/ayarlar', wrap(async () => ({
-  ayarlar: (await pool.query(
-    `SELECT key, value, note FROM game_config ORDER BY key`)).rows
+  ayarlar: (await pool.query(`SELECT key, value, note FROM game_config ORDER BY key`)).rows
 })));
 
 // --- GİRİŞ / KAYIT ----------------------------------------------------------
@@ -67,7 +64,6 @@ app.post('/api/kayit', wrap(async r => {
   const { username, password, beylikId } = r.body;
   return auth.register(pool, String(username || ''), String(password || ''), Number(beylikId));
 }));
-
 app.post('/api/giris', wrap(async r => {
   const { username, password } = r.body;
   return auth.login(pool, String(username || ''), String(password || ''));
@@ -75,9 +71,14 @@ app.post('/api/giris', wrap(async r => {
 
 app.get('/api/ben', wrap(async r => {
   const { rows: [p] } = await pool.query(
-    `SELECT p.id, p.username, p.akce, p.guc, p.zeka, p.karizma,
-            b.id AS beylik_id, b.ad AS beylik, b.kiyi, b.orman, b.sayginlik, b.hazine
-       FROM players p JOIN beyliks b ON b.id = p.beylik_id
+    `SELECT p.id, p.username, p.akce, p.guc, p.zeka, p.karizma, p.busy_reason,
+            p.busy_until, p.seyahat_bitis,
+            kb.id AS beylik_id, kb.ad AS beylik, kb.kiyi, kb.orman, kb.sayginlik, kb.hazine,
+            sb.id AS bulundugu_id, sb.ad AS bulundugu, sb.kiyi AS bulundugu_kiyi,
+            sb.orman AS bulundugu_orman
+       FROM players p
+       JOIN beyliks kb ON kb.id = p.beylik_id
+       LEFT JOIN beyliks sb ON sb.id = COALESCE(p.bulundugu_beylik, p.beylik_id)
       WHERE p.id=$1`, [uid(r)]);
   if (!p) throw new Error('Oyuncu bulunamadı');
   return { player: p };
@@ -90,9 +91,17 @@ app.get('/api/envanter', wrap(async r => {
   finally { c.release(); }
 }));
 
-// --- DOĞA: herkesin yapabildiği işler ---------------------------------------
+// --- HARİTA VE SEYAHAT ------------------------------------------------------
+app.get('/api/harita', wrap(async r => harita.harita(pool, uid(r))));
+app.get('/api/seyahat', wrap(async r => seyahat.durum(pool, uid(r))));
+app.post('/api/seyahat/git', wrap(async r => seyahat.git(pool, uid(r), Number(r.body.beylikId))));
+app.post('/api/seyahat/varis', wrap(async r => seyahat.varis(pool, uid(r))));
+app.post('/api/seyahat/don', wrap(async r => seyahat.don(pool, uid(r))));
+
+// --- DOĞA: bulunduğun beyliğin işleri ---------------------------------------
 app.get('/api/doga', wrap(async r => doga.durum(pool, uid(r))));
-app.post('/api/doga/basla', wrap(async r => doga.basla(pool, uid(r), String(r.body.tip || ''))));
+app.post('/api/doga/basla', wrap(async r =>
+  doga.basla(pool, uid(r), String(r.body.tip || ''), r.body.urunId)));
 app.post('/api/doga/topla', wrap(async r => doga.topla(pool, uid(r), Number(r.body.calismaId))));
 
 // --- BEYLİK İŞ İLANLARI -----------------------------------------------------
@@ -138,7 +147,8 @@ async function kur() {
       console.log(f + ' çalıştırıldı.');
     }
   }
-  for (const f of ['schema_v2.sql', 'schema_v3.sql']) {
+  for (const f of ['schema_v2.sql', 'schema_v3.sql', 'schema_v4.sql', 'schema_v5.sql',
+                   'schema_v6.sql', 'schema_v7.sql']) {
     await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
     console.log(f + ' uygulandı.');
   }
@@ -153,7 +163,7 @@ async function kur() {
   console.log('Beylikler: ' + son.map(b =>
     `${b.ad} (deniz:${b.kiyi ? 'var' : 'yok'}, orman:${b.orman ? 'var' : 'yok'}, kasa:${b.hazine})`
   ).join(' | '));
-  console.log('Beyliklere balta ve kazma verildi.');
+  console.log('Seyahat, konaklama ve konutlar hazır.');
 }
 
 const PORT = process.env.PORT || 3000;

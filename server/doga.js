@@ -1,52 +1,97 @@
-// BEYLİKLER ÇAĞI - Herkesin yapabildiği doğa işleri: balık tutma, odun kesme
-// Bu işlerde çıkan ürün OYUNCUDA kalır; beyliğe dönmez.
-// Odun kesmek için balta gerekir (envanterde olmalı), balık için araç gerekmez.
+// BEYLİKLER ÇAĞI - Herkesin yapabildiği doğa işleri: balık tutma, odun kesme, maden
+// Kural: Bu işler KENDİ beyliğine değil, BULUNDUĞUN beyliğe bağlıdır.
+// Başka beyliğe seyahat ettiysen orada balık tutabilir, odun kesebilir,
+// o beyliğin madenlerinde çalışabilirsin. Çıkan ürün senin envanterinde kalır.
 const inv = require('./inventory');
 const { tx, ayar, sayi, duz } = inv;
+
+// Oyuncunun bulunduğu beyliğin doğa özellikleri
+async function bulunduguYer(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT p.id, p.busy_until, p.busy_reason, p.seyahat_bitis,
+            p.beylik_id, p.bulundugu_beylik,
+            b.ad AS bulundugu_ad, b.kiyi, b.orman, b.id AS yer_id
+       FROM players p
+       JOIN beyliks b ON b.id = COALESCE(p.bulundugu_beylik, p.beylik_id)
+      WHERE p.id=$1`, [playerId]);
+  return p;
+}
 
 async function durum(pool, playerId) {
   const c = await pool.connect();
   try {
-    const { rows: [p] } = await c.query(
-      `SELECT p.busy_until, p.busy_reason, b.kiyi, b.orman, b.ad AS beylik
-         FROM players p JOIN beyliks b ON b.id = p.beylik_id WHERE p.id=$1`, [playerId]);
-    const sure = await c.query(
+    const p = await bulunduguYer(c, playerId);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    const yolda = p.seyahat_bitis && new Date(p.seyahat_bitis) > new Date();
+
+    const calismalar = await c.query(
       `SELECT id, tip, urun_id, arac_id, bitis, bitti FROM calismalar
         WHERE player_id=$1 AND ilan_id IS NULL AND bitti=FALSE
         ORDER BY basladi DESC LIMIT 1`, [playerId]);
     const { rows: [balta] } = await c.query(
       `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='balta'`, [playerId]);
+    const { rows: [kazma] } = await c.query(
+      `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='kazma'`, [playerId]);
+
+    // Bulunduğun beyliğin madenleri
+    const { rows: madenler } = await c.query(
+      `SELECT k.urun_id AS maden, k.verim, i.ad, i.simge
+         FROM kaynaklar k JOIN items i ON i.id = k.urun_id
+        WHERE k.beylik_id=$1 AND k.tip='maden' ORDER BY i.ad`, [p.yer_id]);
+
     return {
-      beylik: p.beylik, deniz: p.kiyi, orman: p.orman,
+      beylik: p.bulundugu_ad,
+      beylik_id: p.yer_id,
+      kendi_beyligim: p.yer_id === p.beylik_id,
+      deniz: p.kiyi, orman: p.orman,
+      yolda: yolda ? p.seyahat_bitis : null,
       mesgul: p.busy_until && new Date(p.busy_until) > new Date() ? p.busy_reason : null,
-      calisma: sure.rows[0] || null,
-      balta: balta ? Number(balta.qty) : 0
+      calisma: calismalar.rows[0] || null,
+      balta: balta ? Number(balta.qty) : 0,
+      kazma: kazma ? Number(kazma.qty) : 0,
+      madenler,
+      izin: { balik: p.kiyi, odun: p.orman, maden: madenler.length > 0 }
     };
   } finally { c.release(); }
 }
 
-// tip: 'balik' ya da 'odun'
-async function basla(pool, playerId, tip) {
-  if (!['balik', 'odun'].includes(tip)) throw new Error('Geçersiz iş');
+// tip: 'balik' | 'odun' | 'maden' (maden için urunId gerekir)
+async function basla(pool, playerId, tip, urunId) {
+  if (!['balik', 'odun', 'maden'].includes(tip)) throw new Error('Geçersiz iş');
   return tx(pool, async c => {
-    const { rows: [p] } = await c.query(
-      `SELECT p.*, b.kiyi, b.orman FROM players p JOIN beyliks b ON b.id=p.beylik_id
-        WHERE p.id=$1 FOR UPDATE`, [playerId]);
+    const p = await bulunduguYer(c, playerId);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    if (p.seyahat_bitis && new Date(p.seyahat_bitis) > new Date())
+      throw new Error('Yoldasın; seyahat bitmeden iş yapamazsın');
     if (p.busy_until && new Date(p.busy_until) > new Date())
       throw new Error('Şu an bir işle meşgulsün');
-    if (tip === 'balik' && !p.kiyi)
-      throw new Error('Bu beylikte deniz yok, balık tutamazsın');
-    if (tip === 'odun' && !p.orman)
-      throw new Error('Bu beylikte orman yok, ağaç kesemezsin');
 
-    const gerekli = tip === 'odun' ? 'balta' : null;
-    if (gerekli) {
-      const { rows: [a] } = await c.query(
-        `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, gerekli]);
-      if (!a || Number(a.qty) < 1) throw new Error('Ağaç kesmek için balta gerekir');
+    if (tip === 'balik' && !p.kiyi)
+      throw new Error(`Bu beyliğin (${p.bulundugu_ad}) deniz kıyısı yok. Balık yalnızca Karasu Beyliği'nde tutulur.`);
+    if (tip === 'odun' && !p.orman)
+      throw new Error(`Bu beyliğin (${p.bulundugu_ad}) ormanı yok. Odun yalnızca Yeşilova Beyliği'nde kesilir.`);
+
+    let cikti;
+    if (tip === 'maden') {
+      const { rows: maden } = await c.query(
+        `SELECT urun_id FROM kaynaklar WHERE beylik_id=$1 AND tip='maden' AND urun_id=$2`,
+        [p.yer_id, String(urunId || '')]);
+      if (!maden.length)
+        throw new Error('Bu maden bulunduğun beyliğin kaynağı değil. Maden çıkarmak için o beyliğe gitmelisin.');
+      cikti = maden[0].urun_id;
+    } else {
+      cikti = tip === 'odun' ? 'kereste' : 'balik';
     }
 
-    const urunId = tip === 'odun' ? 'kereste' : 'balik';
+    const arac = tip === 'odun' ? 'balta' : tip === 'maden' ? 'kazma' : null;
+    if (arac) {
+      const { rows: [a] } = await c.query(
+        `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, arac]);
+      if (!a || Number(a.qty) < 1)
+        throw new Error(tip === 'odun' ? 'Ağaç kesmek için balta gerekir'
+                                      : 'Maden çıkarmak için kazma gerekir');
+    }
+
     const gun = sayi(duz(await ayar(c, 'is_sure_gun', 1)));
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
     const bitis = new Date(Date.now() + gun * saat * 60 * 60 * 1000);
@@ -54,10 +99,11 @@ async function basla(pool, playerId, tip) {
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,$4,0,$5) RETURNING id, bitis`,
-      [playerId, tip, urunId, gerekli || 'el', bitis]);
+      [playerId, tip, cikti, arac || 'el', bitis]);
+    const ad = tip === 'odun' ? 'Odun kesme' : tip === 'maden' ? 'Maden çıkarma' : 'Balık tutma';
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
-      [playerId, bitis, tip === 'odun' ? 'Odun kesme' : 'Balık tutma']);
-    return { calismaId: cal.id, tip, urun: urunId, bitis };
+      [playerId, bitis, ad]);
+    return { calismaId: cal.id, tip, urun: cikti, bitis, yer: p.bulundugu_ad };
   });
 }
 
@@ -69,14 +115,16 @@ async function topla(pool, playerId, calismaId) {
     if (cal.teslim) throw new Error('Bu iş zaten toplandı');
     if (new Date(cal.bitis) > new Date()) throw new Error('İş süresi henüz dolmadı');
 
-    const anahtar = cal.tip === 'odun' ? 'odun_cikti' : 'balik_cikti';
-    const yedek = cal.tip === 'odun' ? 5 : 3;
+    let anahtar = 'balik_cikti', yedek = 3;
+    if (cal.tip === 'odun') { anahtar = 'odun_cikti'; yedek = 5; }
+    else if (cal.tip === 'maden') { anahtar = 'maden_cikti'; yedek = 2; }
     const cikti = sayi(duz(await ayar(c, anahtar, yedek)));
-    await inv.ekle(c, playerId, cal.urun_id, cikti);   // ürün oyuncuda kalır
+
+    await inv.ekle(c, playerId, cal.urun_id, cikti);
     await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
     await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [playerId]);
     return { urun: cal.urun_id, cikti };
   });
 }
 
-module.exports = { durum, basla, topla };
+module.exports = { durum, basla, topla, bulunduguYer };
