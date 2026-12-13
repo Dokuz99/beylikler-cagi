@@ -1,0 +1,137 @@
+// BEYLİKLER ÇAĞI - Beylik iş ilanları: ödünç araç, çalışma, teslim
+const inv = require('./inventory');
+const { tx, ayar, sayi, duz } = inv;
+
+// Beyliğin araç stoğunu ve ürününü kontrol eder
+async function ilanAc(pool, playerId, body) {
+  const tip = String(body.tip || '');
+  const urunId = String(body.urunId || '');
+  const ucret = Number(body.ucret || 0);
+  const kontenjan = Number(body.kontenjan || 1);
+  if (!['odun', 'maden'].includes(tip)) throw new Error('İlan tipi odun ya da maden olmalı');
+  if (!Number.isInteger(ucret) || ucret < 0) throw new Error('Geçersiz ücret');
+  if (!Number.isInteger(kontenjan) || kontenjan < 1 || kontenjan > 50)
+    throw new Error('Kontenjan 1-50 arasında olmalı');
+  const aracId = tip === 'odun' ? 'balta' : 'kazma';
+
+  return tx(pool, async c => {
+    // Geçici yetki: beyliğe kayıtlı her oyuncu beyliği adına ilan açabilir.
+    // Divan sistemi gelince bu yetki daraltılacak.
+    const { rows: [p] } = await c.query(
+      `SELECT id, beylik_id FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    const { rows: [b] } = await c.query(
+      `SELECT id, ad, hazine FROM beyliks WHERE id=$1 FOR UPDATE`, [p.beylik_id]);
+    const toplam = ucret * kontenjan;
+    if (Number(b.hazine) < toplam)
+      throw new Error(`Beyliğin kasasında ${b.hazine} akçe var, bu ilan için ${toplam} gerekiyor`);
+
+    const { rows: [arac] } = await c.query(
+      `SELECT qty FROM beylik_envanter WHERE beylik_id=$1 AND item_id=$2`, [b.id, aracId]);
+    if (!arac || Number(arac.qty) < kontenjan)
+      throw new Error(`Beyliğin elinde yeterli ${aracId} yok (gereken ${kontenjan})`);
+
+    const { rows: [i] } = await c.query(
+      `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan)
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+      [b.id, tip, urunId, aracId, ucret, kontenjan]);
+    return { ilanId: i.id, beylik: b.ad, tip, urunId, aracId, ucret, kontenjan };
+  });
+}
+
+async function ilanlar(pool, playerId) {
+  const c = await pool.connect();
+  try {
+    const { rows: [p] } = await c.query(`SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
+    const { rows } = await c.query(
+      `SELECT i.id, i.tip, i.urun_id, i.arac_id, i.ucret, i.kontenjan, i.dolu,
+              u.ad AS urun_ad, u.simge AS urun_simge, a.ad AS arac_ad, a.simge AS arac_simge,
+              b.ad AS beylik_ad, b.id AS beylik_id
+         FROM ilanlar i
+         JOIN items u ON u.id = i.urun_id
+         JOIN items a ON a.id = i.arac_id
+         JOIN beyliks b ON b.id = i.beylik_id
+        WHERE i.aktif = TRUE ORDER BY i.beylik_id, i.created_at DESC`);
+    const benim = await c.query(
+      `SELECT id, tip, urun_id, arac_id, bitis, bitti, teslim FROM calismalar
+        WHERE player_id=$1 ORDER BY basladi DESC LIMIT 20`, [playerId]);
+    const { rows: [beylik] } = await c.query(
+      `SELECT id, ad, hazine FROM beyliks WHERE id=$1`, [p.beylik_id]);
+    const araclar = await inv.beylikListele(c, p.beylik_id);
+    return { ilanlar: rows, calismalar: benim.rows, beylik, beylikEnvanter: araclar };
+  } finally { c.release(); }
+}
+
+// İşe gir: araç beylikten düşer, oyuncunun envanterine girer (ödünç)
+async function iseGir(pool, playerId, ilanId) {
+  return tx(pool, async c => {
+    const { rows: [i] } = await c.query(
+      `SELECT * FROM ilanlar WHERE id=$1 AND aktif=TRUE FOR UPDATE`, [ilanId]);
+    if (!i) throw new Error('İlan bulunamadı');
+    if (i.dolu >= i.kontenjan) throw new Error('İlan kontenjanı doldu');
+
+    const { rows: [p] } = await c.query(`SELECT * FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
+    if (p.busy_until && new Date(p.busy_until) > new Date())
+      throw new Error('Şu an bir işle meşgulsün');
+
+    const { rows: [mevcut] } = await c.query(
+      `SELECT 1 FROM calismalar WHERE player_id=$1 AND bitti=FALSE`, [playerId]);
+    if (mevcut) throw new Error('Bitmemiş bir çalışman var');
+
+    // Ödünç araç: beylikten düş, oyuncuya ver
+    await inv.beylikDus(c, i.beylik_id, i.arac_id, 1);
+    await inv.ekle(c, playerId, i.arac_id, 1);
+
+    const gun = sayi(duz(await ayar(c, 'is_sure_gun', 1)));
+    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
+    const bitis = new Date(Date.now() + gun * saat * 60 * 60 * 1000);
+
+    const { rows: [calisma] } = await c.query(
+      `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, bitis`,
+      [playerId, i.id, i.tip, i.urun_id, i.arac_id, i.ucret, bitis]);
+    await c.query(`UPDATE ilanlar SET dolu = dolu + 1 WHERE id=$1`, [i.id]);
+    await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
+      [playerId, bitis, 'İş: ' + i.tip]);
+
+    return { calismaId: calisma.id, bitis, arac: i.arac_id, urun: i.urun_id, ucret: i.ucret };
+  });
+}
+
+// Çalışmayı bitir: araç ve ürün beyliğe döner, ücret kasadan ödenir
+async function bitir(pool, playerId, calismaId) {
+  return tx(pool, async c => {
+    const { rows: [cal] } = await c.query(
+      `SELECT * FROM calismalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [calismaId, playerId]);
+    if (!cal) throw new Error('Çalışma bulunamadı');
+    if (cal.teslim) throw new Error('Bu çalışma zaten teslim edildi');
+    if (new Date(cal.bitis) > new Date()) throw new Error('İş süresi henüz dolmadı');
+
+    const { rows: [ilan] } = await c.query(
+      `SELECT * FROM ilanlar WHERE id=$1 FOR UPDATE`, [cal.ilan_id]);
+    const beylikId = ilan ? ilan.beylik_id : null;
+    if (!beylikId) throw new Error('İlan bulunamadı');
+
+    // Ödünç araç geri alınır
+    await inv.dus(c, playerId, cal.arac_id, 1);
+    await inv.beylikEkle(c, beylikId, cal.arac_id, 1);
+
+    // Çıkan ürün beyliğe döner
+    const anahtar = cal.tip === 'odun' ? 'odun_cikti' : 'maden_cikti';
+    const cikti = sayi(duz(await ayar(c, anahtar, cal.tip === 'odun' ? 5 : 2)));
+    await inv.beylikEkle(c, beylikId, cal.urun_id, cikti);
+
+    // Ücret beylik kasasından oyuncuya
+    const { rows: [b] } = await c.query(
+      `SELECT hazine FROM beyliks WHERE id=$1 FOR UPDATE`, [beylikId]);
+    if (Number(b.hazine) < cal.ucret) throw new Error('Beyliğin kasasında yeterli akçe yok');
+    await c.query(`UPDATE beyliks SET hazine = hazine - $1 WHERE id=$2`, [cal.ucret, beylikId]);
+    await c.query(`UPDATE players SET akce = akce + $1, busy_until=NULL, busy_reason=NULL
+                    WHERE id=$2`, [cal.ucret, playerId]);
+
+    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+    return { urun: cal.urun_id, cikti, ucret: cal.ucret, arac: cal.arac_id };
+  });
+}
+
+module.exports = { ilanAc, ilanlar, iseGir, bitir };
