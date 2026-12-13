@@ -12,6 +12,9 @@ const seyahat = require('./seyahat');
 const harita = require('./harita');
 const pazardoldur = require('./pazardoldur');
 const karakter = require('./karakter');
+const tarim = require('./tarim');
+const agil = require('./agil');
+const merkez = require('./merkez');
 const depo = require('./depo');
 const envanterIslem = require('./envanter_islem');
 
@@ -145,6 +148,28 @@ app.post('/api/doga/ucret', wrap(async r => {
   } finally { c.release(); }
 }));
 
+// --- TARLA ------------------------------------------------------------------
+app.get('/api/tarim', wrap(async r => tarim.durum(pool, uid(r))));
+app.post('/api/tarim/al', wrap(async r => tarim.tarlaAl(pool, uid(r))));
+app.post('/api/tarim/ek', wrap(async r =>
+  tarim.ek(pool, uid(r), Number(r.body.tarlaId), String(r.body.urun || ''))));
+app.post('/api/tarim/topla', wrap(async r =>
+  tarim.topla(pool, uid(r), Number(r.body.tarlaId))));
+
+// --- AĞIL -------------------------------------------------------------------
+app.get('/api/agil', wrap(async r => agil.durum(pool, uid(r))));
+app.post('/api/agil/al', wrap(async r => agil.agilAl(pool, uid(r))));
+app.post('/api/agil/hayvan', wrap(async r =>
+  agil.hayvanAl(pool, uid(r), String(r.body.tur || ''))));
+app.post('/api/agil/urun', wrap(async r => agil.urunleriTopla(pool, uid(r))));
+app.post('/api/agil/kes', wrap(async r =>
+  agil.kes(pool, uid(r), String(r.body.tur || ''))));
+
+// --- BEYLİK MERKEZİ ---------------------------------------------------------
+app.get('/api/merkez', wrap(async r => merkez.durum(pool, uid(r))));
+app.post('/api/merkez/fiyat', wrap(async r =>
+  merkez.fiyatAyarla(pool, uid(r), String(r.body.alan || ''), r.body.deger)));
+
 // --- BEYLİK İŞ İLANLARI -----------------------------------------------------
 app.get('/api/ilanlar', wrap(async r => isler.ilanlar(pool, uid(r))));
 app.post('/api/ilanlar/ac', wrap(async r => isler.ilanAc(pool, uid(r), r.body || {})));
@@ -195,7 +220,7 @@ async function kur() {
                    'schema_v13.sql', 'schema_v14.sql', 'schema_v15.sql',
                    'schema_v16.sql', 'schema_v17.sql', 'schema_v18.sql',
                    'schema_v19.sql', 'schema_v20.sql', 'schema_v21.sql',
-                   'schema_v22.sql']) {
+                   'schema_v22.sql', 'schema_v23.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');

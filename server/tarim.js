@@ -1,0 +1,133 @@
+// BEYLİKLER ÇAĞI - Tarla: buğday ve mısır üretimi
+// Ekme 1 gün, olgunlaşma (mısır 5 / buğday 6), biçme 1 gün.
+const inv = require('./inventory');
+const { tx, ayar, sayi, duz } = inv;
+
+const URUN = {
+  bugday: { ad: 'Buğday', simge: '🌾', olgunAnahtar: 'bugday_olgun_gun', verimAnahtar: 'verim_bugday', yedekOlgun: 6 },
+  misir:  { ad: 'Mısır',  simge: '🌽', olgunAnahtar: 'misir_olgun_gun',  verimAnahtar: 'verim_misir',  yedekOlgun: 5 }
+};
+
+async function ayarlar(c) {
+  return {
+    limit: sayi(duz(await ayar(c, 'tarla_limit', 2))),
+    ekme: sayi(duz(await ayar(c, 'ekme_gun', 1))),
+    bicme: sayi(duz(await ayar(c, 'bicme_gun', 1))),
+    saat: sayi(duz(await ayar(c, 'is_gunu_saat', 1)))
+  };
+}
+
+const gunEkle = (saat, gun) => new Date(Date.now() + gun * saat * 60 * 60 * 1000);
+
+// Tarla durumu: her tarlanın aşaması ve kalan süresi
+async function durum(pool, playerId) {
+  const c = await pool.connect();
+  try {
+    const a = await ayarlar(c);
+    const { rows: [p] } = await c.query(
+      `SELECT b.tarla_fiyat, b.ad AS beylik_ad, b.id AS beylik_id
+         FROM players p JOIN beyliks b ON b.id = p.beylik_id WHERE p.id=$1`, [playerId]);
+    const { rows: tarlalar } = await c.query(
+      `SELECT * FROM tarlalar WHERE player_id=$1 ORDER BY id`, [playerId]);
+
+    const liste = tarlalar.map(t => {
+      const simdi = new Date();
+      let kalanGun = 0, asama = t.asama;
+      const hedef = asama === 'ekili' ? t.olgun_beklenen
+                  : asama === 'olgun' ? t.hasat_beklenen : null;
+      if (hedef) kalanGun = Math.max(0, Math.ceil((new Date(hedef) - simdi) / (a.saat * 3600 * 1000)));
+      return {
+        id: t.id, urun: t.urun, asama, verim: Number(t.verim),
+        ekim: t.ekim, olgun_beklenen: t.olgun_beklenen, hasat_beklenen: t.hasat_beklenen,
+        kalanGun,
+        bilgi: URUN[t.urun] || null
+      };
+    });
+
+    return {
+      tarlalar: liste,
+      adet: tarlalar.length,
+      limit: a.limit,
+      fiyat: p.tarla_fiyat,
+      beylik: p.beylik_ad,
+      urunler: Object.entries(URUN).map(([id, u]) => ({ id, ad: u.ad, simge: u.simge })),
+      sureler: { ekme: a.ekme, bicme: a.bicme,
+        misir: sayi(duz(await ayar(c, 'misir_olgun_gun', 5))),
+        bugday: sayi(duz(await ayar(c, 'bugday_olgun_gun', 6))) }
+    };
+  } finally { c.release(); }
+}
+
+// Beylikten tarla satın al
+async function tarlaAl(pool, playerId) {
+  return tx(pool, async c => {
+    const a = await ayarlar(c);
+    const { rows: [p] } = await c.query(
+      `SELECT p.akce, p.beylik_id, b.tarla_fiyat, b.ad AS beylik_ad
+         FROM players p JOIN beyliks b ON b.id=p.beylik_id WHERE p.id=$1 FOR UPDATE`, [playerId]);
+    const { rows: [mevcut] } = await c.query(
+      `SELECT COUNT(*) AS n FROM tarlalar WHERE player_id=$1`, [playerId]);
+    if (Number(mevcut.n) >= a.limit)
+      throw new Error(`En fazla ${a.limit} tarla alabilirsin`);
+    const fiyat = Number(p.tarla_fiyat);
+    const { rowCount } = await c.query(
+      `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [fiyat, playerId]);
+    if (!rowCount) throw new Error(`Tarla fiyatı ${fiyat} akçe, kasanda ${p.akce} var`);
+    await c.query(`UPDATE beyliks SET hazine = hazine + $1 WHERE id=$2`, [fiyat, p.beylik_id]);
+    const { rows: [t] } = await c.query(
+      `INSERT INTO tarlalar (player_id, beylik_id, verim) VALUES ($1,$2,$3) RETURNING id`,
+      [playerId, p.beylik_id, 0.5 + Math.random() * 0.3]);
+    return { tarlaId: t.id, fiyat, beylik: p.beylik_ad };
+  });
+}
+
+// Ekim: tohum envanterden düşer, tarla 'ekili' olur
+async function ek(pool, playerId, tarlaId, urun) {
+  if (!URUN[urun]) throw new Error('Yalnızca buğday ya da mısır ekilebilir');
+  return tx(pool, async c => {
+    const a = await ayarlar(c);
+    const { rows: [t] } = await c.query(
+      `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [tarlaId, playerId]);
+    if (!t) throw new Error('Tarla bulunamadı');
+    if (t.asama !== 'bos' && t.asama !== 'toplandi')
+      throw new Error('Bu tarla şu an ekime uygun değil');
+
+    const { rows: [tohum] } = await c.query(
+      `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, urun]);
+    if (!tohum || Number(tohum.qty) < 1)
+      throw new Error(`Ekmek için 1 ${URUN[urun].ad.toLowerCase()} gerekir (pazarda 1 akçe)`);
+    await inv.dus(c, playerId, urun, 1);
+
+    const olgun = gunEkle(a.saat, a.ekme + sayi(duz(await ayar(c, URUN[urun].olgunAnahtar, URUN[urun].yedekOlgun))));
+    await c.query(
+      `UPDATE tarlalar SET urun=$2, asama='ekili', ekim=now(), olgun_beklenen=$3,
+              hasat_beklenen=NULL WHERE id=$1`, [tarlaId, urun, olgun]);
+    return { tarlaId, urun, olgun_beklenen: olgun };
+  });
+}
+
+// Biçme/toplama: olgunlaşmış tarladan ürünü al
+async function topla(pool, playerId, tarlaId) {
+  return tx(pool, async c => {
+    const { rows: [t] } = await c.query(
+      `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [tarlaId, playerId]);
+    if (!t) throw new Error('Tarla bulunamadı');
+    if (t.asama !== 'ekili') throw new Error('Toplanacak olgun ürün yok');
+    if (new Date(t.olgun_beklenen) > new Date()) throw new Error('Ürün henüz olgunlaşmadı');
+
+    const a = await ayarlar(c);
+    const { rows: [p] } = await c.query(`SELECT guc FROM players WHERE id=$1`, [playerId]);
+    const aralik = duz(await ayar(c, URUN[t.urun].verimAnahtar, URUN[t.urun].yedekOlgun));
+    let [min, max] = [6, 10];
+    try { const v = JSON.parse(aralik); min = Number(v[0]); max = Number(v[1]); } catch {}
+    const oran = 0.5 * Number(t.verim) + 0.5 * (Number(p.guc) / 250);
+    const miktar = Math.max(min, Math.round(min + (max - min) * oran));
+
+    await inv.ekle(c, playerId, t.urun, miktar);
+    await c.query(
+      `UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now() WHERE id=$1`, [tarlaId]);
+    return { urun: t.urun, miktar };
+  });
+}
+
+module.exports = { durum, tarlaAl, ek, topla, URUN };
