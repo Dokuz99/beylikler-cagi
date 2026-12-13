@@ -91,7 +91,7 @@
     <div id="cadirDurum"></div>
     <p class="hata" id="hataDepo"></p>
 
-    <h3>Yanındaki ürünler</h3>
+    <h3>Envanter</h3>
     <div class="cubuk"><div id="envDoluluk"></div></div>
     <p class="etiket" id="envYazi"></p>
     <div id="envListe"></div>
@@ -386,7 +386,7 @@ async function envanterYukle() {
              <td>${x.toplam_agirlik}</td>
              <td><button data-depoal="${x.item_id}">Yanıma al</button></td></tr>`).join('') + '</table>'
          : '<p class="bos">Depo boş.</p>'}`
-    : `<p class="bos">Çadırın henüz kurulu değil. Yanındaki ürünler listesinden
+    : `<p class="bos">Çadırın henüz kurulu değil. Envanter listesinden
        "Çadırı kur" dersen ${d.kapasite} birimlik depo açılır.</p>`;
 
   $('#envDoluluk').style.width = Math.min(100, (v.agirlik / v.limit) * 100) + '%';
