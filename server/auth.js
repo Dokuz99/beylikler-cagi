@@ -45,13 +45,36 @@ async function register(pool, username, password, beylikId) {
     const b = await c.query('SELECT id, ad FROM beyliks WHERE id=$1', [beylikId]);
     if (!b.rowCount) throw new Error('Beylik bulunamadı');
 
+    // Başlangıç akçesi ayarlardan okunur (varsayılan 100)
+    let akce = 100;
+    try {
+      const { rows: a } = await c.query(
+        `SELECT value FROM game_config WHERE key = 'baslangic_akce'`);
+      if (a.length) akce = Number(String(a[0].value).replace(/^"|"$/g, '')) || 100;
+    } catch { akce = 100; }
+
     const { rows: yeni } = await c.query(
-      `INSERT INTO players (username, password_hash, beylik_id, bulundugu_beylik)
-       VALUES ($1,$2,$3,$3)
-       RETURNING id, username, beylik_id, akce, guc, zeka, karizma`, [username, hash, beylikId]);
+      `INSERT INTO players (username, password_hash, beylik_id, bulundugu_beylik, akce)
+       VALUES ($1,$2,$3,$3,$4)
+       RETURNING id, username, beylik_id, akce, guc, zeka, karizma`,
+      [username, hash, beylikId, akce]);
     const p = yeni[0];
 
-    // Başlangıç: çadır eşyası
+    // Başlangıç paketi: 2 ekmek ve çadır eşyası
+    let ekmek = 2;
+    try {
+      const { rows: e } = await c.query(
+        `SELECT value FROM game_config WHERE key = 'baslangic_ekmek'`);
+      if (e.length) ekmek = Number(String(e[0].value).replace(/^"|"$/g, '')) || 2;
+    } catch { ekmek = 2; }
+
+    await c.query(
+      `INSERT INTO items (id, ad, simge, kategori, agirlik)
+       VALUES ('ekmek','Ekmek','🍞','yiyecek',1)
+       ON CONFLICT (id) DO NOTHING`);
+    await c.query(
+      `INSERT INTO inventory (player_id, item_id, qty) VALUES ($1,'ekmek',$2)
+       ON CONFLICT (player_id, item_id) DO NOTHING`, [p.id, ekmek]);
     await c.query(
       `INSERT INTO inventory (player_id, item_id, qty) VALUES ($1,'cadir_esya',1)
        ON CONFLICT (player_id, item_id) DO NOTHING`, [p.id]);
