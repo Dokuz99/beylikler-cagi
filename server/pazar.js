@@ -33,19 +33,17 @@ async function liste(pool, playerId) {
     const erisilebilir = [p.beylik_id, ...yollar.map(y =>
       y.beylik_a === p.beylik_id ? y.beylik_b : y.beylik_a)];
 
+    // Aynı ürün + aynı fiyat tek satırda toplanır; satıcı bilgisi gösterilmez.
     const { rows } = await c.query(
-      `SELECT pz.item_id, i.ad, i.simge, pz.fiyat,
-              SUM(pz.adet) AS toplam,
-              COUNT(*) AS satici_sayisi,
-              STRING_AGG(DISTINCT b.ad, ', ') AS satan_beylikler,
-              BOOL_OR(pz.beylik_id = $2) AS kendi_beyligim
+      `SELECT pz.item_id, i.ad, i.simge, i.kategori, pz.fiyat,
+              SUM(pz.adet) AS toplam
          FROM pazar pz
          JOIN items i ON i.id = pz.item_id
-         JOIN beyliks b ON b.id = pz.beylik_id
         WHERE pz.adet > 0 AND pz.beylik_id = ANY($1::int[])
-        GROUP BY pz.item_id, i.ad, i.simge, pz.fiyat
-        ORDER BY i.kategori DESC, i.ad, pz.fiyat`, [erisilebilir, p.beylik_id]);
+        GROUP BY pz.item_id, i.ad, i.simge, i.kategori, pz.fiyat
+        ORDER BY i.kategori DESC, i.ad, pz.fiyat`, [erisilebilir]);
 
+    // Satılık ürünlerim: her ilan ayrı satır olarak görünür (iptal için)
     const benim = await c.query(
       `SELECT pz.id, pz.item_id, i.ad, i.simge, pz.fiyat, pz.adet
          FROM pazar pz JOIN items i ON i.id = pz.item_id
@@ -126,11 +124,17 @@ async function al(pool, playerId, itemId, fiyat, adet) {
         ? `Bu fiyattan sadece ${toplam} adet var`
         : 'Stok kalmadı. Başka beyliğin malı ancak ticaret yolu açılırsa alınabilir.');
 
+    // Satın alma sırası karışıktır: ideal satıcı rastgele seçilir.
+    // Satır sıfıra düşecekse silinir (miktar kuralı sıfıra izin vermez).
     let kalan = adet;
     for (const r of rows) {
       if (!kalan) break;
       const alinan = Math.min(kalan, Number(r.adet));
-      await c.query(`UPDATE pazar SET adet = adet - $1 WHERE id=$2`, [alinan, r.id]);
+      if (alinan === Number(r.adet)) {
+        await c.query(`DELETE FROM pazar WHERE id=$1`, [r.id]);
+      } else {
+        await c.query(`UPDATE pazar SET adet = adet - $1 WHERE id=$2`, [alinan, r.id]);
+      }
       if (r.satici === 'beylik')
         await c.query(`UPDATE beyliks SET hazine = hazine + $1 WHERE id=$2`,
           [alinan * fiyat, r.beylik_id]);

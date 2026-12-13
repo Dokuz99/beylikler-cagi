@@ -160,14 +160,9 @@
     </div>
     <p class="hata" id="hataDoldur"></p>
     <div id="pazarListe"></div>
-    <h3>Satışa koy (kendi ürünün)</h3>
-    <form id="formSat" class="satir">
-      <select name="itemId" id="satUrun" required></select>
-      <input name="adet" type="number" min="1" value="1" placeholder="Adet" required>
-      <input name="fiyat" type="number" min="1" value="10" placeholder="Birim fiyat" required>
-      <button type="submit">Satışa koy</button>
-    </form>
-    <p class="hata" id="hataSat"></p>
+    <p class="bos">Ürününü satmak için Karakter sekmesindeki envanter listesinden "Sat" düğmesini kullan.
+      Birim fiyat 1-20 akçe arasıdır; aynı ürün ve aynı fiyattaki ilanlar tek satırda toplanır.</p>
+
     <h3>Beylik adına satışa koy</h3>
     <form id="formBeylikSat" class="satir">
       <select name="itemId" id="beylikSatUrun" required></select>
@@ -176,7 +171,8 @@
       <button type="submit">Beylik adına koy</button>
     </form>
     <p class="hata" id="hataBeylikSat"></p>
-    <h3>İlanlarım</h3>
+
+    <h3>Satılık ürünlerim</h3>
     <div id="pazarIlanlarim"></div>
   </section>
 
@@ -695,33 +691,41 @@ async function pazarYukle() {
   const v = await api('/pazar');
   const { player } = await api('/ben');
   $('#pazarYer').textContent = player.bulundugu || player.beylik;
+  // Satıcı bilgisi yok; aynı ürün + aynı fiyat tek satırda
   $('#pazarListe').innerHTML = v.satirlar.length
-    ? '<table><tr><th>Ürün</th><th>Fiyat</th><th>Toplam</th><th>Satıcı</th><th>Al</th></tr>' +
+    ? '<table><tr><th>Ürün</th><th>Birim fiyat</th><th>Toplam</th><th>Al</th></tr>' +
       v.satirlar.map(s => `<tr><td>${s.simge} ${s.ad}</td><td>${s.fiyat} akçe</td>
-        <td>${s.toplam}</td><td>${s.satici_sayisi}</td>
+        <td>${s.toplam}</td>
         <td><input type="number" min="1" value="1" id="al-${s.item_id}-${s.fiyat}" style="width:70px">
-            <button data-al="${s.item_id}" data-fiyat="${s.fiyat}">Al</button></td></tr>`).join('') + '</table>'
+            <button data-al="${s.item_id}" data-fiyat="${s.fiyat}" data-toplam="${s.toplam}">Al</button></td></tr>`).join('') + '</table>'
     : '<p class="bos">Pazarda ilan yok.</p>';
 
   $('#pazarIlanlarim').innerHTML = v.ilanlarim.length
-    ? '<table><tr><th>Ürün</th><th>Fiyat</th><th>Kalan</th><th></th></tr>' +
-      v.ilanlarim.map(i => `<tr><td>${i.simge} ${i.ad}</td><td>${i.fiyat}</td><td>${i.adet}</td>
-        <td><button data-geri="${i.id}">Geri çek</button></td></tr>`).join('') + '</table>'
-    : '<p class="bos">Aktif ilanın yok.</p>';
+    ? '<table><tr><th>Ürün</th><th>Birim fiyat</th><th>Satıştaki adet</th><th></th></tr>' +
+      v.ilanlarim.map(i => `<tr><td>${i.simge} ${i.ad}</td><td>${i.fiyat} akçe</td><td>${i.adet}</td>
+        <td><button data-geri="${i.id}">İptal et</button></td></tr>`).join('') + '</table>'
+    : '<p class="bos">Satışta ürünün yok.</p>';
 
   $$('[data-al]').forEach(b => b.onclick = async () => {
     const adet = Number($(`#al-${b.dataset.al}-${b.dataset.fiyat}`).value);
+    const stok = Number(b.dataset.toplam);
+    if (!Number.isInteger(adet) || adet < 1) { alert('Geçersiz adet'); return; }
+    if (adet > stok) { alert(`Bu fiyattan sadece ${stok} adet var`); return; }
     try {
       const out = await api('/pazar/al', { method: 'POST', body: JSON.stringify({
         itemId: b.dataset.al, fiyat: Number(b.dataset.fiyat), adet }) });
       alert(`${out.adet} adet alındı, ${out.tutar} akçe ödendi.`);
-      await pazarYukle(); await karakterYukle(); await envanterYukle();
+      await pazarYukle(); await karakterYukle();
     } catch (e) { alert(e.message); }
   });
+
+  // İptal: ürün envantere geri döner
   $$('[data-geri]').forEach(b => b.onclick = async () => {
     try {
-      await api('/pazar/geri', { method: 'POST', body: JSON.stringify({ ilanId: Number(b.dataset.geri) }) });
-      await pazarYukle(); await envanterYukle();
+      const out = await api('/pazar/geri', { method: 'POST',
+        body: JSON.stringify({ ilanId: Number(b.dataset.geri) }) });
+      alert(`${out.iade} adet ürün envanterine geri döndü.`);
+      await pazarYukle(); await karakterYukle();
     } catch (e) { alert(e.message); }
   });
 }
