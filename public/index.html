@@ -259,15 +259,15 @@ async function karakterYukle() {
 
   // Envanter sınırı bilgisi
   $('#envYazi') && null;
-  $('#yemekListe').innerHTML = v.yemekler.length
+  // Yalnızca elinde OLAN yemekler gösterilir; olmayanlar listede hiç çıkmaz
+  const yiyebileceklerim = v.yemekler.filter(y => Number(y.elde) > 0);
+  $('#yemekListe').innerHTML = yiyebileceklerim.length
     ? '<table><tr><th>Yemek</th><th>Elinde</th><th>Karın</th><th>Güç</th><th>Zeka</th><th>Karizma</th><th></th></tr>' +
-      v.yemekler.map(y => `<tr>
+      yiyebileceklerim.map(y => `<tr>
         <td>${y.simge} ${y.ad}</td><td>${y.elde}</td><td>${y.karin}</td>
         <td>${y.guc || '—'}</td><td>${y.zeka || '—'}</td><td>${y.karizma || '—'}</td>
-        <td>${Number(y.elde) > 0
-          ? `<button data-ye="${y.id}">Ye</button>`
-          : '<span class="bos">yok</span>'}</td></tr>`).join('') + '</table>'
-    : '<p class="bos">Yemek listesi bulunamadı.</p>';
+        <td><button data-ye="${y.id}">Ye</button></td></tr>`).join('') + '</table>'
+    : '<p class="bos">Yiyebileceğin bir şey yok. Pazardan alabilir ya da doğada üretebilirsin.</p>';
 
   $$('[data-ye]').forEach(b => b.onclick = async () => {
     try {
