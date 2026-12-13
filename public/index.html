@@ -538,8 +538,6 @@ async function envanterYukle() {
     } catch (e) { $('#hataDepo').textContent = e.message; }
   });
 
-  $('#satUrun').innerHTML = v.urunler
-    .map(u => `<option value="${u.item_id}">${u.simge} ${u.ad} (${u.qty})</option>`).join('');
 }
 
 // --- DOĞA -------------------------------------------------------------------
