@@ -53,10 +53,12 @@ async function register(pool, username, password, beylikId) {
       if (a.length) akce = Number(String(a[0].value).replace(/^"|"$/g, '')) || 100;
     } catch { akce = 100; }
 
+    // Özellikler sıfırdan başlar (guc, zeka, karizma = 0)
     const { rows: yeni } = await c.query(
-      `INSERT INTO players (username, password_hash, beylik_id, bulundugu_beylik, akce)
-       VALUES ($1,$2,$3,$3,$4)
-       RETURNING id, username, beylik_id, akce, guc, zeka, karizma`,
+      `INSERT INTO players (username, password_hash, beylik_id, bulundugu_beylik, akce,
+                            guc, zeka, karizma, karin)
+       VALUES ($1,$2,$3,$3,$4,0,0,0,0)
+       RETURNING id, username, beylik_id, akce, guc, zeka, karizma, karin`,
       [username, hash, beylikId, akce]);
     const p = yeni[0];
 

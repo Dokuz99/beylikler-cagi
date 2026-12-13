@@ -64,6 +64,18 @@
     </div>
     <p class="bos" id="beylikOzet"></p>
     <p class="hata" id="seyahatBilgi"></p>
+
+    <h3>Karın</h3>
+    <div class="cubuk"><div id="karinDoluluk"></div></div>
+    <p class="etiket" id="karinYazi"></p>
+    <p class="bos" id="karinNot"></p>
+
+    <h3>Yemek</h3>
+    <div id="yemekListe"></div>
+    <p class="hata" id="hataYemek"></p>
+    <p class="bos">Her yemek farklı doyurur ve farklı özellik verir.
+      Karın 3 birimde doyar. Gün sonunda karın dolmamışsa rastgele iki özellikten
+      2'şer puan kaybedersin.</p>
   </section>
 
   <section id="sayfaHarita" class="sayfa" hidden>
@@ -215,21 +227,52 @@ function sayfaAc(ad) {
 $$('#sekmeler button').forEach(b => b.onclick = () => sayfaAc(b.dataset.sayfa));
 
 async function karakterYukle() {
-  const { player } = await api('/ben');
-  $('#karakterAd').textContent = player.username;
-  $('#k-beylik').textContent = player.beylik;
-  $('#k-konum').textContent = player.bulundugu || player.beylik;
-  $('#k-akce').textContent = player.akce;
-  $('#k-guc').textContent = player.guc;
-  $('#k-zeka').textContent = player.zeka;
-  $('#k-karizma').textContent = player.karizma;
-  $('#konumEtiket').textContent = player.bulundugu || player.beylik;
-  $('#beylikOzet').textContent =
-    `Deniz: ${player.bulundugu_kiyi ? 'var' : 'yok'} · Orman: ${player.bulundugu_orman ? 'var' : 'yok'} · Kasa: ${player.hazine} akçe`;
-  const yolda = player.seyahat_bitis && new Date(player.seyahat_bitis) > new Date();
-  $('#seyahatBilgi').textContent = yolda
-    ? `Yoldasın. Varış: ${new Date(player.seyahat_bitis).toLocaleString('tr-TR')}`
-    : '';
+  const v = await api('/karakter');
+  const k = v.karakter;
+
+  $('#karakterAd').textContent = k.username;
+  $('#k-beylik').textContent = k.beylik;
+  $('#k-konum').textContent = k.bulundugu || k.beylik;
+  $('#k-akce').textContent = k.akce;
+  $('#k-guc').textContent = k.guc;
+  $('#k-zeka').textContent = k.zeka;
+  $('#k-karizma').textContent = k.karizma;
+  $('#konumEtiket').textContent = k.bulundugu || k.beylik;
+  $('#beylikOzet').textContent = `Beylik kasası: ${k.hazine} akçe`;
+  $('#seyahatBilgi').textContent = k.mesgul ? `Şu an: ${k.mesgul}` : '';
+
+  // Karın çubuğu: 0-3 arası
+  const yuzde = Math.min(100, (k.karin / k.karinLimiti) * 100);
+  $('#karinDoluluk').style.width = yuzde + '%';
+  $('#karinYazi').textContent = `Karın: ${k.karin} / ${k.karinLimiti}`;
+  $('#karinNot').textContent = k.doydu
+    ? 'Karnın doydu.'
+    : 'Karnın doymadı. Gün sonunda özellik kaybedersin.';
+
+  // Envanter sınırı bilgisi
+  $('#envYazi') && null;
+  $('#yemekListe').innerHTML = v.yemekler.length
+    ? '<table><tr><th>Yemek</th><th>Elinde</th><th>Karın</th><th>Güç</th><th>Zeka</th><th>Karizma</th><th></th></tr>' +
+      v.yemekler.map(y => `<tr>
+        <td>${y.simge} ${y.ad}</td><td>${y.elde}</td><td>${y.karin}</td>
+        <td>${y.guc || '—'}</td><td>${y.zeka || '—'}</td><td>${y.karizma || '—'}</td>
+        <td>${Number(y.elde) > 0
+          ? `<button data-ye="${y.id}">Ye</button>`
+          : '<span class="bos">yok</span>'}</td></tr>`).join('') + '</table>'
+    : '<p class="bos">Yemek listesi bulunamadı.</p>';
+
+  $$('[data-ye]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/karakter/ye', { method: 'POST',
+        body: JSON.stringify({ itemId: b.dataset.ye }) });
+      const kazanc = Object.entries(out.kazanc)
+        .filter(([, x]) => x > 0)
+        .map(([o, x]) => `${o === 'guc' ? 'Güç' : o === 'zeka' ? 'Zeka' : 'Karizma'} +${x}`)
+        .join(', ');
+      alert(`${out.yedi} yedin.${kazanc ? ' Kazanç: ' + kazanc : ''} Karın: ${out.karin}/${out.limit}`);
+      await karakterYukle(); await envanterYukle();
+    } catch (e) { $('#hataYemek').textContent = e.message; }
+  });
 }
 
 // --- HARİTA VE SEYAHAT ------------------------------------------------------

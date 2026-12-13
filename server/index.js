@@ -11,6 +11,7 @@ const pazar = require('./pazar');
 const seyahat = require('./seyahat');
 const harita = require('./harita');
 const pazardoldur = require('./pazardoldur');
+const karakter = require('./karakter');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -85,6 +86,13 @@ app.get('/api/ben', wrap(async r => {
   return { player: p };
 }));
 
+// --- KARAKTER: karın, yemek, özellikler -------------------------------------
+app.get('/api/karakter', wrap(async r => karakter.durum(pool, uid(r))));
+app.post('/api/karakter/ye', wrap(async r =>
+  karakter.ye(pool, uid(r), String(r.body.itemId || ''))));
+// Gün sonu: açlık cezası elle çalıştırılabilir (test için)
+app.post('/api/karakter/gunsonu', wrap(async () => karakter.gunSonu(pool)));
+
 // --- ENVANTER ---------------------------------------------------------------
 app.get('/api/envanter', wrap(async r => {
   const c = await pool.connect();
@@ -153,7 +161,8 @@ async function kur() {
                    'schema_v6.sql', 'schema_v7.sql', 'schema_v8.sql', 'schema_v9.sql',
                    'schema_v10.sql', 'schema_v11.sql', 'schema_v12.sql',
                    'schema_v13.sql', 'schema_v14.sql', 'schema_v15.sql',
-                   'schema_v16.sql', 'schema_v17.sql', 'schema_v18.sql']) {
+                   'schema_v16.sql', 'schema_v17.sql', 'schema_v18.sql',
+                   'schema_v19.sql', 'schema_v20.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');
