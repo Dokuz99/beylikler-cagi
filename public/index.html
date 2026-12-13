@@ -16,8 +16,6 @@
     <button data-sayfa="doga">Doğa</button>
     <button data-sayfa="ilanlar">İş İlanları</button>
     <button data-sayfa="pazar">Pazar</button>
-    <button data-sayfa="tarla">Tarla</button>
-    <button data-sayfa="agil">Ağıl</button>
     <button data-sayfa="merkez">Beylik Merkezi</button>
     <button data-sayfa="beylikler">Beylikler</button>
   </nav>
@@ -99,7 +97,21 @@
     <p class="hata" id="hataDepo"></p>
 
     <p class="bos">Üzerindeki ve depondaki ürünler Karakter sekmesinde görünür.
-      Burada yalnızca çadırın ve deposu yer alır.</p>
+      Burada çadırın, deposu, tarlan ve ağılın yer alır.</p>
+
+    <h3>Tarla</h3>
+    <div id="tarlaDurum"></div>
+    <p class="hata" id="hataTarla"></p>
+    <p class="bos">Buğday: 1 gün ekme, 6 gün olgunlaşma, 1 gün biçme.
+      Mısır: 1 gün ekme, 5 gün olgunlaşma, 1 gün toplama.
+      Tohum envanterinde olmalı; pazarda 1 akçeye satılır.</p>
+
+    <h3>Ağıl</h3>
+    <div id="agilDurum"></div>
+    <p class="hata" id="hataAgil"></p>
+    <p class="bos">Ağılda 6 tavuk, 4 koyun, 4 inek ve 4 dana beslenir.
+      Tavuk her gün yumurta, koyun her gün süt ve 3 günde bir yün, inek her gün süt verir.
+      Kesim: koyun 1-2 deri, inek 1 kg et + 1-2 deri, dana 1-3 kg et + 1-3 deri.</p>
   </section>
 
   <section id="sayfaDoga" class="sayfa" hidden>
@@ -171,24 +183,6 @@
     <div id="pazarIlanlarim"></div>
   </section>
 
-  <section id="sayfaTarla" class="sayfa" hidden>
-    <h2>Tarla</h2>
-    <div id="tarlaDurum"></div>
-    <p class="hata" id="hataTarla"></p>
-    <p class="bos">Buğday: 1 gün ekme, 6 gün olgunlaşma, 1 gün biçme.
-      Mısır: 1 gün ekme, 5 gün olgunlaşma, 1 gün toplama.
-      Tohum envanterinde olmalı; pazarda 1 akçeye satılır.</p>
-  </section>
-
-  <section id="sayfaAgil" class="sayfa" hidden>
-    <h2>Ağıl</h2>
-    <div id="agilDurum"></div>
-    <p class="hata" id="hataAgil"></p>
-    <p class="bos">Ağılda 6 tavuk, 4 koyun, 4 inek ve 4 dana beslenir.
-      Tavuk her gün yumurta, koyun her gün süt ve 3 günde bir yün, inek her gün süt verir.
-      Kesim: koyun 1-2 deri, inek 1 kg et + 1-2 deri, dana 1-3 kg et + 1-3 deri.</p>
-  </section>
-
   <section id="sayfaMerkez" class="sayfa" hidden>
     <h2>Beylik Merkezi — <span id="merkezAd"></span></h2>
     <p class="bos">Tarla, ağıl ve hayvanlar buradan satın alınır. Fiyatları beylik belirler.</p>
@@ -245,12 +239,14 @@ function sayfaAc(ad) {
   $('#sayfa' + ad[0].toUpperCase() + ad.slice(1)).hidden = false;
   if (ad === 'karakter') karakterYukle();
   if (ad === 'harita') haritaYukle();
-  if (ad === 'cadir') envanterYukle();
+  if (ad === 'cadir') {
+    envanterYukle();
+    tarlaYukle();
+    agilYukle();
+  }
   if (ad === 'doga') dogaYukle();
   if (ad === 'ilanlar') ilanYukle();
   if (ad === 'pazar') pazarYukle();
-  if (ad === 'tarla') tarlaYukle();
-  if (ad === 'agil') agilYukle();
   if (ad === 'merkez') merkezYukle();
   if (ad === 'beylikler') beylikleriYukle();
 }
