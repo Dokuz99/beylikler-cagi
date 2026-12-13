@@ -1,20 +1,25 @@
-// BEYLİKLER ÇAĞI - Herkesin yapabildiği doğa işleri: balık tutma, odun kesme, maden
-// Kural: Bu işler KENDİ beyliğine değil, BULUNDUĞUN beyliğe bağlıdır.
-// Başka beyliğe seyahat ettiysen orada balık tutabilir, odun kesebilir,
-// o beyliğin madenlerinde çalışabilirsin. Çıkan ürün senin envanterinde kalır.
+// BEYLİKLER ÇAĞI - Doğa işleri: balık, odun, maden
+// KURAL: Yalnızca MADEN işinde ürün beyliğin deposuna gider ve çalışana
+// akçe ödenir. Balık ve kereste oyuncunun envanterinde kalır, ücret yoktur.
+// Ücreti beylik belirler; varsayılan 10, üst sınır 50 akçe.
 const inv = require('./inventory');
 const { tx, ayar, sayi, duz } = inv;
 
-// Oyuncunun bulunduğu beyliğin doğa özellikleri
+// Oyuncunun bulunduğu beyliğin doğa özellikleri ve ücreti
 async function bulunduguYer(c, playerId) {
-  const { rows: [p] } = await c.query(
+  const { rows } = await c.query(
     `SELECT p.id, p.busy_until, p.busy_reason, p.seyahat_bitis,
             p.beylik_id, p.bulundugu_beylik,
-            b.ad AS bulundugu_ad, b.kiyi, b.orman, b.id AS yer_id
+            b.ad AS bulundugu_ad, b.kiyi, b.orman, b.id AS yer_id,
+            b.doga_ucret, b.hazine
        FROM players p
        JOIN beyliks b ON b.id = COALESCE(p.bulundugu_beylik, p.beylik_id)
       WHERE p.id=$1`, [playerId]);
-  return p;
+  return rows.length ? rows[0] : null;
+}
+
+async function ucretSiniri(c) {
+  return sayi(duz(await ayar(c, 'doga_ucret_ust_sinir', 50)));
 }
 
 async function durum(pool, playerId) {
@@ -35,7 +40,6 @@ async function durum(pool, playerId) {
     const { rows: [olta] } = await c.query(
       `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='olta'`, [playerId]);
 
-    // Bulunduğun beyliğin madenleri
     const { rows: madenler } = await c.query(
       `SELECT k.urun_id AS maden, k.verim, i.ad, i.simge
          FROM kaynaklar k JOIN items i ON i.id = k.urun_id
@@ -46,6 +50,10 @@ async function durum(pool, playerId) {
       beylik_id: p.yer_id,
       kendi_beyligim: p.yer_id === p.beylik_id,
       deniz: p.kiyi, orman: p.orman,
+      madenVar: madenler.length > 0,
+      doga_ucret: p.doga_ucret,          // beyligin belirledigi ucret
+      ucret_ust_sinir: await ucretSiniri(c),
+      hazine: p.hazine,
       yolda: yolda ? p.seyahat_bitis : null,
       mesgul: p.busy_until && new Date(p.busy_until) > new Date() ? p.busy_reason : null,
       calisma: calismalar.rows[0] || null,
@@ -58,7 +66,7 @@ async function durum(pool, playerId) {
   } finally { c.release(); }
 }
 
-// tip: 'balik' | 'odun' | 'maden' (maden için urunId gerekir)
+// tip: 'balik' | 'odun' | 'maden'
 async function basla(pool, playerId, tip, urunId) {
   if (!['balik', 'odun', 'maden'].includes(tip)) throw new Error('Geçersiz iş');
   return tx(pool, async c => {
@@ -86,8 +94,7 @@ async function basla(pool, playerId, tip, urunId) {
       cikti = tip === 'odun' ? 'kereste' : 'balik';
     }
 
-    // Her işin bir aracı var: odun için balta, maden için kazma, balık için olta.
-    // Araç envanterde olmalı; olta pazardan 10 akçeye alınır.
+    // Araç: odun için balta, maden için kazma, balık için olta
     const arac = tip === 'odun' ? 'balta' : tip === 'maden' ? 'kazma' : 'olta';
     const { rows: [a] } = await c.query(
       `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, arac]);
@@ -96,22 +103,33 @@ async function basla(pool, playerId, tip, urunId) {
       throw new Error(`${adlar[arac]} gerekir`);
     }
 
+    // ÜCRET: yalnızca maden işinde, beylik kasasından oyuncuya ödenir
+    let odeme = 0;
+    if (tip === 'maden') {
+      odeme = Number(p.doga_ucret) || 10;
+      if (odeme < 1) odeme = 10;
+      if (Number(p.hazine) < odeme)
+        throw new Error(`Beyliğin kasasında ${p.hazine} akçe var; bu iş için ${odeme} akçe gerekiyor`);
+      await c.query(`UPDATE beyliks SET hazine = hazine - $1 WHERE id=$2`, [odeme, p.yer_id]);
+      await c.query(`UPDATE players SET akce = akce + $1 WHERE id=$2`, [odeme, playerId]);
+    }
+
     const gun = sayi(duz(await ayar(c, 'is_sure_gun', 1)));
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
     const bitis = new Date(Date.now() + gun * saat * 60 * 60 * 1000);
 
-    // Balık tutmada araç yoktur; arac_id NULL kalır (kısıt buna izin verir)
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis)
-       VALUES ($1,$2,$3,$4,0,$5) RETURNING id, bitis`,
-      [playerId, tip, cikti, arac, bitis]);
+       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, bitis`,
+      [playerId, tip, cikti, arac, odeme, bitis]);
     const ad = tip === 'odun' ? 'Odun kesme' : tip === 'maden' ? 'Maden çıkarma' : 'Balık tutma';
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, ad]);
-    return { calismaId: cal.id, tip, urun: cikti, bitis, yer: p.bulundugu_ad };
+    return { calismaId: cal.id, tip, urun: cikti, bitis, yer: p.bulundugu_ad, odeme };
   });
 }
 
+// Toplama: maden beyliğe, balık/kereste oyuncuya gider
 async function topla(pool, playerId, calismaId) {
   return tx(pool, async c => {
     const { rows: [cal] } = await c.query(
@@ -125,11 +143,22 @@ async function topla(pool, playerId, calismaId) {
     else if (cal.tip === 'maden') { anahtar = 'maden_cikti'; yedek = 2; }
     const cikti = sayi(duz(await ayar(c, anahtar, yedek)));
 
-    await inv.ekle(c, playerId, cal.urun_id, cikti);
+    let nereye;
+    if (cal.tip === 'maden') {
+      // Beyliğin deposuna: işin yapıldığı beyliğin envanterine ekle
+      const { rows: [p] } = await c.query(
+        `SELECT COALESCE(bulundugu_beylik, beylik_id) AS yer FROM players WHERE id=$1`, [playerId]);
+      await inv.beylikEkle(c, p.yer, cal.urun_id, cikti);
+      nereye = 'beylik deposu';
+    } else {
+      await inv.ekle(c, playerId, cal.urun_id, cikti);   // oyuncuda kalır
+      nereye = 'envanterin';
+    }
+
     await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
     await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [playerId]);
-    return { urun: cal.urun_id, cikti };
+    return { urun: cal.urun_id, cikti, nereye };
   });
 }
 
-module.exports = { durum, basla, topla, bulunduguYer };
+module.exports = { durum, basla, topla, bulunduguYer, ucretSiniri };

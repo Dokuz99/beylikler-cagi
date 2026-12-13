@@ -130,6 +130,21 @@ app.post('/api/doga/basla', wrap(async r =>
   doga.basla(pool, uid(r), String(r.body.tip || ''), r.body.urunId)));
 app.post('/api/doga/topla', wrap(async r => doga.topla(pool, uid(r), Number(r.body.calismaId))));
 
+// Doğa işi ücretini beylik adına değiştir (1 - 50 akçe arası)
+app.post('/api/doga/ucret', wrap(async r => {
+  const ucret = Number(r.body.ucret);
+  const c = await pool.connect();
+  try {
+    const ust = await doga.ucretSiniri(c);
+    if (!Number.isInteger(ucret) || ucret < 1 || ucret > ust)
+      throw new Error(`Ücret 1-${ust} akçe arasında olmalı`);
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id FROM players WHERE id=$1`, [uid(r)]);
+    await c.query(`UPDATE beyliks SET doga_ucret=$1 WHERE id=$2`, [ucret, p.beylik_id]);
+    return { doga_ucret: ucret, ust_sinir: ust };
+  } finally { c.release(); }
+}));
+
 // --- BEYLİK İŞ İLANLARI -----------------------------------------------------
 app.get('/api/ilanlar', wrap(async r => isler.ilanlar(pool, uid(r))));
 app.post('/api/ilanlar/ac', wrap(async r => isler.ilanAc(pool, uid(r), r.body || {})));
@@ -179,7 +194,8 @@ async function kur() {
                    'schema_v10.sql', 'schema_v11.sql', 'schema_v12.sql',
                    'schema_v13.sql', 'schema_v14.sql', 'schema_v15.sql',
                    'schema_v16.sql', 'schema_v17.sql', 'schema_v18.sql',
-                   'schema_v19.sql', 'schema_v20.sql', 'schema_v21.sql']) {
+                   'schema_v19.sql', 'schema_v20.sql', 'schema_v21.sql',
+                   'schema_v22.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');
