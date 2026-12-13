@@ -1,28 +1,77 @@
-// BEYLİKLER ÇAĞI - Pazar: beyliğin ve oyuncuların sattığı ürünler
+// BEYLİKLER ÇAĞI - Pazar: şimdilik yalnızca kendi beyliğinde
+// Beylikler arası ticaret, ticaret yolları açıldığında devreye girecek.
+// Beyliğin kendi ilanları (alet ve ürün) her zaman listede görünür.
 const inv = require('./inventory');
-const { tx } = inv;
+const { tx, ayar, duz } = inv;
 
-// Aynı ürün + aynı fiyat tek satırda; ucuzdan pahalıya
+async function ortakMi(c) {
+  const ham = duz(await ayar(c, 'pazar_ortak', 'false'));
+  return ham === 'true' || ham === 't';
+}
+
+async function yolAcikMi(c, a, b) {
+  if (a === b) return true;
+  const { rows } = await c.query(
+    `SELECT 1 FROM ticaret_yollari
+      WHERE acik = TRUE
+        AND ((beylik_a=$1 AND beylik_b=$2) OR (beylik_a=$2 AND beylik_b=$1))`,
+    [Math.min(a, b), Math.max(a, b)]);
+  return rows.length > 0;
+}
+
+// Pazar listesi: kendi beyliğinin ilanları + (yol açıksa) erişilebilir beylikler
 async function liste(pool, playerId) {
   const c = await pool.connect();
   try {
-    const { rows: [p] } = await c.query(`SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+
+    const { rows: yollar } = await c.query(
+      `SELECT beylik_a, beylik_b FROM ticaret_yollari
+        WHERE acik = TRUE AND (beylik_a=$1 OR beylik_b=$1)`, [p.beylik_id]);
+    const erisilebilir = [p.beylik_id, ...yollar.map(y =>
+      y.beylik_a === p.beylik_id ? y.beylik_b : y.beylik_a)];
+
     const { rows } = await c.query(
       `SELECT pz.item_id, i.ad, i.simge, pz.fiyat,
-              SUM(pz.adet) AS toplam, COUNT(*) AS satici_sayisi
-         FROM pazar pz JOIN items i ON i.id = pz.item_id
-        WHERE pz.beylik_id=$1 AND pz.adet > 0
+              SUM(pz.adet) AS toplam,
+              COUNT(*) AS satici_sayisi,
+              STRING_AGG(DISTINCT b.ad, ', ') AS satan_beylikler,
+              BOOL_OR(pz.beylik_id = $2) AS kendi_beyligim
+         FROM pazar pz
+         JOIN items i ON i.id = pz.item_id
+         JOIN beyliks b ON b.id = pz.beylik_id
+        WHERE pz.adet > 0 AND pz.beylik_id = ANY($1::int[])
         GROUP BY pz.item_id, i.ad, i.simge, pz.fiyat
-        ORDER BY i.ad, pz.fiyat`, [p.beylik_id]);
+        ORDER BY i.kategori DESC, i.ad, pz.fiyat`, [erisilebilir, p.beylik_id]);
+
     const benim = await c.query(
       `SELECT pz.id, pz.item_id, i.ad, i.simge, pz.fiyat, pz.adet
          FROM pazar pz JOIN items i ON i.id = pz.item_id
         WHERE pz.player_id=$1 AND pz.adet > 0 ORDER BY pz.created_at DESC`, [playerId]);
-    return { satirlar: rows, ilanlarim: benim.rows };
+
+    // Beyliğin envanterinde satışa hazır ne var
+    const beylikEnvanter = await inv.beylikListele(c, p.beylik_id);
+
+    return { satirlar: rows, ilanlarim: benim.rows, ortak: await ortakMi(c),
+      beylik_id: p.beylik_id, erisilebilir, beylikEnvanter };
   } finally { c.release(); }
 }
 
-// Beylik adına satışa koyma (beylik envanterinden düşer)
+async function uretimHaritasi(pool) {
+  const c = await pool.connect();
+  try {
+    const { rows } = await c.query(
+      `SELECT k.urun_id, STRING_AGG(b.ad, ', ' ORDER BY b.ad) AS beylikler
+         FROM kaynaklar k JOIN beyliks b ON b.id = k.beylik_id
+        GROUP BY k.urun_id`);
+    const harita = {};
+    for (const r of rows) harita[r.urun_id] = r.beylikler;
+    return { harita };
+  } finally { c.release(); }
+}
+
 async function beylikSat(pool, playerId, itemId, fiyat, adet) {
   fiyat = Number(fiyat); adet = Number(adet);
   if (!Number.isInteger(fiyat) || fiyat < 1) throw new Error('Geçersiz fiyat');
@@ -37,7 +86,6 @@ async function beylikSat(pool, playerId, itemId, fiyat, adet) {
   });
 }
 
-// Oyuncu kendi ürününü satışa koyar
 async function oyuncuSat(pool, playerId, itemId, fiyat, adet) {
   fiyat = Number(fiyat); adet = Number(adet);
   if (!Number.isInteger(fiyat) || fiyat < 1) throw new Error('Geçersiz fiyat');
@@ -53,7 +101,6 @@ async function oyuncuSat(pool, playerId, itemId, fiyat, adet) {
   });
 }
 
-// Satın al: aynı fiyat satırındaki satıcılardan rastgele düşülür
 async function al(pool, playerId, itemId, fiyat, adet) {
   fiyat = Number(fiyat); adet = Number(adet);
   if (!Number.isInteger(fiyat) || fiyat < 1) throw new Error('Geçersiz fiyat');
@@ -67,13 +114,17 @@ async function al(pool, playerId, itemId, fiyat, adet) {
     if (!rowCount) throw new Error('Yeterli akçen yok');
 
     const { rows } = await c.query(
-      `SELECT id, satici, player_id, adet FROM pazar
+      `SELECT id, satici, player_id, beylik_id, adet FROM pazar
         WHERE beylik_id=$1 AND item_id=$2 AND fiyat=$3 AND adet > 0
           AND NOT (satici='oyuncu' AND player_id=$4)
-        ORDER BY random() FOR UPDATE`, [p.beylik_id, itemId, fiyat, playerId]);
+        ORDER BY random() FOR UPDATE`,
+      [p.beylik_id, itemId, fiyat, playerId]);
 
     const toplam = rows.reduce((s, r) => s + Number(r.adet), 0);
-    if (toplam < adet) throw new Error(toplam ? `Bu fiyattan sadece ${toplam} adet var` : 'Stok kalmadı');
+    if (toplam < adet)
+      throw new Error(toplam
+        ? `Bu fiyattan sadece ${toplam} adet var`
+        : 'Stok kalmadı. Başka beyliğin malı ancak ticaret yolu açılırsa alınabilir.');
 
     let kalan = adet;
     for (const r of rows) {
@@ -82,7 +133,7 @@ async function al(pool, playerId, itemId, fiyat, adet) {
       await c.query(`UPDATE pazar SET adet = adet - $1 WHERE id=$2`, [alinan, r.id]);
       if (r.satici === 'beylik')
         await c.query(`UPDATE beyliks SET hazine = hazine + $1 WHERE id=$2`,
-          [alinan * fiyat, p.beylik_id]);
+          [alinan * fiyat, r.beylik_id]);
       else
         await c.query(`UPDATE players SET akce = akce + $1 WHERE id=$2`,
           [alinan * fiyat, r.player_id]);
@@ -93,7 +144,6 @@ async function al(pool, playerId, itemId, fiyat, adet) {
   });
 }
 
-// İlanı geri çek
 async function geriCek(pool, playerId, ilanId) {
   return tx(pool, async c => {
     const { rows: [r] } = await c.query(
@@ -110,4 +160,5 @@ async function geriCek(pool, playerId, ilanId) {
   });
 }
 
-module.exports = { liste, beylikSat, oyuncuSat, al, geriCek };
+module.exports = { liste, beylikSat, oyuncuSat, al, geriCek, uretimHaritasi,
+  ortakMi, yolAcikMi };
