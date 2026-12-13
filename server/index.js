@@ -10,10 +10,6 @@ const doga = require('./doga');
 const pazar = require('./pazar');
 const seyahat = require('./seyahat');
 const harita = require('./harita');
-const pazardoldur = require('./pazardoldur');
-const karakter = require('./karakter');
-const depo = require('./depo');
-const envanterIslem = require('./envanter_islem');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -88,33 +84,11 @@ app.get('/api/ben', wrap(async r => {
   return { player: p };
 }));
 
-// --- KARAKTER: karın, yemek, özellikler -------------------------------------
-app.get('/api/karakter', wrap(async r => karakter.durum(pool, uid(r))));
-app.post('/api/karakter/ye', wrap(async r =>
-  karakter.ye(pool, uid(r), String(r.body.itemId || ''))));
-// Gün sonu: açlık cezası elle çalıştırılabilir (test için)
-app.post('/api/karakter/gunsonu', wrap(async () => karakter.gunSonu(pool)));
-
 // --- ENVANTER ---------------------------------------------------------------
-// Envanter: yalnızca elinde olan ürünler, her birinin yapabilecekleri ile
-app.get('/api/envanter', wrap(async r => envanterIslem.liste(pool, uid(r))));
-
-// Ürün işlemleri: sat (1-20 akçe), eve bırak
-app.post('/api/envanter/sat', wrap(async r => {
-  const { itemId, fiyat, adet } = r.body;
-  return envanterIslem.sat(pool, uid(r), String(itemId || ''), fiyat, adet);
-}));
-app.post('/api/envanter/eve', wrap(async r => {
-  const { itemId, adet } = r.body;
-  return envanterIslem.eveBirak(pool, uid(r), String(itemId || ''), adet);
-}));
-
-// Çadır ve depo
-app.get('/api/depo', wrap(async r => depo.durum(pool, uid(r))));
-app.post('/api/depo/cadir', wrap(async r => depo.cadirKur(pool, uid(r))));
-app.post('/api/depo/al', wrap(async r => {
-  const { itemId, adet } = r.body;
-  return depo.depodanAl(pool, uid(r), String(itemId || ''), adet);
+app.get('/api/envanter', wrap(async r => {
+  const c = await pool.connect();
+  try { return await inv.listele(c, uid(r)); }
+  finally { c.release(); }
 }));
 
 // --- HARİTA VE SEYAHAT ------------------------------------------------------
@@ -138,7 +112,6 @@ app.post('/api/ilanlar/bitir', wrap(async r => isler.bitir(pool, uid(r), Number(
 
 // --- PAZAR ------------------------------------------------------------------
 app.get('/api/pazar', wrap(async r => pazar.liste(pool, uid(r))));
-app.post('/api/pazar/doldur', wrap(async r => pazardoldur.doldur(pool, uid(r))));
 app.post('/api/pazar/beylik-sat', wrap(async r => {
   const { itemId, fiyat, adet } = r.body;
   return pazar.beylikSat(pool, uid(r), String(itemId || ''), fiyat, adet);
@@ -177,9 +150,7 @@ async function kur() {
   for (const f of ['schema_v2.sql', 'schema_v3.sql', 'schema_v4.sql', 'schema_v5.sql',
                    'schema_v6.sql', 'schema_v7.sql', 'schema_v8.sql', 'schema_v9.sql',
                    'schema_v10.sql', 'schema_v11.sql', 'schema_v12.sql',
-                   'schema_v13.sql', 'schema_v14.sql', 'schema_v15.sql',
-                   'schema_v16.sql', 'schema_v17.sql', 'schema_v18.sql',
-                   'schema_v19.sql', 'schema_v20.sql', 'schema_v21.sql']) {
+                   'schema_v13.sql', 'schema_v14.sql', 'schema_v15.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');
