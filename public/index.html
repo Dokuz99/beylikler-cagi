@@ -407,20 +407,6 @@ async function envanterYukle() {
       '</table>'
     : '<p class="bos">Envanterin boş.</p>';
 
-  // Çadır ve depo durumu
-  const d = await api('/depo');
-  $('#cadirDurum').innerHTML = d.kurulu
-    ? `<p><strong>Çadırın kurulu</strong> — ${d.cadir.beylik_ad} · Depo:
-        ${d.agirlik.toFixed(1)} / ${d.kapasite} birim (doluluk %${d.doluluk})</p>
-       ${d.urunler.length
-         ? '<table><tr><th>Depodaki ürün</th><th>Adet</th><th>Ağırlık</th><th></th></tr>' +
-           d.urunler.map(x => `<tr><td>${x.simge} ${x.ad}</td><td>${x.adet}</td>
-             <td>${x.toplam_agirlik}</td>
-             <td><button data-depoal="${x.item_id}">Envantere al</button></td></tr>`).join('') + '</table>'
-         : '<p class="bos">Depo boş.</p>'}`
-    : `<p class="bos">Çadırın henüz kurulu değil. Envanterindeki çadırı "Çadırı kur" ile kurarsan
-       ${d.kapasite} birimlik depo açılır.</p>`;
-
   // --- Düğmeler ---
   const b = (sel, fn) => $$(sel).forEach(x => x.onclick = fn);
 
