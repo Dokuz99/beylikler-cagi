@@ -272,10 +272,9 @@ async function karakterYukle() {
         <td class="islemHucresi">
           ${u.cadir_esya && !v.cadirKurulu ? '<button data-kur="1">Çadırı kur</button>' : ''}
           ${u.yenilebilir ? `<button data-ye2="${u.item_id}">Ye</button>` : ''}
-          <select id="satAdet-${u.item_id}" class="adetKutu">${secenekler}</select>
+          <select id="adet-${u.item_id}" class="adetKutu">${secenekler}</select>
           <button data-sat="${u.item_id}" data-adet="${u.qty}">Sat</button>
-          ${u.cadir_esya ? '' : `<select id="eveAdet-${u.item_id}" class="adetKutu">${secenekler}</select>
-          <button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}
+          ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}
         </td></tr>`;
       }).join('') + '</table>'
     : '<p class="bos">Üzerinde hiçbir şey yok.</p>';
@@ -304,7 +303,7 @@ async function karakterYukle() {
     const itemId = ev.currentTarget.dataset.sat;
     const elinde = Number(ev.currentTarget.dataset.adet);
     const u = v.envanter.urunler.find(x => x.item_id === itemId);
-    const kutu = $(`#satAdet-${itemId}`);
+    const kutu = $(`#adet-${itemId}`);
     const adet = kutu ? Number(kutu.value) : 1;
     if (!Number.isInteger(adet) || adet < 1 || adet > elinde) {
       $('#hataIslem').textContent = `Geçersiz adet (1-${elinde} arası olmalı)`; return;
@@ -330,7 +329,7 @@ async function karakterYukle() {
     const itemId = ev.currentTarget.dataset.eve;
     const elinde = Number(ev.currentTarget.dataset.adet);
     const u = v.envanter.urunler.find(x => x.item_id === itemId);
-    const kutu = $(`#eveAdet-${itemId}`);
+    const kutu = $(`#adet-${itemId}`);
     const adet = kutu ? Number(kutu.value) : 1;
     if (!Number.isInteger(adet) || adet < 1 || adet > elinde) {
       $('#hataIslem').textContent = `Geçersiz adet (1-${elinde} arası olmalı)`; return;
