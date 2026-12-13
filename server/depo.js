@@ -100,14 +100,23 @@ async function depodanAl(pool, playerId, itemId, adet) {
   adet = Number(adet);
   if (!Number.isInteger(adet) || adet < 1) throw new Error('Geçersiz adet');
   return tx(pool, async c => {
-    const { rowCount } = await c.query(
-      `UPDATE depo SET adet = adet - $3
-        WHERE player_id=$1 AND item_id=$2 AND adet >= $3`, [playerId, itemId, adet]);
-    if (!rowCount) throw new Error('Depoda bu kadar ürün yok');
-    await c.query(`DELETE FROM depo WHERE player_id=$1 AND item_id=$2 AND adet<=0`,
+    // Önce kalan miktarı oku; çıkarma sonrası satır sıfıra düşecekse
+    // doğrudan sileriz, çünkü miktar kuralı sıfıra izin vermiyor.
+    const { rows } = await c.query(
+      `SELECT adet FROM depo WHERE player_id=$1 AND item_id=$2 FOR UPDATE`,
       [playerId, itemId]);
+    const mevcut = rows.length ? Number(rows[0].adet) : 0;
+    if (mevcut < adet) throw new Error('Depoda bu kadar ürün yok');
+
+    if (mevcut === adet) {
+      await c.query(`DELETE FROM depo WHERE player_id=$1 AND item_id=$2`, [playerId, itemId]);
+    } else {
+      await c.query(
+        `UPDATE depo SET adet = adet - $3 WHERE player_id=$1 AND item_id=$2`,
+        [playerId, itemId, adet]);
+    }
     await inv.ekle(c, playerId, itemId, adet);
-    return { itemId, adet };
+    return { itemId, adet, kalan: mevcut - adet };
   });
 }
 
