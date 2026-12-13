@@ -153,7 +153,7 @@ async function kur() {
                    'schema_v6.sql', 'schema_v7.sql', 'schema_v8.sql', 'schema_v9.sql',
                    'schema_v10.sql', 'schema_v11.sql', 'schema_v12.sql',
                    'schema_v13.sql', 'schema_v14.sql', 'schema_v15.sql',
-                   'schema_v16.sql', 'schema_v17.sql']) {
+                   'schema_v16.sql', 'schema_v17.sql', 'schema_v18.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');
