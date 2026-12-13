@@ -1,9 +1,13 @@
-// BEYLİKLER ÇAĞI - Beylikler, doğa yapısı ve giriş
+// BEYLİKLER ÇAĞI - Beylikler, doğa, envanter, beylik işleri ve pazar
 const express = require('express');
 const { Pool } = require('pg');
 const fs = require('fs');
 const path = require('path');
 const auth = require('./auth');
+const inv = require('./inventory');
+const isler = require('./isler');
+const doga = require('./doga');
+const pazar = require('./pazar');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -69,21 +73,53 @@ app.post('/api/giris', wrap(async r => {
   return auth.login(pool, String(username || ''), String(password || ''));
 }));
 
-// Karakter: seçtiği beylik ve özellikleri
 app.get('/api/ben', wrap(async r => {
   const { rows: [p] } = await pool.query(
-    `SELECT p.id, p.username, p.akce, p.guc, p.zeka, p.karizma, p.meslek,
-            b.id AS beylik_id, b.ad AS beylik, b.kiyi, b.orman, b.sayginlik, b.renk
+    `SELECT p.id, p.username, p.akce, p.guc, p.zeka, p.karizma,
+            b.id AS beylik_id, b.ad AS beylik, b.kiyi, b.orman, b.sayginlik, b.hazine
        FROM players p JOIN beyliks b ON b.id = p.beylik_id
       WHERE p.id=$1`, [uid(r)]);
   if (!p) throw new Error('Oyuncu bulunamadı');
   return { player: p };
 }));
 
-// Arayüzü sun (bu satır kök adresin JSON yerine sayfa göstermesini sağlar)
+// --- ENVANTER ---------------------------------------------------------------
+app.get('/api/envanter', wrap(async r => {
+  const c = await pool.connect();
+  try { return await inv.listele(c, uid(r)); }
+  finally { c.release(); }
+}));
+
+// --- DOĞA: herkesin yapabildiği işler ---------------------------------------
+app.get('/api/doga', wrap(async r => doga.durum(pool, uid(r))));
+app.post('/api/doga/basla', wrap(async r => doga.basla(pool, uid(r), String(r.body.tip || ''))));
+app.post('/api/doga/topla', wrap(async r => doga.topla(pool, uid(r), Number(r.body.calismaId))));
+
+// --- BEYLİK İŞ İLANLARI -----------------------------------------------------
+app.get('/api/ilanlar', wrap(async r => isler.ilanlar(pool, uid(r))));
+app.post('/api/ilanlar/ac', wrap(async r => isler.ilanAc(pool, uid(r), r.body || {})));
+app.post('/api/ilanlar/gir', wrap(async r => isler.iseGir(pool, uid(r), Number(r.body.ilanId))));
+app.post('/api/ilanlar/bitir', wrap(async r => isler.bitir(pool, uid(r), Number(r.body.calismaId))));
+
+// --- PAZAR ------------------------------------------------------------------
+app.get('/api/pazar', wrap(async r => pazar.liste(pool, uid(r))));
+app.post('/api/pazar/beylik-sat', wrap(async r => {
+  const { itemId, fiyat, adet } = r.body;
+  return pazar.beylikSat(pool, uid(r), String(itemId || ''), fiyat, adet);
+}));
+app.post('/api/pazar/oyuncu-sat', wrap(async r => {
+  const { itemId, fiyat, adet } = r.body;
+  return pazar.oyuncuSat(pool, uid(r), String(itemId || ''), fiyat, adet);
+}));
+app.post('/api/pazar/al', wrap(async r => {
+  const { itemId, fiyat, adet } = r.body;
+  return pazar.al(pool, uid(r), String(itemId || ''), fiyat, adet);
+}));
+app.post('/api/pazar/geri', wrap(async r => pazar.geriCek(pool, uid(r), Number(r.body.ilanId))));
+
+// Arayüzü sun
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.get('/', (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
-// Bilinmeyen adreslerde de arayüz açılsın (tek sayfa uygulaması)
 app.get(/^\/(?!api).*/, (_req, res) =>
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 
@@ -102,18 +138,22 @@ async function kur() {
       console.log(f + ' çalıştırıldı.');
     }
   }
-  await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema_v2.sql'), 'utf8'));
-  console.log('schema_v2.sql uygulandı (oyuncular).');
+  for (const f of ['schema_v2.sql', 'schema_v3.sql']) {
+    await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
+    console.log(f + ' uygulandı.');
+  }
 
   const { rows: sayi } = await pool.query(`SELECT COUNT(*) AS n FROM beyliks`);
   if (Number(sayi[0].n) < 3) {
     await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'seed.sql'), 'utf8'));
     console.log('Eksik beylikler tamamlandı.');
   }
-  const { rows: son } = await pool.query(`SELECT ad, kiyi, orman FROM beyliks ORDER BY id`);
+  const { rows: son } = await pool.query(
+    `SELECT ad, kiyi, orman, hazine FROM beyliks ORDER BY id`);
   console.log('Beylikler: ' + son.map(b =>
-    `${b.ad} (deniz:${b.kiyi ? 'var' : 'yok'}, orman:${b.orman ? 'var' : 'yok'})`).join(' | '));
-  console.log('Üç beylik, doğa yapısı ve oyuncular hazır.');
+    `${b.ad} (deniz:${b.kiyi ? 'var' : 'yok'}, orman:${b.orman ? 'var' : 'yok'}, kasa:${b.hazine})`
+  ).join(' | '));
+  console.log('Beyliklere balta ve kazma verildi.');
 }
 
 const PORT = process.env.PORT || 3000;
