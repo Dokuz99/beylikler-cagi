@@ -32,6 +32,8 @@ async function durum(pool, playerId) {
       `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='balta'`, [playerId]);
     const { rows: [kazma] } = await c.query(
       `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='kazma'`, [playerId]);
+    const { rows: [olta] } = await c.query(
+      `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='olta'`, [playerId]);
 
     // Bulunduğun beyliğin madenleri
     const { rows: madenler } = await c.query(
@@ -49,6 +51,7 @@ async function durum(pool, playerId) {
       calisma: calismalar.rows[0] || null,
       balta: balta ? Number(balta.qty) : 0,
       kazma: kazma ? Number(kazma.qty) : 0,
+      olta: olta ? Number(olta.qty) : 0,
       madenler,
       izin: { balik: p.kiyi, odun: p.orman, maden: madenler.length > 0 }
     };
@@ -83,13 +86,14 @@ async function basla(pool, playerId, tip, urunId) {
       cikti = tip === 'odun' ? 'kereste' : 'balik';
     }
 
-    const arac = tip === 'odun' ? 'balta' : tip === 'maden' ? 'kazma' : null;
-    if (arac) {
-      const { rows: [a] } = await c.query(
-        `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, arac]);
-      if (!a || Number(a.qty) < 1)
-        throw new Error(tip === 'odun' ? 'Ağaç kesmek için balta gerekir'
-                                      : 'Maden çıkarmak için kazma gerekir');
+    // Her işin bir aracı var: odun için balta, maden için kazma, balık için olta.
+    // Araç envanterde olmalı; olta pazardan 10 akçeye alınır.
+    const arac = tip === 'odun' ? 'balta' : tip === 'maden' ? 'kazma' : 'olta';
+    const { rows: [a] } = await c.query(
+      `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, arac]);
+    if (!a || Number(a.qty) < 1) {
+      const adlar = { balta: 'balta', kazma: 'kazma', olta: 'olta' };
+      throw new Error(`${adlar[arac]} gerekir. Pazarda ${arac} satılıyor (10 akçe).`);
     }
 
     const gun = sayi(duz(await ayar(c, 'is_sure_gun', 1)));
