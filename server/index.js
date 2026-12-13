@@ -19,7 +19,7 @@ app.use((req, res, next) => {
 const wrap = fn => async (req, res) => {
   try { res.json(await fn(req)); }
   catch (e) {
-    console.error(e.message);
+    console.error('HATA:', e.message);
     res.status(400).json({ hata: e.message });
   }
 };
@@ -80,7 +80,12 @@ app.get('/api/ben', wrap(async r => {
   return { player: p };
 }));
 
-app.get('/', (_req, res) => res.json({ durum: 'calisiyor', oyun: 'Beylikler Çağı' }));
+// Arayüzü sun (bu satır kök adresin JSON yerine sayfa göstermesini sağlar)
+app.use(express.static(path.join(__dirname, '..', 'public')));
+app.get('/', (_req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
+// Bilinmeyen adreslerde de arayüz açılsın (tek sayfa uygulaması)
+app.get(/^\/(?!api).*/, (_req, res) =>
+  res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 
 // --- VERİTABANI -------------------------------------------------------------
 async function kur() {
@@ -105,8 +110,7 @@ async function kur() {
     await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'seed.sql'), 'utf8'));
     console.log('Eksik beylikler tamamlandı.');
   }
-  const { rows: son } = await pool.query(
-    `SELECT ad, kiyi, orman FROM beyliks ORDER BY id`);
+  const { rows: son } = await pool.query(`SELECT ad, kiyi, orman FROM beyliks ORDER BY id`);
   console.log('Beylikler: ' + son.map(b =>
     `${b.ad} (deniz:${b.kiyi ? 'var' : 'yok'}, orman:${b.orman ? 'var' : 'yok'})`).join(' | '));
   console.log('Üç beylik, doğa yapısı ve oyuncular hazır.');
