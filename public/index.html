@@ -741,16 +741,8 @@ $('#pazarDoldur').onclick = async () => {
   } catch (e) { $('#hataDoldur').textContent = e.message; }
 };
 
-$('#formSat').onsubmit = async (e) => {
-  e.preventDefault();
-  $('#hataSat').textContent = '';
-  const f = Object.fromEntries(new FormData(e.target));
-  try {
-    await api('/pazar/oyuncu-sat', { method: 'POST', body: JSON.stringify({
-      itemId: f.itemId, fiyat: Number(f.fiyat), adet: Number(f.adet) }) });
-    await pazarYukle(); await envanterYukle();
-  } catch (err) { $('#hataSat').textContent = err.message; }
-};
+// Satış artık Karakter sekmesindeki envanter listesinden yapılır;
+// pazar sekmesindeki eski "Satışa koy" formu kaldırıldı.
 
 $('#formBeylikSat').onsubmit = async (e) => {
   e.preventDefault();
