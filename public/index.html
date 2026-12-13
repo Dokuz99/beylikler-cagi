@@ -78,12 +78,8 @@
     <p class="etiket" id="karinYazi"></p>
     <p class="bos" id="karinNot"></p>
 
-    <h3>Yemek</h3>
-    <div id="yemekListe"></div>
-    <p class="hata" id="hataYemek"></p>
-    <p class="bos">Her yemek farklı doyurur ve farklı özellik verir.
-      Karın 3 birimde doyar. Gün sonunda karın dolmamışsa rastgele iki özellikten
-      2'şer puan kaybedersin.</p>
+    <p class="bos">Karın 3 birimde doyar. Yiyecekler envanter listesindeki "Ye" düğmesiyle yenir.
+      Gün sonunda karın dolmamışsa rastgele iki özellikten 2'şer puan kaybedersin.</p>
   </section>
 
   <section id="sayfaHarita" class="sayfa" hidden>
@@ -255,23 +251,7 @@ async function karakterYukle() {
     ? 'Karnın doydu.'
     : 'Karnın doymadı. Gün sonunda özellik kaybedersin.';
 
-  // Yemek listesi: yalnızca elinde olanlar, sade ad + adet (etki sütunu yok)
-  const yiyebileceklerim = v.yemekler.filter(y => Number(y.elde) > 0);
-  $('#yemekListe').innerHTML = yiyebileceklerim.length
-    ? '<table><tr><th>Yemek</th><th>Adet</th><th></th></tr>' +
-      yiyebileceklerim.map(y => `<tr>
-        <td>${y.simge} ${y.ad}</td><td>${y.elde}</td>
-        <td><button data-ye="${y.id}">Ye</button></td></tr>`).join('') + '</table>'
-    : '<p class="bos">Yiyebileceğin bir şey yok. Pazardan alabilir ya da doğada üretebilirsin.</p>';
-
-  $$('[data-ye]').forEach(b => b.onclick = async () => {
-    try {
-      const out = await api('/karakter/ye', { method: 'POST',
-        body: JSON.stringify({ itemId: b.dataset.ye }) });
-      alert(`${out.yedi} yedin. Karın: ${out.karin}/${out.limit}`);
-      await karakterYukle();
-    } catch (e) { $('#hataYemek').textContent = e.message; }
-  });
+  // Yemek yeme işi envanter listesindeki "Ye" düğmesinden yapılır.
 
   // --- ENVANTER: yalnızca üzerinde taşıdıkların (depodakiler burada görünmez) ---
   const s2 = v.satisSiniri || { min: 1, max: 20 };
