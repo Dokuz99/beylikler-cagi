@@ -97,6 +97,25 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
     if (p.busy_until && new Date(p.busy_until) > new Date())
       throw new Error('Şu an bir işle meşgulsün');
 
+    // MALZEME İLAN VERENDEN: işçinin kendi envanterinde olması gerekmez.
+    // İlan verenin çadırında/envanterinde gereken ürün yoksa işe girilemez.
+    const notlar = require('./notlar');
+    const isTuru = i.is_turu || '';
+    let gerekli = null;
+    if (i.tip === 'tarla' && isTuru === 'ekim') gerekli = i.hedef_urun || 'bugday';
+    if (i.tip === 'agil') {
+      if (isTuru === 'sut') gerekli = 'kova';
+      else if (isTuru === 'kesim' || isTuru === 'kirpma') gerekli = 'bicak';
+    }
+    if (gerekli) {
+      const varMi = await notlar.malzemeVarMi(c, i.veren_id, gerekli, 1);
+      if (!varMi) {
+        const m = `İlanı verenin çadırında ${notlar.MALZEME_AD[gerekli] || gerekli} yok; işe girilemedi.`;
+        await notlar.not(c, i.veren_id, i.tip, m);
+        throw new Error(m);
+      }
+    }
+
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
     const bitis = new Date(Date.now() + saat * 60 * 60 * 1000);
 
