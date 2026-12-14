@@ -11,7 +11,7 @@ INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- Her beyliğin pazarına bu dört ürünü ekle: 10 akçe, 1 adet
-INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
+-- [kaldirildi] INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
 SELECT b.id, 'beylik', v.item_id, 10, 1
 FROM beyliks b
 CROSS JOIN (VALUES ('ekmek'), ('balta'), ('kazma'), ('olta')) AS v(item_id)
@@ -21,7 +21,7 @@ WHERE NOT EXISTS (
 );
 
 -- Var olan kayıtların fiyat ve adedini istenen değere çek
-UPDATE pazar SET fiyat = 10, adet = 1
+-- [kaldirildi] UPDATE pazar SET fiyat = 10, adet = 1
  WHERE satici = 'beylik' AND item_id IN ('ekmek','balta','kazma','olta');
 
 -- Beylik envanterine de koy (ilan verirken ödünç araç buradan çıkar)

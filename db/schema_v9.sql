@@ -20,7 +20,7 @@ UPDATE calismalar SET arac_id = 'olta'
     OR arac_id NOT IN (SELECT id FROM items);
 
 -- Pazarda başlangıç araçları: balta, kazma, olta — hepsi 10 akçe
-INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
+-- [kaldirildi] INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
 SELECT b.id, 'beylik', v.item_id, 10, 20
 FROM beyliks b
 CROSS JOIN (VALUES ('balta'), ('kazma'), ('olta')) AS v(item_id)

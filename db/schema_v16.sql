@@ -12,7 +12,7 @@ INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- Eksik olan satırları ekle: üç beylik x dört ürün = 12 satır
-INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
+-- [kaldirildi] INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
 SELECT b.id, 'beylik', v.item_id, 10, 1
 FROM beyliks b
 CROSS JOIN (VALUES ('ekmek'), ('balta'), ('kazma'), ('olta')) AS v(item_id)

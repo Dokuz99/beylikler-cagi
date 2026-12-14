@@ -83,25 +83,7 @@ FROM beyliks b
 CROSS JOIN (VALUES ('balta'), ('kazma'), ('olta')) AS v(item_id)
 ON CONFLICT (beylik_id, item_id) DO NOTHING;
 
--- --- PAZARDA BAŞLANGIÇ ALETLERİ ---------------------------------------------
--- Balta, kazma ve olta her beyliğin pazarında 10 akçeden satışta
-INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
-SELECT b.id, 'beylik', v.item_id, 10, 50
-FROM beyliks b
-CROSS JOIN (VALUES ('balta'), ('kazma'), ('olta')) AS v(item_id)
-WHERE NOT EXISTS (
-  SELECT 1 FROM pazar p
-   WHERE p.beylik_id = b.id AND p.satici = 'beylik' AND p.item_id = v.item_id
-);
-
--- --- PAZARDA BAŞLANGIÇ ÜRÜNLERİ ---------------------------------------------
--- Beyliğin kendi ürünlerinden bir miktar (ticaret yolu açılana kadar
--- her beyliğin pazarında kendi malı görünür)
-INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
-SELECT k.beylik_id, 'beylik', k.urun_id, 15, 20
-FROM kaynaklar k
-WHERE k.tip IN ('balik','orman','maden')
-  AND NOT EXISTS (
-    SELECT 1 FROM pazar p
-     WHERE p.beylik_id = k.beylik_id AND p.satici='beylik' AND p.item_id = k.urun_id
-  );
+-- --- PAZAR ---------------------------------------------------------------
+-- Pazar boş başlar; ürünler yalnızca oyuncuların satışlarıyla dolar.
+-- Aletler (kazma, balta) beyliğin envanterinde durur ve iş ilanlarıyla
+-- ödünç verilir; pazara konmaz.

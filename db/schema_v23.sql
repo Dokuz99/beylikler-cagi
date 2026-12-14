@@ -96,7 +96,7 @@ ALTER TABLE beyliks ADD COLUMN IF NOT EXISTS fiyatlar JSONB NOT NULL DEFAULT '{
 }'::jsonb;
 
 -- Pazara buğday ve mısır tohumu: 1 akçe, 1 adet (her beyliğe)
-INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
+-- [kaldirildi] INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
 SELECT b.id, 'beylik', v.item_id, 1, 1
 FROM beyliks b
 CROSS JOIN (VALUES ('bugday'), ('misir')) AS v(item_id)

@@ -19,7 +19,7 @@ CROSS JOIN (VALUES ('balta'), ('kazma'), ('olta')) AS v(item_id)
 ON CONFLICT (beylik_id, item_id) DO UPDATE SET qty = GREATEST(beylik_envanter.qty, 10);
 
 -- Pazara aletleri ekle: aynı beylik + aynı ürün + beylik satıcısı yoksa
-INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
+-- [kaldirildi] INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
 SELECT b.id, 'beylik', v.item_id, 10, 50
 FROM beyliks b
 CROSS JOIN (VALUES ('balta'), ('kazma'), ('olta')) AS v(item_id)
@@ -29,11 +29,11 @@ WHERE NOT EXISTS (
 );
 
 -- Tükenmiş alet ilanlarını doldur
-UPDATE pazar SET adet = 50
+-- [kaldirildi] UPDATE pazar SET adet = 50
  WHERE satici = 'beylik' AND item_id IN ('balta','kazma','olta') AND adet < 50;
 
 -- Beyliğin kendi ürünleri (Karasu: balık+altın, Yeşilova: kereste+zümrüt, Taşhisar: taş+gümüş)
-INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
+-- [kaldirildi] INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
 SELECT k.beylik_id, 'beylik', k.urun_id, 15, 20
 FROM kaynaklar k
 WHERE NOT EXISTS (

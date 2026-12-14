@@ -10,7 +10,7 @@ INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- Her beyliğin pazarına alet koy (yoksa ekle, varsa adedi ve fiyatı koru)
-INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
+-- [kaldirildi] INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
 SELECT b.id, 'beylik', v.item_id, 10, 50
 FROM beyliks b
 CROSS JOIN (VALUES ('balta'), ('kazma'), ('olta')) AS v(item_id)
@@ -20,7 +20,7 @@ WHERE NOT EXISTS (
 );
 
 -- Tükenmiş alet ilanlarını yeniden doldur (pazar aletleri her zaman bulunsun)
-UPDATE pazar SET adet = GREATEST(adet, 50)
+-- [kaldirildi] UPDATE pazar SET adet = GREATEST(adet, 50)
  WHERE satici = 'beylik' AND item_id IN ('balta', 'kazma', 'olta');
 
 -- Beylik envanterine de alet koy: ilan verirken ödünç araç buradan çıkar

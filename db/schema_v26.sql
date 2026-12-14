@@ -8,7 +8,7 @@ INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- Pazarda bıçak ve kova: 10 akçe, 1 adet (her beyliğe)
-INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
+-- [kaldirildi] INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
 SELECT b.id, 'beylik', v.item_id, 10, 1
 FROM beyliks b
 CROSS JOIN (VALUES ('bicak'), ('kova')) AS v(item_id)
