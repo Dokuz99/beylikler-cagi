@@ -18,7 +18,6 @@
     <button data-sayfa="pazar">Pazar</button>
     <button data-sayfa="merkez">Beylik Merkezi</button>
     <button data-sayfa="beylikler">Beylikler</button>
-    <button data-sayfa="secim">Seçim</button>
   </nav>
   <div id="sagUst">
     <span id="konumEtiket"></span>
@@ -192,13 +191,33 @@
       <p class="hata" id="hataMerkezIlan"></p>
     </div>
 
-    <!-- Herkes: satın alma ve oylama -->
+    <!-- Seçim: adaylık, oy, divan -->
+    <h3>Seçim</h3>
+    <div id="secimOzet"></div>
+
+    <h4>Aday grubu kur</h4>
+    <form id="formGrupKur" class="satir">
+      <input name="ad" placeholder="Grup adı" maxlength="40" required>
+      <button type="submit">Grup kur (500 akçe)</button>
+    </form>
+    <p class="hata" id="hataGrup"></p>
+
+    <h4>Gruplar</h4>
+    <div id="secimGruplar"></div>
+    <p class="hata" id="hataOy"></p>
+
+    <h4>Divan</h4>
+    <div id="secimDivan"></div>
+
+    <div class="satir">
+      <button id="oylamaBaslat">Adaylığı bitir, oylamayı başlat</button>
+    </div>
+
+    <!-- Herkes: satın alma -->
     <h3>Satın al</h3>
     <div id="merkezSatin"></div>
     <p class="hata" id="hataSatin"></p>
 
-    <h3>Beylik oylaması</h3>
-    <div id="merkezOy"></div>
   </section>
 
   <section id="sayfaBeylikler" class="sayfa" hidden>
@@ -206,28 +225,6 @@
     <div id="beylikListe"></div>
   </section>
 
-  <section id="sayfaSecim" class="sayfa" hidden>
-    <h2>Seçim — <span id="secimBeylik"></span></h2>
-    <div id="secimOzet"></div>
-
-    <h3>Aday grubu kur</h3>
-    <form id="formGrupKur" class="satir">
-      <input name="ad" placeholder="Grup adı" maxlength="40" required>
-      <button type="submit">Grup kur (500 akçe)</button>
-    </form>
-    <p class="hata" id="hataGrup"></p>
-
-    <h3>Gruplar</h3>
-    <div id="secimGruplar"></div>
-    <p class="hata" id="hataOy"></p>
-
-    <h3>Divan</h3>
-    <div id="secimDivan"></div>
-
-    <div class="satir">
-      <button id="oylamaBaslat">Adaylığı bitir, oylamayı başlat</button>
-    </div>
-  </section>
 </main>
 
 <script>
@@ -281,9 +278,8 @@ function sayfaAc(ad) {
   if (ad === 'doga') dogaYukle();
   if (ad === 'ilanlar') ilanYukle();
   if (ad === 'pazar') pazarYukle();
-  if (ad === 'merkez') { merkezYukle(); beylikYukle(); }
+  if (ad === 'merkez') { merkezYukle(); beylikYukle(); secimYukle(); }
   if (ad === 'beylikler') beylikleriYukle();
-  if (ad === 'secim') secimYukle();
 }
 $$('#sekmeler button').forEach(b => b.onclick = () => sayfaAc(b.dataset.sayfa));
 
@@ -1139,13 +1135,6 @@ async function merkezYukle() {
     } catch (e) { $('#hataSatin').textContent = e.message; }
   });
 
-  // Beylik oylaması: herkes görür
-  $('#merkezOy').innerHTML = `<p class="bos">Beylik kararları buradan oylanır. (Oylama sistemi yakında açılacak.)</p>
-    <div class="satir"><button id="oyEvet">Kabul</button><button id="oyHayir">Ret</button></div>
-    <p class="hata" id="hataOy"></p>`;
-  $('#oyEvet').onclick = () => { $('#hataOy').textContent = 'Oylama sistemi henüz kurulmadı.'; };
-  $('#oyHayir').onclick = () => { $('#hataOy').textContent = 'Oylama sistemi henüz kurulmadı.'; };
-
   // Yönetim bölümü: yalnızca taht sahibi
   const panel = $('#tahtPanel');
   if (!yetkili) { panel.hidden = true; $('#beylikYonetim').innerHTML = ''; return; }
@@ -1207,8 +1196,6 @@ async function merkezYukle() {
 // --- SEÇİM ------------------------------------------------------------------
 async function secimYukle() {
   const v = await api('/secim');
-  const { player } = await api('/ben');
-  $('#secimBeylik').textContent = player.beylik;
   $('#hataGrup').textContent = ''; $('#hataOy').textContent = '';
   const durumAd = { adaylik: 'Adaylık süresi', oylama: 'Oylama açık', bitti: 'Bitti', iptal: 'İptal' };
 
