@@ -1063,20 +1063,34 @@ async function merkezYukle() {
   const v = await api('/merkez');
   $('#merkezAd').textContent = v.beylik.ad;
 
-  const fiyatSatir = (alan, ad) => `<tr>
+  // Fiyatlar: herkes görür, yalnızca tahttaki kişi değiştirir
+  const satir = (alan, ad) => `<tr><td>${ad}</td><td>${v.fiyatlar[alan]} akçe</td></tr>`;
+  const satirDuzenle = (alan, ad) => `<tr>
       <td>${ad}</td>
       <td><input type="number" min="1" id="fiyat-${alan}" value="${v.fiyatlar[alan]}" style="width:90px"></td>
       <td><button data-fiyat="${alan}">Kaydet</button></td></tr>`;
 
-  $('#merkezFiyat').innerHTML = `<h3>Fiyatlar — Kasa: ${v.beylik.hazine} akçe</h3>
-    <table><tr><th>Ürün</th><th>Fiyat (akçe)</th><th></th></tr>
-      ${fiyatSatir('tarla_fiyat', 'Tarla')}
-      ${fiyatSatir('agil_fiyat', 'Ağıl')}
-      ${fiyatSatir('tavuk', 'Tavuk')}
-      ${fiyatSatir('koyun', 'Koyun')}
-      ${fiyatSatir('inek', 'İnek')}
-      ${fiyatSatir('dana', 'Dana')}
-    </table>`;
+  if (v.yetkili) {
+    $('#merkezFiyat').innerHTML = `<h3>Fiyatlar (düzenleme — taht)</h3>
+      <table><tr><th>Ürün</th><th>Fiyat (akçe)</th><th></th></tr>
+        ${satirDuzenle('tarla_fiyat', 'Tarla')}
+        ${satirDuzenle('agil_fiyat', 'Ağıl')}
+        ${satirDuzenle('tavuk', 'Tavuk')}
+        ${satirDuzenle('koyun', 'Koyun')}
+        ${satirDuzenle('inek', 'İnek')}
+        ${satirDuzenle('dana', 'Dana')}
+      </table>`;
+  } else {
+    $('#merkezFiyat').innerHTML = `<h3>Fiyatlar</h3>
+      <table><tr><th>Ürün</th><th>Fiyat (akçe)</th></tr>
+        ${satir('tarla_fiyat', 'Tarla')}
+        ${satir('agil_fiyat', 'Ağıl')}
+        ${satir('tavuk', 'Tavuk')}
+        ${satir('koyun', 'Koyun')}
+        ${satir('inek', 'İnek')}
+        ${satir('dana', 'Dana')}
+      </table>`;
+  }
 
   $$('[data-fiyat]').forEach(b => b.onclick = async () => {
     const alan = b.dataset.fiyat;
@@ -1088,7 +1102,16 @@ async function merkezYukle() {
     } catch (e) { $('#hataMerkez').textContent = e.message; }
   });
 
-  $('#merkezSatin').innerHTML = `<h3>Satın al</h3>
+  // Satın al: yalnızca oyuncular (taht hariç). Tahttaki kişi buradan oy verir.
+  if (v.yetkili) {
+    $('#merkezSatin').innerHTML = `<h3>Beylik oylaması</h3>
+      <p class="bos">Beylik kararları buradan oylanır. (Oylama sistemi yakında açılacak.)</p>
+      <div class="satir"><button id="oyEvet">Kabul</button><button id="oyHayir">Ret</button></div>
+      <p class="hata" id="hataOy"></p>`;
+    $('#oyEvet').onclick = () => { $('#hataOy').textContent = 'Oylama sistemi henüz kurulmadı.'; };
+    $('#oyHayir').onclick = () => { $('#hataOy').textContent = 'Oylama sistemi henüz kurulmadı.'; };
+  } else {
+    $('#merkezSatin').innerHTML = `<h3>Satın al</h3>
     <div class="satir">
       <button id="mTarla">Tarla al (${v.fiyatlar.tarla_fiyat} akçe)</button>
       <button id="mAgil">Ağıl al (${v.fiyatlar.agil_fiyat} akçe)</button>
@@ -1102,25 +1125,26 @@ async function merkezYukle() {
     <p class="bos">Hakkın: ${v.benim.tarla} / ${v.limit.tarla} tarla ·
       ${v.benim.agil} / ${v.limit.agil} ağıl</p>`;
 
-  $('#mTarla').onclick = async () => {
-    try { const o = await api('/tarim/al', { method: 'POST' });
-      alert(`Tarla alındı (#${o.tarlaId}). Ödenen: ${o.fiyat} akçe.`);
-      await merkezYukle(); await karakterYukle();
-    } catch (e) { $('#hataMerkez').textContent = e.message; }
-  };
-  $('#mAgil').onclick = async () => {
-    try { const o = await api('/agil/al', { method: 'POST' });
-      alert(`Ağıl alındı. Ödenen: ${o.fiyat} akçe.`);
-      await merkezYukle(); await karakterYukle();
-    } catch (e) { $('#hataMerkez').textContent = e.message; }
-  };
-  $$('[data-mhayvan]').forEach(b => b.onclick = async () => {
-    try { const o = await api('/agil/hayvan', { method: 'POST',
-        body: JSON.stringify({ tur: b.dataset.mhayvan }) });
-      alert(`${o.tur} alındı (${o.adet}/${o.kapasite}). Ödenen: ${o.fiyat} akçe.`);
-      await merkezYukle(); await karakterYukle();
-    } catch (e) { $('#hataMerkez').textContent = e.message; }
-  });
+    $('#mTarla').onclick = async () => {
+      try { const o = await api('/tarim/al', { method: 'POST' });
+        alert(`Tarla alındı (#${o.tarlaId}). Ödenen: ${o.fiyat} akçe.`);
+        await merkezYukle(); await karakterYukle();
+      } catch (e) { $('#hataMerkez').textContent = e.message; }
+    };
+    $('#mAgil').onclick = async () => {
+      try { const o = await api('/agil/al', { method: 'POST' });
+        alert(`Ağıl alındı. Ödenen: ${o.fiyat} akçe.`);
+        await merkezYukle(); await karakterYukle();
+      } catch (e) { $('#hataMerkez').textContent = e.message; }
+    };
+    $$('[data-mhayvan]').forEach(b => b.onclick = async () => {
+      try { const o = await api('/agil/hayvan', { method: 'POST',
+          body: JSON.stringify({ tur: b.dataset.mhayvan }) });
+        alert(`${o.tur} alındı (${o.adet}/${o.kapasite}). Ödenen: ${o.fiyat} akçe.`);
+        await merkezYukle(); await karakterYukle();
+      } catch (e) { $('#hataMerkez').textContent = e.message; }
+    });
+  }
 }
 
 async function beylikleriYukle(deneme = 1) {

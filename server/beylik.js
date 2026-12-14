@@ -65,7 +65,8 @@ async function durum(pool, playerId) {
       oyuncular: oyuncu,
       oyuncuSayisi: Number(sayi2.n),
       sayginlikLog: log,
-      ben: playerId
+      ben: playerId,
+      yetkili: !!taht && Number(taht.player_id) === Number(playerId)
     };
   } finally { c.release(); }
 }

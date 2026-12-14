@@ -34,7 +34,18 @@ async function durum(pool, playerId) {
     // Beylik deposundaki ürünler (merkezde görünür)
     const beylikEnvanter = await inv.beylikListele(c, b.id);
 
+    // Tahtta oturan kişi mi? (taht tablosu yoksa false)
+    let yetkili = false;
+    try {
+      const { rows: [t] } = await c.query(
+        `SELECT player_id FROM taht WHERE beylik_id=$1`, [b.id]);
+      yetkili = !!t && Number(t.player_id) === Number(playerId);
+    } catch (e) {
+      if (e.code !== '42P01') throw e;
+    }
+
     return {
+      yetkili,
       beylik: { id: b.id, ad: b.ad, hazine: Number(b.hazine) },
       fiyatlar: {
         tarla_fiyat: Number(b.tarla_fiyat),
