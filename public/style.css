@@ -96,3 +96,18 @@ th { font-size: 12px; text-transform: uppercase; color: #7a6a52; }
 /* Gereklilik uyarısı: meslek seçiminde */
 .uyari { color: #8c2d1b; font-size: 13px; }
 .beylikIlan { color: #6b4f1d; font-weight: bold; }
+
+/* Mini işlem penceresi: Sat / Eve bırak düğmesinin altında açılır */
+.miniPencere {
+  margin-top: 6px; padding: 7px 9px; font-size: 12px;
+  background: #fffdf7; border: 1px solid var(--altin, #c9a227);
+  border-radius: 5px; box-shadow: 0 2px 6px rgba(74, 55, 34, 0.18);
+  max-width: 250px;
+}
+.miniBaslik { font-weight: bold; margin-bottom: 4px; color: #4a3722; }
+.miniSatir { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 5px; }
+.miniSatir label { display: inline-flex; align-items: center; gap: 3px; }
+.miniSatir select, .miniSatir input { padding: 2px 3px; font-size: 12px; margin: 0; }
+.miniDugmeler { display: flex; gap: 5px; }
+.miniDugmeler button { padding: 2px 7px; font-size: 11px; }
+.miniHata { min-height: 0; font-size: 11px; }

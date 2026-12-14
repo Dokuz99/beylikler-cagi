@@ -483,6 +483,7 @@ async function karakterYukle() {
     const elinde = Number(ev.currentTarget.dataset.adet);
     const u = v.envanter.urunler.find(x => x.item_id === itemId);
     const secilen = await islemPenceresi({
+      tetik: ev.currentTarget,
       baslik: 'Satışa koy', urun: u, elinde, min: s2.min, max: s2.max, fiyatVar: true });
     if (!secilen) return;
     try {
@@ -499,6 +500,7 @@ async function karakterYukle() {
     const elinde = Number(ev.currentTarget.dataset.adet);
     const u = v.envanter.urunler.find(x => x.item_id === itemId);
     const secilen = await islemPenceresi({
+      tetik: ev.currentTarget,
       baslik: 'Eve bırak', urun: u, elinde });
     if (!secilen) return;
     try {
@@ -659,6 +661,7 @@ async function envanterYukle() {
     const elinde = Number(ev.currentTarget.dataset.adet);
     const u = v.urunler.find(x => x.item_id === itemId);
     const secilen = await islemPenceresi({
+      tetik: ev.currentTarget,
       baslik: 'Satışa koy', urun: u, elinde, min: s.min, max: s.max, fiyatVar: true });
     if (!secilen) return;
     try {
@@ -674,6 +677,7 @@ async function envanterYukle() {
     const elinde = Number(ev.currentTarget.dataset.adet);
     const u = v.urunler.find(x => x.item_id === itemId);
     const secilen = await islemPenceresi({
+      tetik: ev.currentTarget,
       baslik: 'Eve bırak', urun: u, elinde });
     if (!secilen) return;
     try {
@@ -806,49 +810,54 @@ function kalanSure(bitis) {
 // --- İŞLEM PENCERESİ --------------------------------------------------------
 // Sat ve Eve bırak için açılır pencere: ürün, adet ve (satışta) birim fiyat.
 // Satışta fiyat 1-20 akçe arasında seçilir; pencere içinde gösterilir.
-function islemPenceresi({ baslik, urun, elinde, min = 1, max = 20, fiyatVar = false }) {
+// --- İŞLEM PENCERESİ (mini) -------------------------------------------------
+// Sat / Eve bırak düğmesinin hemen altında açılan küçük pencere.
+// Adet ve (satışta) birim fiyat buradan seçilir.
+function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatVar = false }) {
   return new Promise((coz) => {
-    const katman = document.createElement('div');
-    katman.className = 'pencereKatman';
-    const adetSecenek = Array.from({ length: elinde }, (_, i) => i + 1)
-      .map(n => `<option value="${n}">${n}</option>`).join('');
-    katman.innerHTML = `
-      <div class="pencere">
-        <h3>${baslik}</h3>
-        <p>${urun.simge || ''} <strong>${urun.ad}</strong> — elinde ${elinde} adet</p>
-        <label>Adet
-          <select id="pAdet">${adetSecenek}</select>
-        </label>
-        ${fiyatVar ? `<label>Birim fiyat (${min}-${max} akçe)
-          <input id="pFiyat" type="number" min="${min}" max="${max}" value="${min}" style="width:90px">
-        </label>` : ''}
-        <p class="hata" id="pencereHata"></p>
-        <div class="satir">
-          <button id="pTamam">${baslik}</button>
-          <button id="pIptal" class="sil">Vazgeç</button>
-        </div>
-      </div>`;
-    document.body.appendChild(katman);
+    // Aynı anda tek pencere: varsa öncekini kapat
+    document.querySelectorAll('.miniPencere').forEach(x => x.remove());
+    if (elinde < 1) return coz(null);
 
-    const kapat = (sonuc) => { katman.remove(); coz(sonuc); };
-    katman.querySelector('#pIptal').onclick = () => kapat(null);
-    katman.querySelector('#pTamam').onclick = () => {
-      const adet = Number(katman.querySelector('#pAdet').value);
-      const hata = katman.querySelector('#pencereHata');
+    const kutu = document.createElement('div');
+    kutu.className = 'miniPencere';
+    const secenek = Array.from({ length: elinde }, (_, i) => i + 1)
+      .map(n => `<option value="${n}">${n}</option>`).join('');
+    kutu.innerHTML = `
+      <div class="miniBaslik">${baslik}: ${urun.simge || ''} ${urun.ad}</div>
+      <div class="miniSatir">
+        <label>Adet <select class="miniAdet">${secenek}</select></label>
+        ${fiyatVar ? `<label>Fiyat
+          <input class="miniFiyat" type="number" min="${min}" max="${max}" value="${min}" style="width:64px">
+          <span class="bos">(${min}-${max})</span></label>` : ''}
+      </div>
+      <div class="miniDugmeler">
+        <button class="miniTamam">${baslik}</button>
+        <button class="miniIptal sil">Vazgeç</button>
+      </div>
+      <div class="hata miniHata"></div>`;
+
+    // Düğmenin bulunduğu hücrenin altına yerleştir
+    const yer = tetik && tetik.parentElement ? tetik.parentElement : document.body;
+    yer.appendChild(kutu);
+
+    const kapat = (sonuc) => { kutu.remove(); coz(sonuc); };
+    kutu.querySelector('.miniIptal').onclick = () => kapat(null);
+    kutu.querySelector('.miniTamam').onclick = () => {
+      const adet = Number(kutu.querySelector('.miniAdet').value);
+      const hata = kutu.querySelector('.miniHata');
       if (!Number.isInteger(adet) || adet < 1 || adet > elinde) {
         hata.textContent = `Adet 1-${elinde} arasında olmalı`; return;
       }
       let fiyat = null;
       if (fiyatVar) {
-        fiyat = Number(katman.querySelector('#pFiyat').value);
+        fiyat = Number(kutu.querySelector('.miniFiyat').value);
         if (!Number.isInteger(fiyat) || fiyat < min || fiyat > max) {
           hata.textContent = `Fiyat ${min}-${max} akçe arasında olmalı`; return;
         }
       }
       kapat({ adet, fiyat });
     };
-    // Katmana tıklayınca kapanır
-    katman.onclick = (e) => { if (e.target === katman) kapat(null); };
   });
 }
 
