@@ -1,17 +1,16 @@
-// BEYLİKLER ÇAĞI - Pazarı doldur: ekmek, balta, kazma, olta
-// Bu iş kayıt anına bağlı değildir; oyundaki düğmeden çağrılır.
+// BEYLİKLER ÇAĞI - Beylik aletleri: kazma ve balta
+// Pazar boş kalır; aletler yalnızca beylik envanterine konur ve
+// beylik adına açılan iş ilanlarıyla ödünç verilir.
 const inv = require('./inventory');
 const { tx } = inv;
 
-const URUNLER = [
-  ['ekmek', 'Ekmek',       '🍞', 'yiyecek', 1],
-  ['balta', 'Demir Balta', '🪓', 'alet',    2],
-  ['kazma', 'Kazma',       '⛏️', 'alet',    2],
-  ['olta',  'Olta',        '🎣', 'alet',    1]
+// Beylik envanterine konulacak aletler
+const ALETLER = [
+  ['kazma', 'Kazma',       '⛏️', 'alet', 2],
+  ['balta', 'Demir Balta', '🪓', 'alet', 2]
 ];
 
-const FIYAT = 10;
-const ADET = 1;
+const ADET = 20;   // her beyliğe kaç adet
 
 async function doldur(pool, playerId) {
   return tx(pool, async c => {
@@ -20,29 +19,29 @@ async function doldur(pool, playerId) {
     if (!p) throw new Error('Oyuncu bulunamadı');
 
     // Ürünler katalogda yoksa ekle
-    for (const [id, ad, simge, kategori, agirlik] of URUNLER) {
+    for (const [id, ad, simge, kategori, agirlik] of ALETLER) {
       await c.query(
         `INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES ($1,$2,$3,$4,$5)
          ON CONFLICT (id) DO NOTHING`, [id, ad, simge, kategori, agirlik]);
     }
 
-    // Her beyliğin pazarına ekle (eksik olanları)
+    // Her beyliğin envanterine aletleri ekle (yoksa)
     let eklenen = 0;
     const { rows: beylikler } = await c.query(`SELECT id FROM beyliks ORDER BY id`);
     for (const b of beylikler) {
-      for (const [id] of URUNLER) {
+      for (const [id] of ALETLER) {
         const { rowCount } = await c.query(
-          `INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
-           SELECT $1, 'beylik', $2, $3, $4
+          `INSERT INTO beylik_envanter (beylik_id, item_id, qty)
+           SELECT $1, $2, $3
             WHERE NOT EXISTS (
-              SELECT 1 FROM pazar pz
-               WHERE pz.beylik_id=$1 AND pz.satici='beylik' AND pz.item_id=$2)`,
-          [b.id, id, FIYAT, ADET]);
+              SELECT 1 FROM beylik_envanter be
+               WHERE be.beylik_id=$1 AND be.item_id=$2)`,
+          [b.id, id, ADET]);
         eklenen += rowCount;
       }
     }
-    return { eklenen, beylik: p.beylik_id, fiyat: FIYAT, adet: ADET };
+    return { eklenen, adet: ADET, urunler: ALETLER.map(a => a[0]) };
   });
 }
 
-module.exports = { doldur, URUNLER };
+module.exports = { doldur, ALETLER };

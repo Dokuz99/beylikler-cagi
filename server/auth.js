@@ -45,13 +45,13 @@ async function register(pool, username, password, beylikId) {
     const b = await c.query('SELECT id, ad FROM beyliks WHERE id=$1', [beylikId]);
     if (!b.rowCount) throw new Error('Beylik bulunamadı');
 
-    // Başlangıç akçesi ayarlardan okunur (varsayılan 100)
-    let akce = 100;
+    // Başlangıç akçesi ayarlardan okunur (varsayılan 20)
+    let akce = 20;
     try {
       const { rows: a } = await c.query(
         `SELECT value FROM game_config WHERE key = 'baslangic_akce'`);
-      if (a.length) akce = Number(String(a[0].value).replace(/^"|"$/g, '')) || 100;
-    } catch { akce = 100; }
+      if (a.length) akce = Number(String(a[0].value).replace(/^"|"$/g, '')) || 20;
+    } catch { akce = 20; }
 
     // Özellikler sıfırdan başlar (guc, zeka, karizma = 0)
     const { rows: yeni } = await c.query(
@@ -73,12 +73,8 @@ async function register(pool, username, password, beylikId) {
          ('cadir_esya','Çadır',    '⛺', 'konut',  100)
        ON CONFLICT (id) DO NOTHING`);
 
-    // Aletler: balta, kazma, olta — her biri 1 adet
-    await c.query(
-      `INSERT INTO inventory (player_id, item_id, qty)
-       SELECT $1, v.item_id, 1
-       FROM (VALUES ('balta'), ('kazma'), ('olta')) AS v(item_id)
-       ON CONFLICT (player_id, item_id) DO NOTHING`, [p.id]);
+    // Aletler envantere verilmez: kazma ve balta yalnızca beylik envanterinde
+    // bulunur ve beylik ilanlarıyla ödünç alınır.
 
     // Yiyecek ve konut
     let ekmek = 2;
@@ -95,8 +91,7 @@ async function register(pool, username, password, beylikId) {
       `INSERT INTO inventory (player_id, item_id, qty) VALUES ($1,'cadir_esya',1)
        ON CONFLICT (player_id, item_id) DO NOTHING`, [p.id]);
 
-    // Pazara ürün ekleme işi kayıt anına bağlı değildir; oyundaki
-    // "Pazarı doldur" düğmesinden veya şema dosyalarından yapılır.
+    // Pazar boş başlar; ürünler oyuncuların satışlarıyla dolar.
 
     return { player: p, token: token(p) };
   });

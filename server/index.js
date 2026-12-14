@@ -10,7 +10,6 @@ const doga = require('./doga');
 const pazar = require('./pazar');
 const seyahat = require('./seyahat');
 const harita = require('./harita');
-const pazardoldur = require('./pazardoldur');
 const karakter = require('./karakter');
 const tarim = require('./tarim');
 const agil = require('./agil');
@@ -264,7 +263,6 @@ app.post('/api/bildirimler/duyuru', wrap(async r => {
 
 // --- PAZAR ------------------------------------------------------------------
 app.get('/api/pazar', wrap(async r => pazar.liste(pool, uid(r))));
-app.post('/api/pazar/doldur', wrap(async r => pazardoldur.doldur(pool, uid(r))));
 app.post('/api/pazar/beylik-sat', wrap(async r => {
   const { itemId, fiyat, adet } = r.body;
   return pazar.beylikSat(pool, uid(r), String(itemId || ''), fiyat, adet);
@@ -311,7 +309,7 @@ async function kur() {
                    'schema_v25.sql', 'schema_v26.sql', 'schema_v27.sql',
                    'schema_v28.sql', 'schema_v29.sql', 'schema_v30.sql',
                    'schema_v31.sql', 'schema_v32.sql', 'schema_v33.sql', 'schema_v34.sql',
-                   'schema_v35.sql']) {
+                   'schema_v35.sql', 'schema_v36.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');
