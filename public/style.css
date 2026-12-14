@@ -18,6 +18,21 @@ header {
 }
 header h1 { margin: 0; font-size: 22px; letter-spacing: 2px; }
 #sagUst { display: flex; align-items: center; gap: 14px; }
+.zil {
+  background: transparent; border: 1px solid var(--altin); border-radius: 14px;
+  padding: 4px 10px; font-size: 15px; color: var(--parsomen); cursor: pointer;
+}
+.zil:hover { background: var(--altin); color: var(--kahve); }
+#bildirimPanel {
+  position: absolute; right: 14px; top: 62px; z-index: 20;
+  background: var(--kagit); border: 2px solid var(--altin); border-radius: 6px;
+  padding: 12px; max-width: 560px; width: calc(100% - 28px);
+  box-shadow: 0 6px 18px rgba(74,55,34,.35);
+}
+.bildirimBaslik { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.bildirimBaslik strong { margin-right: auto; }
+#bildirimPanel tr.okunmamis { background: rgba(181,139,60,.16); font-weight: bold; }
+#bildirimPanel h4 { margin: 12px 0 6px; }
 #oturumDurum { font-size: 14px; color: var(--altin); }
 main {
   max-width: 900px; margin: 26px auto; padding: 0 18px;
