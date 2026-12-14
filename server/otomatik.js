@@ -31,7 +31,10 @@ async function malzemeVarMi(c, playerId, itemId, adet) {
 
 // --- ÜRETİM (atölye) ---------------------------------------------------------
 async function uretimBitir(c, cal) {
-  await inv.ekle(c, cal.player_id, cal.urun_id, 1);
+  // tip: 'uretim:urunId:adet' — adet yoksa 1
+  const parca = String(cal.tip).split(':');
+  const adet = Math.max(1, Number(parca[2] || 1));
+  await inv.ekle(c, cal.player_id, cal.urun_id, adet);
   const { rows: [it] } = await c.query(`SELECT ad, simge FROM items WHERE id=$1`, [cal.urun_id]);
   await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
   await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);

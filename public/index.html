@@ -1691,13 +1691,26 @@ async function atolyeYukle() {
   $('#atolyeTarifler').innerHTML = !v.meslek
     ? '<p class="bos">Önce bir meslek seç; üretim tarifleri mesleğine göre açılır.</p>'
     : (v.tarifler.length
-      ? '<table><tr><th>Ürün</th><th>Malzeme</th><th>Süre</th><th></th></tr>' +
+      ? '<table><tr><th>Ürün</th><th>Malzeme</th><th>Süre</th><th>Adet</th><th></th></tr>' +
         v.tarifler.map(t => {
           const malz = Object.entries(t.malzeme || {})
             .map(([m, a]) => `${m} × ${a}`).join(', ') || '—';
+          const kac = Number(t.yapilabilirAdet || 0);
+          // Kaç adet üretilebiliyorsa o kadar seçenek açılır
+          const secenekler = Array.from({ length: kac }, (_, i) => i + 1)
+            .map(n => `<option value="${n}">${n}</option>`).join('');
+          const ekDk = v.uretimEkDk || 10;
+          // Süre: temel süre + her ek adet için 10 dk
+          const sureYazi = kac > 1
+            ? `${t.sure_gun} iş günü (+${ekDk} dk / adet)`
+            : `${t.sure_gun} iş günü`;
           return `<tr><td>${t.simge} ${t.ad}${t.elde ? ` <span class="bos">(elinde ${t.elde})</span>` : ''}</td>
             <td>${malz}${t.eksik.length ? `<br><span class="hata">eksik: ${t.eksik.join(', ')}</span>` : ''}</td>
-            <td>${t.sure_gun} iş günü</td>
+            <td>${sureYazi}</td>
+            <td>${kac > 0
+              ? `<select id="uadet-${t.urun_id}" class="adetKutu">${secenekler}</select>
+                 <span class="bos">/ ${kac}</span>`
+              : '<span class="bos">0</span>'}</td>
             <td><button data-uret="${t.urun_id}"${t.yapilabilir ? '' : ' disabled'}>Üret</button></td></tr>`;
         }).join('') + '</table>'
       : '<p class="bos">Bu mesleğin üretim tarifi yok.</p>');
@@ -1742,10 +1755,13 @@ async function atolyeYukle() {
   });
 
   $$('[data-uret]').forEach(b => b.onclick = async () => {
+    const kutu = $(`#uadet-${b.dataset.uret}`);
+    const adet = kutu ? Number(kutu.value) : 1;
     try {
       const out = await api('/meslek/uret', { method: 'POST',
-        body: JSON.stringify({ urunId: b.dataset.uret }) });
-      $('#hataUretim').textContent = `Üretim başladı: ${out.sure_gun} iş günü.`;
+        body: JSON.stringify({ urunId: b.dataset.uret, adet }) });
+      $('#hataUretim').textContent =
+        `Üretim başladı: ${adet} adet · toplam ${out.toplam_dk} dk.`;
       await atolyeYukle(); await karakterYukle();
     } catch (e) { $('#hataUretim').textContent = e.message; }
   });

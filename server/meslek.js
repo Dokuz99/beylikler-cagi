@@ -76,11 +76,21 @@ async function durum(pool, playerId) {
       for (const r of rows) {
         const malzeme = r.malzeme || {};
         const eksik = [];
+        // Kaç adet üretilebilir? Her malzemenin eldeki miktarı / gereken miktar.
+        // En kısıtlı malzeme üst sınırı belirler.
+        let yapilabilirAdet = null;
+        const malzemeDurum = [];
         for (const [malz, adet] of Object.entries(malzeme)) {
-          const var_ = await notlar_malzeme(c, playerId, malz, Number(adet));
-          if (!var_) eksik.push(`${malz} (${adet})`);
+          const elde = await malzemeMiktar(c, playerId, malz);
+          const gereken = Number(adet);
+          const kac = Math.floor(elde / gereken);
+          malzemeDurum.push({ malz, gereken, elde, kac });
+          if (kac < 1) eksik.push(`${malz} (gereken ${gereken}, elde ${elde})`);
+          yapilabilirAdet = yapilabilirAdet === null ? kac : Math.min(yapilabilirAdet, kac);
         }
-        tarifler.push({ ...r, malzeme, eksik, yapilabilir: eksik.length === 0 });
+        tarifler.push({ ...r, malzeme, malzemeDurum, eksik,
+          yapilabilir: eksik.length === 0,
+          yapilabilirAdet: Math.max(0, yapilabilirAdet || 0) });
       }
     }
 
@@ -91,6 +101,7 @@ async function durum(pool, playerId) {
 
     return {
       meslek: p.meslek, meslekAd: p.meslek && MESLEKLER[p.meslek] ? MESLEKLER[p.meslek].ad : null,
+      uretimEkDk: sayi(duz(await ayar(c, 'uretim_ek_dk', 10))),
       ozellik: { guc: Number(p.guc), zeka: Number(p.zeka), karizma: Number(p.karizma) },
       akce: Number(p.akce),
       meslekler: liste,
@@ -99,6 +110,15 @@ async function durum(pool, playerId) {
       mesgul: p.busy_until && new Date(p.busy_until) > new Date() ? p.busy_reason : null
     };
   } finally { c.release(); }
+}
+
+// Malzemenin eldeki toplam miktarı (envanter + çadır)
+async function malzemeMiktar(c, playerId, itemId) {
+  const { rows: [r] } = await c.query(
+    `SELECT COALESCE((SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2),0)
+          + COALESCE((SELECT adet FROM depo WHERE player_id=$1 AND item_id=$2),0) AS toplam`,
+    [playerId, itemId]);
+  return Number(r ? r.toplam : 0);
 }
 
 // Malzeme envanterde ya da çadırda var mı
@@ -167,7 +187,13 @@ async function sec(pool, playerId, meslek) {
 }
 
 // Üretim başlat: malzeme düşer, iş süresi başlar
-async function uret(pool, playerId, urunId) {
+// Üretim: kaç adet istenirse o kadar malzeme düşer.
+// Süre = temel süre + her ek adet için 10 dakika.
+// Örn. temel 30 dk ise 4 adet = 30 + 10x3 = 60 dk.
+async function uret(pool, playerId, urunId, adet = 1) {
+  adet = Number(adet);
+  if (!Number.isInteger(adet) || adet < 1)
+    throw new Error('Geçersiz adet');
   return tx(pool, async c => {
     const { rows: [p] } = await c.query(
       `SELECT id, meslek, busy_until, busy_reason FROM players WHERE id=$1 FOR UPDATE`,
@@ -187,27 +213,36 @@ async function uret(pool, playerId, urunId) {
     if (mevcut) throw new Error('Bitmemiş bir işin var');
 
     const malzeme = t.malzeme || {};
-    for (const [malz, adet] of Object.entries(malzeme)) {
-      const var_ = await notlar_malzeme(c, playerId, malz, Number(adet));
-      if (!var_) throw new Error(`Malzeme eksik: ${malz} (${adet})`);
+    // Eldeki malzeme bu adede yetiyor mu?
+    for (const [malz, gerek] of Object.entries(malzeme)) {
+      const elde = await malzemeMiktar(c, playerId, malz);
+      const gerekli = Number(gerek) * adet;
+      if (elde < gerekli)
+        throw new Error(`Malzeme eksik: ${malz} (gereken ${gerekli}, elde ${elde})`);
     }
-    for (const [malz, adet] of Object.entries(malzeme)) {
-      await malzemeDus(c, playerId, malz, Number(adet));
+    for (const [malz, gerek] of Object.entries(malzeme)) {
+      await malzemeDus(c, playerId, malz, Number(gerek) * adet);
     }
 
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
+    const ekDk = sayi(duz(await ayar(c, 'uretim_ek_dk', 10)));
     const { rows: [adm] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
-    const sureMs = adm && adm.admin ? 1000 : t.sure_gun * saat * 60 * 60 * 1000;
+    // Temel süre iş günü cinsinden; her ek adet için ekDk dakika eklenir
+    const temelMs = t.sure_gun * saat * 60 * 60 * 1000;
+    const ekMs = (adet - 1) * ekDk * 60 * 1000;
+    const sureMs = adm && adm.admin ? 1000 : temelMs + ekMs;
     const bitis = new Date(Date.now() + sureMs);
+    const toplamDk = Math.round((temelMs + ekMs) / 60000);
 
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,NULL,0,$4) RETURNING id, bitis`,
-      [playerId, 'uretim:' + urunId, urunId, bitis]);
+      [playerId, 'uretim:' + urunId + ':' + adet, urunId, bitis]);
     await c.query(
       `UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
-      [playerId, bitis, `Üretim: ${urunId}`]);
-    return { calismaId: cal.id, urunId, sure_gun: t.sure_gun, bitis };
+      [playerId, bitis, `Üretim: ${urunId} ×${adet}`]);
+    return { calismaId: cal.id, urunId, adet, sure_gun: t.sure_gun,
+      ek_dk: ekDk, toplam_dk: toplamDk, bitis };
   });
 }
 
@@ -223,7 +258,9 @@ async function bitir(pool, playerId) {
     if (!(adm && adm.admin) && new Date(cal.bitis) > new Date())
       throw new Error('Üretim henüz bitmedi');
 
-    await inv.ekle(c, playerId, cal.urun_id, 1);
+    const parca = String(cal.tip).split(':');
+    const adet = Math.max(1, Number(parca[2] || 1));
+    await inv.ekle(c, playerId, cal.urun_id, adet);
     await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
     await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [playerId]);
 

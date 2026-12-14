@@ -211,7 +211,8 @@ app.get('/api/meslek', wrap(async r => meslek.durum(pool, uid(r))));
 app.post('/api/meslek/sec', wrap(async r =>
   meslek.sec(pool, uid(r), String((r.body && r.body.meslek) || ''))));
 app.post('/api/meslek/uret', wrap(async r =>
-  meslek.uret(pool, uid(r), String((r.body && r.body.urunId) || ''))));
+  meslek.uret(pool, uid(r), String((r.body && r.body.urunId) || ''),
+    Number((r.body && r.body.adet) || 1))));
 app.post('/api/meslek/bitir', wrap(async r => meslek.bitir(pool, uid(r))));
 
 // --- ADMIN PANELI -----------------------------------------------------------
