@@ -1579,8 +1579,10 @@ async function atolyeYukle() {
     v.meslekler.map(m => {
       const gerek = Object.entries(m.gerek)
         .map(([a, d]) => `${alanAd[a] || a} ${d}`).join(', ') || '—';
-      const kapali = !m.uygun || !m.akceYeter || m.secili
-        || (m.kontenjan && !m.kontenjan.yerVar && !m.secili);
+      // Düğme yalnızca seçili meslekte kapanır; eksik varsa tıklanınca uyarı çıkar
+      const kapali = m.secili;
+      const eksikVar = !m.uygun || !m.akceYeter
+        || (m.kontenjan && !m.kontenjan.yerVar);
 
       // Gereklilikleri karşılamıyorsa kısa işaret konur; ayrıntı uyarı penceresinde çıkar
       const nedenler = [];
@@ -1599,11 +1601,12 @@ async function atolyeYukle() {
       const ek = m.kontenjan
         ? `<br><span class="bos">kontenjan ${m.kontenjan.dolu}/${m.kontenjan.kapasite}</span>` : '';
       const isaret = (!m.secili && nedenler.length)
-        ? ' <span class="uyari" title="Gereklilikleri karşılamıyorsun">⚠</span>' : '';
+        ? '<br><span class="uyari">⚠ gereklilik yetersiz</span>' : '';
       return `<tr><td>${m.simge} ${m.ad}${isaret}</td><td class="bos">${m.aciklama}</td>
         <td>${gerek}</td><td>${m.ucret} akçe${ek}</td>
         <td>${m.secili ? '<span class="bos">seçili</span>'
-          : `<button data-meslek="${m.kod}"${kapali ? ' disabled' : ''}>Seç</button>`}</td></tr>`;
+          : `<button data-meslek="${m.kod}" data-eksik="${eksikVar ? '1' : '0'}"
+             ${kapali ? ' disabled' : ''}>Seç</button>`}</td></tr>`;
     }).join('') + '</table>';
 
   // Atölye tarifleri
