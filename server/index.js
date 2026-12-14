@@ -179,9 +179,16 @@ app.get('/api/beylik2', wrap(async r => {
   const c = await pool.connect();
   try {
     const v = await beylik.durum(pool, uid(r));
-    const { rows: divan } = await c.query(
-      `SELECT o.gorev, p.username FROM offices o JOIN players p ON p.id=o.player_id
-        WHERE o.beylik_id=$1 AND o.aktif=TRUE ORDER BY o.id`, [v.beylik.id]);
+    // Divan listesi: offices tablosu yoksa boş döner, hata vermez
+    let divan = [];
+    try {
+      const { rows } = await c.query(
+        `SELECT o.gorev, p.username FROM offices o JOIN players p ON p.id=o.player_id
+          WHERE o.beylik_id=$1 AND o.aktif=TRUE ORDER BY o.id`, [v.beylik.id]);
+      divan = rows;
+    } catch (e) {
+      if (e.code !== '42P01') throw e;   // tablo yok dışındaki hatalar yükselir
+    }
     return { ...v, divan };
   } finally { c.release(); }
 }));
