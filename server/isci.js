@@ -97,38 +97,27 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
     if (p.busy_until && new Date(p.busy_until) > new Date())
       throw new Error('Şu an bir işle meşgulsün');
 
-    // MALZEME İLAN VERENDEN: işçinin kendi envanterinde olması gerekmez.
-    // İlan verenin çadırında/envanterinde gereken ürün yoksa işe girilemez.
-    const notlar = require('./notlar');
-    const isTuru = i.is_turu || '';
-    let gerekli = null;
-    if (i.tip === 'tarla' && isTuru === 'ekim') gerekli = i.hedef_urun || 'bugday';
-    if (i.tip === 'agil') {
-      if (isTuru === 'sut') gerekli = 'kova';
-      else if (isTuru === 'kesim' || isTuru === 'kirpma') gerekli = 'bicak';
-    }
-    if (gerekli) {
-      const varMi = await notlar.malzemeVarMi(c, i.veren_id, gerekli, 1);
-      if (!varMi) {
-        const m = `İlanı verenin çadırında ${notlar.MALZEME_AD[gerekli] || gerekli} yok; işe girilemedi.`;
-        await notlar.not(c, i.veren_id, i.tip, m);
-        throw new Error(m);
-      }
-    }
+    // Malzeme kontrolü yapılmaz: ilan verenin çadırında ürün olmasa da iş kabul edilir.
 
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
     const bitis = new Date(Date.now() + saat * 60 * 60 * 1000);
 
     // Çalışma kaydında urun_id zorunludur: hedef ürün (tarla) ya da hayvan (ağıl)
-    let urunId = i.hedef_urun || i.urun_id || null;
-    if (!urunId || typeof urunId !== 'string') {
-      if (i.tip === 'tarla') urunId = 'bugday';
-      else if (i.tip === 'agil') urunId = 'tavuk';
-      else urunId = 'kereste';
+    let urunId = (typeof i.hedef_urun === 'string' && i.hedef_urun)
+              || (typeof i.urun_id === 'string' && i.urun_id) || null;
+    if (!urunId) {
+      urunId = i.tip === 'tarla' ? 'bugday'
+             : i.tip === 'agil'  ? 'tavuk'
+             : i.tip === 'odun'  ? 'kereste' : 'altin';
     }
     const { rows: [kontrol] } = await c.query(
       `SELECT id FROM items WHERE id=$1`, [urunId]);
-    if (!kontrol) urunId = 'bugday';   // katalogda yoksa geçerli bir ürüne düş
+    if (!kontrol) {
+      const { rows: [ilk] } = await c.query(
+        `SELECT id FROM items ORDER BY id LIMIT 1`);
+      if (!ilk) throw new Error('Ürün kataloğu boş; tablolar kurulmamış olabilir');
+      urunId = ilk.id;
+    }
 
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)
