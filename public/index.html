@@ -447,7 +447,7 @@ async function karakterYukle() {
         const secenekler = Array.from({ length: elinde }, (_, i) => i + 1)
           .map(n => `<option value="${n}">${n}</option>`).join('');
         return `<tr>
-        <td>${u.simge} ${u.ad}</td><td>${u.qty}</td><td>${u.toplam_agirlik}</td>
+        <td>${u.simge} ${u.ad}</td><td>${adetYazi(u.qty)}</td><td>${u.toplam_agirlik}</td>
         <td class="islemHucresi">
           ${u.cadir_esya && !v.cadirKurulu ? '<button data-kur="1">Çadırı kur</button>' : ''}
           ${u.yenilebilir ? `<button data-ye2="${u.item_id}">Ye</button>` : ''}
@@ -621,7 +621,7 @@ async function envanterYukle() {
        <div class="cubuk"><div style="width:${Math.min(100, d.doluluk)}%"></div></div>
        ${d.urunler.length
          ? '<table><tr><th>Depodaki ürün</th><th>Adet</th><th>Ağırlık</th><th></th></tr>' +
-           d.urunler.map(x => `<tr><td>${x.simge} ${x.ad}</td><td>${x.adet}</td>
+           d.urunler.map(x => `<tr><td>${x.simge} ${x.ad}</td><td>${adetYazi(x.adet)}</td>
              <td>${x.toplam_agirlik}</td>
              <td><button data-depoal="${x.item_id}">Yanıma al</button></td></tr>`).join('') + '</table>'
          : '<p class="bos">Depo boş.</p>'}`
@@ -791,6 +791,14 @@ async function dogaBasla(tip, urunId) {
 
 // İlan satırında ne yazacağını belirler: ürün, emoji ve iş türü
 // İlanı kim verdi? Beylik ilanı ayrı bir işaretle gösterilir.
+// Adet yazısı: tam sayı değilse en az 1 gösterilir (0.5 -> 1).
+// Böylece yarım birimlik ürünler listede boş görünmez.
+function adetYazi(n) {
+  const s = Number(n);
+  if (!Number.isFinite(s) || s <= 0) return '0';
+  return String(Number.isInteger(s) ? s : Math.max(1, Math.round(s)));
+}
+
 function ilanVerenYazi(i) {
   const tarih = i.created_at
     ? new Date(i.created_at).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' })

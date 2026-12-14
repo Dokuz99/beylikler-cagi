@@ -371,10 +371,10 @@ async function isBitir(pool, playerId) {
     } else if (tip === 'kesim') {
       let et = 0, deri = 0;
       if (tur === 'tavuk') {
-        // Tavuk kesilince 500 gram but çıkar
-        const kg = sayi(duz(await ayar(c, 'tavuk_but_kg', 0.5)));
-        await inv.ekle(c, playerId, 'but', kg);
-        verilen.but = kg;
+        // Tavuk kesilince 1 adet but çıkar (tam sayı; küsurat gösterilmez)
+        const adet = Math.max(1, Math.round(sayi(duz(await ayar(c, 'tavuk_but_kg', 1)))));
+        await inv.ekle(c, playerId, 'but', adet);
+        verilen.but = adet;
       } else if (tur === 'koyun') deri = rast(await aralik(c, 'koyun_kesim_deri', '[1,2]'));
       else if (tur === 'inek') {
         et = sayi(duz(await ayar(c, 'inek_kesim_et', 1)));
