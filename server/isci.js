@@ -119,10 +119,21 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
       urunId = ilk.id;
     }
 
+    // arac_id ZORUNLUDUR. Araçsız işlerde (tarla, ağıl) katalogda bulunan
+    // bir ürün yazılır ki kural ihlali olmasın.
+    let aracId = 'cadir_esya';
+    const { rows: [aracVar] } = await c.query(
+      `SELECT id FROM items WHERE id=$1`, [aracId]);
+    if (!aracVar) {
+      const { rows: [ilk2] } = await c.query(`SELECT id FROM items ORDER BY id LIMIT 1`);
+      if (!ilk2) throw new Error('Ürün kataloğu boş; tablolar kurulmamış olabilir');
+      aracId = ilk2.id;
+    }
+
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)
-       VALUES ($1,$2,$3,$4,NULL,$5,$6) RETURNING id, bitis`,
-      [playerId, i.id, i.tip, urunId, i.ucret, bitis]);
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, bitis`,
+      [playerId, i.id, i.tip, urunId, aracId, i.ucret, bitis]);
     await c.query(`UPDATE ilanlar SET dolu = dolu + 1, aktif = FALSE WHERE id=$1`, [i.id]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, 'İş: ' + i.tip]);

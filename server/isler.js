@@ -108,6 +108,18 @@ function calismaUrun(i) {
   return 'altin';
 }
 
+
+// Çalışma kaydında arac_id ZORUNLUDUR. Araçsız işlerde (tarla, ağıl)
+// katalogda bulunan bir ürün yazılır ki kural ihlali olmasın.
+async function calismaArac(c, i, beylikIlani) {
+  const aday = beylikIlani ? i.arac_id : 'cadir_esya';
+  const { rows } = await c.query(`SELECT id FROM items WHERE id=$1`, [aday]);
+  if (rows.length) return aday;
+  const { rows: [ilk] } = await c.query(`SELECT id FROM items ORDER BY id LIMIT 1`);
+  if (!ilk) throw new Error('Ürün kataloğu boş; tablolar kurulmamış olabilir');
+  return ilk.id;
+}
+
 async function iseGir(pool, playerId, ilanId) {
   return tx(pool, async c => {
     const p0 = await bulunduguBeylik(c, playerId);
@@ -142,7 +154,8 @@ async function iseGir(pool, playerId, ilanId) {
     const { rows: [calisma] } = await c.query(
       `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, bitis`,
-      [playerId, i.id, i.tip, calismaUrun(i), beylikIlani ? i.arac_id : null, i.ucret, bitis]);
+      [playerId, i.id, i.tip, calismaUrun(i), await calismaArac(c, i, beylikIlani),
+       i.ucret, bitis]);
     await c.query(`UPDATE ilanlar SET dolu = dolu + 1 WHERE id=$1`, [i.id]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, 'İş: ' + i.tip]);
