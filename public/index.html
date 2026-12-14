@@ -824,12 +824,11 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
     const secenek = Array.from({ length: elinde }, (_, i) => i + 1)
       .map(n => `<option value="${n}">${n}</option>`).join('');
     kutu.innerHTML = `
-      <div class="miniBaslik">${baslik}: ${urun.simge || ''} ${urun.ad}</div>
+      <div class="miniBaslik">${urun.simge || ''} ${urun.ad} <span class="bos">(${elinde})</span></div>
       <div class="miniSatir">
         <label>Adet <select class="miniAdet">${secenek}</select></label>
         ${fiyatVar ? `<label>Fiyat
-          <input class="miniFiyat" type="number" min="${min}" max="${max}" value="${min}" style="width:64px">
-          <span class="bos">(${min}-${max})</span></label>` : ''}
+          <input class="miniFiyat" type="number" min="${min}" max="${max}" value="${min}"></label>` : ''}
       </div>
       <div class="miniDugmeler">
         <button class="miniTamam">${baslik}</button>
