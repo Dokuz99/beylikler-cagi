@@ -24,16 +24,17 @@ async function bulunduguBeylik(c, playerId) {
   return p;
 }
 
+// Beylik adına ilan aç: maden ilanı için yalnızca beyliğin kendi madeni seçilir
 async function ilanAc(pool, playerId, body) {
-  const tip = String(body.tip || '');
   const urunId = String(body.urunId || '');
   const ucret = Number(body.ucret || 0);
   const kontenjan = Number(body.kontenjan || 1);
-  if (!['odun', 'maden'].includes(tip)) throw new Error('İlan tipi odun ya da maden olmalı');
+  // tip verilmezse ürünün kaynağından anlaşılır
+  let tip = String(body.tip || '');
   if (!Number.isInteger(ucret) || ucret < 0) throw new Error('Geçersiz ücret');
   if (!Number.isInteger(kontenjan) || kontenjan < 1 || kontenjan > 50)
     throw new Error('Kontenjan 1-50 arasında olmalı');
-  const aracId = tip === 'odun' ? 'balta' : 'kazma';
+  if (!urunId) throw new Error('İlan açılacak ürün seçilmeli');
 
   return tx(pool, async c => {
     // Geçici yetki: beyliğe kayıtlı her oyuncu beyliği adına ilan açabilir.
@@ -43,9 +44,19 @@ async function ilanAc(pool, playerId, body) {
     if (!p) throw new Error('Oyuncu bulunamadı');
     const { rows: [b] } = await c.query(
       `SELECT id, ad, hazine FROM beyliks WHERE id=$1 FOR UPDATE`, [p.beylik_id]);
+
+    // Bu ürün gerçekten bu beyliğin kaynağı mı?
+    const { rows: kaynak } = await c.query(
+      `SELECT tip FROM kaynaklar WHERE beylik_id=$1 AND urun_id=$2`, [b.id, urunId]);
+    if (!kaynak.length)
+      throw new Error('Bu ürün beyliğin kaynağı değil; yalnızca kendi madenleri için ilan açılabilir');
+    if (!tip) tip = kaynak[0].tip;
+    if (!['odun', 'maden'].includes(tip)) throw new Error('İlan tipi odun ya da maden olmalı');
+
     const toplam = ucret * kontenjan;
     if (Number(b.hazine) < toplam)
       throw new Error(`Beyliğin kasasında ${b.hazine} akçe var, bu ilan için ${toplam} gerekiyor`);
+    const aracId = tip === 'odun' ? 'balta' : 'kazma';
 
     const { rows: [arac] } = await c.query(
       `SELECT qty FROM beylik_envanter WHERE beylik_id=$1 AND item_id=$2`, [b.id, aracId]);

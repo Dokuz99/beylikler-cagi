@@ -183,6 +183,7 @@
       <p class="hata" id="hataMerkezSat"></p>
 
       <h3>Beylik adına ilan aç</h3>
+      <p class="bos">Yalnızca beyliğin sahip olduğu madenler için iş ilanı açılır.</p>
       <form id="merkezIlan" class="satir">
         <select name="urunId" id="merkezIlanUrun" required></select>
         <input name="ucret" type="number" min="0" value="100" placeholder="İş başı ücret" required>
@@ -837,9 +838,9 @@ $('#merkezIlan').onsubmit = async (e) => {
   const f = Object.fromEntries(new FormData(e.target));
   try {
     const out = await api('/ilanlar/ac', { method: 'POST', body: JSON.stringify({
-      tip: f.tip, urunId: f.urunId, ucret: Number(f.ucret), kontenjan: Number(f.kontenjan) }) });
-    alert(`İlan açıldı: ${out.beylik}, ${out.tip}, ücret ${out.ucret} akçe, ${out.kontenjan} kişi.`);
-    await ilanYukle();
+      urunId: f.urunId, ucret: Number(f.ucret), kontenjan: Number(f.kontenjan) }) });
+    alert(`İlan açıldı: ${out.beylik} — ${out.urunId}, iş başı ${out.ucret} akçe, ${out.kontenjan} kişi.`);
+    await merkezYukle(); await ilanYukle();
   } catch (err) { $('#hataMerkezIlan').textContent = err.message; }
 };
 
@@ -1244,8 +1245,9 @@ async function merkezYukle() {
   // Beylik adına ilan aç: yalnızca beyliğin sahip olduğu madenler
   const maden = v.madenler || [];
   $('#merkezIlanUrun').innerHTML = maden.length
-    ? maden.map(m => `<option value="${m.kod}">${m.ad} (${m.adet})</option>`).join('')
+    ? maden.map(m => `<option value="${m.kod}">${m.simge} ${m.ad}</option>`).join('')
     : '<option value="">beyliğin madeni yok</option>';
+  $('#merkezIlan').querySelector('button').disabled = !maden.length;
   await beylikYukle();
 }
 
