@@ -955,12 +955,23 @@ async function agilYukle() {
       const t2 = isTanimi[tip];
       return `<button data-is="${tip}" data-tur="${h.tur}">${t2.ad} (${t2.dk} dk)</button>`;
     }).join('');
+    // İlan kutusu: bu hayvana uygun işler ve ücret (en fazla 50 akçe)
+    const ilanIsler = isler.filter(t => t !== 'kirpma' || h.tur === 'koyun');
+    const ilanKutu = h.adet > 0
+      ? `<select id="agilIs-${h.tur}" class="adetKutu">
+           ${ilanIsler.map(tip => `<option value="${tip}">${isTanimi[tip].ad}</option>`).join('')}
+         </select>
+         <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
+           id="agilUcret-${h.tur}" class="adetKutu" style="width:56px">
+         <button data-agililan="${h.tur}">İş ilanı ver</button>`
+      : '';
     return `<tr>
       <td>${h.simge} ${h.ad}</td><td>${h.adet} / ${h.kapasite}</td>
       <td>${v.fiyatlar[h.tur]} akçe</td>
       <td class="islemHucresi">
         <button data-hayvan="${h.tur}">Satın al</button>
         ${dugmeler}
+        ${ilanKutu}
       </td></tr>`;
   }).join('');
 
@@ -977,31 +988,21 @@ async function agilYukle() {
     <table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>
     <p class="bos">Süreler: yumurta 10 dk, süt–kırpma–kesim 30 dk. Çıkan miktar Güç ile ölçeklenir.
       Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>
-    ${(() => {
-      // Ağılda hangi hayvan besleniyorsa yalnızca onun işleri listelenir
-      const isler = {
-        tavuk: [['yumurta', '🥚 Yumurta toplama (10 dk)'], ['kesim', '🥩 Kesim (30 dk)']],
-        koyun: [['sut', '🥛 Süt sağma (30 dk)'], ['kirpma', '🧶 Kırpma (30 dk)'], ['kesim', '🥩 Kesim (30 dk)']],
-        inek:  [['sut', '🥛 Süt sağma (30 dk)'], ['kesim', '🥩 Kesim (30 dk)']],
-        dana:  [['kesim', '🥩 Kesim (30 dk)']]
-      }[v.hayvanTuru] || [];
-      const hayvanVar = v.hayvanTuruAd && isler.length;
-      return `<h4>İşçi ilanı aç</h4>
-      ${hayvanVar ? '' : '<p class="bos">Ağılda hayvan yok; ilan açmak için önce hayvan almalısın.</p>'}
-      <table><tr><th>Hayvan</th><th>Yapılacak iş</th><th>Ücret</th><th></th></tr>
-        <tr><td>${v.hayvanTuruAd || '—'}</td>
-          <td>${hayvanVar
-            ? `<select id="agilIlanIs" class="adetKutu">
-                 ${isler.map(([k, ad]) => `<option value="${k}">${ad}</option>`).join('')}
-               </select>`
-            : '<span class="bos">hayvan yok</span>'}</td>
-          <td><input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
-            id="agilIlanUcret" class="adetKutu" style="width:60px"> akçe</td>
-          <td>${hayvanVar ? '<button id="agilIlanAc">İşçi ilanı aç</button>' : ''}</td></tr>
-      </table>`;
-    })()}`;
+    `;
 
-  // Ağıl için işçi ilanı aç (en fazla 50 akçe)
+  // Hayvana göre iş ilanı ver (satır içinden)
+  $$('[data-agililan]').forEach(b => b.onclick = async () => {
+    const tur = b.dataset.agililan;
+    const ucret = Number($(`#agilUcret-${tur}`).value);
+    const isTuru = $(`#agilIs-${tur}`) ? $(`#agilIs-${tur}`).value : 'kesim';
+    try {
+      const out = await api('/isci/ilan', { method: 'POST',
+        body: JSON.stringify({ tip: 'agil', agilId: v.agil.id, ucret, isTuru, hedefUrun: tur }) });
+      alert(`İlan açıldı: ${tur} — ${isTuru}, ücret ${out.ucret} akçe. Ağıl kilitlendi.`);
+      await agilYukle();
+    } catch (e) { $('#hataAgil').textContent = e.message; }
+  });
+
   const agilIlanAc = $('#agilIlanAc');
   if (agilIlanAc) agilIlanAc.onclick = async () => {
     const ucret = Number($('#agilIlanUcret').value);
