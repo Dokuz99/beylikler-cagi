@@ -22,6 +22,7 @@ const envanterIslem = require('./envanter_islem');
 const beylik = require('./beylik');
 const tick = require('./tick');
 const secim = require('./secim');
+const otomatik = require('./otomatik');
 const admin = require('./admin');
 const meslek = require('./meslek');
 
@@ -367,7 +368,8 @@ const PORT = process.env.PORT || 3000;
 kur()
   .then(() => {
     app.listen(PORT, () => console.log('Beylikler Çağı :' + PORT));
-    tick.baslat(pool);
+    tick.baslat(pool)
+otomatik.baslat(pool);
   })
   .catch(e => {
     console.error('Veritabanı kurulamadı:', e.message || '(mesaj yok)');

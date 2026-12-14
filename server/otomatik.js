@@ -1,0 +1,282 @@
+// BEYLİKLER ÇAĞI - Bitmiş işleri kendiliğinden teslim et
+// Süresi dolan üretim, tarla, ağıl ve doğa işleri ile iş ilanı çalışmaları
+// oyuncu düğmeye basmadan tamamlanır; ürün ve ücret kendiliğinden verilir.
+// Bu iş her dakika çalışır; oyuncu oyunda olmasa da işler yürür.
+const inv = require('./inventory');
+const notlar = require('./notlar');
+const bildirim = require('./bildirim');
+const { tx, ayar, sayi, duz } = inv;
+
+// Küçük yardımcılar (diğer modüllerle aynı biçim)
+const rast = ([mn, mx]) => mn + Math.floor(Math.random() * (mx - mn + 1));
+async function aralik(c, anahtar, yedek) {
+  const ham = duz(await ayar(c, anahtar, yedek));
+  try { const v = JSON.parse(ham); return [Number(v[0]), Number(v[1])]; }
+  catch { return [Number(ham) || 1, Number(ham) || 1]; }
+}
+async function gucOlcek(c, playerId) {
+  const { rows: [p] } = await c.query(`SELECT guc FROM players WHERE id=$1`, [playerId]);
+  const min = sayi(duz(await ayar(c, 'guc_orani_min', 0.5)));
+  const max = sayi(duz(await ayar(c, 'guc_orani_max', 1.5)));
+  return min + (max - min) * (Number(p ? p.guc : 0) / 250);
+}
+
+async function malzemeVarMi(c, playerId, itemId, adet) {
+  const { rows: [r] } = await c.query(
+    `SELECT COALESCE((SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2),0)
+          + COALESCE((SELECT adet FROM depo WHERE player_id=$1 AND item_id=$2),0) AS toplam`,
+    [playerId, itemId]);
+  return Number(r ? r.toplam : 0) >= adet;
+}
+
+// --- ÜRETİM (atölye) ---------------------------------------------------------
+async function uretimBitir(c, cal) {
+  await inv.ekle(c, cal.player_id, cal.urun_id, 1);
+  const { rows: [it] } = await c.query(`SELECT ad, simge FROM items WHERE id=$1`, [cal.urun_id]);
+  await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+  await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
+  await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Üretim tamamlandı',
+    mesaj: `${it ? it.simge + ' ' + it.ad : cal.urun_id} envanterine girdi` });
+  return `${it ? it.ad : cal.urun_id} → envanter`;
+}
+
+// --- AĞIL / KÜMES İŞİ --------------------------------------------------------
+async function agilBitir(c, cal) {
+  const [tip, tur] = cal.tip.split('_');
+  const olcek = await gucOlcek(c, cal.player_id);
+  const kisi = sayi(duz(await ayar(c, tur === 'tavuk' ? 'yumurta_tavuk_miktar'
+    : tur === 'inek' ? 'sut_inek_miktar' : 'sut_koyun_miktar', 2)));
+  const verilen = {};
+
+  if (tip === 'yumurta') {
+    const n = Math.max(1, Math.round(kisi * olcek));
+    await inv.ekle(c, cal.player_id, 'yumurta', n); verilen.yumurta = n;
+  } else if (tip === 'sut') {
+    const n = Math.max(1, Math.round(kisi * olcek));
+    await inv.ekle(c, cal.player_id, 'sut', n); verilen.sut = n;
+  } else if (tip === 'kirpma') {
+    const { rows: [son] } = await c.query(
+      `SELECT MAX(basladi) AS son FROM calismalar
+        WHERE player_id=$1 AND tip=$2 AND bitti=TRUE`, [cal.player_id, cal.tip]);
+    const gunFarki = son && son.son ? 2 : 1;
+    const taban = gunFarki >= 2
+      ? sayi(duz(await ayar(c, 'yun_2gun', 5)))
+      : sayi(duz(await ayar(c, 'yun_1gun', 2)));
+    const n = Math.max(1, Math.round(taban * olcek));
+    await inv.ekle(c, cal.player_id, 'yun', n); verilen.yun = n;
+  } else if (tip === 'kesim') {
+    let et = 0, deri = 0;
+    if (tur === 'tavuk') {
+      const adet = Math.max(1, Math.round(sayi(duz(await ayar(c, 'tavuk_but_kg', 1)))));
+      await inv.ekle(c, cal.player_id, 'but', adet); verilen.but = adet;
+    } else if (tur === 'koyun') deri = rast(await aralik(c, 'koyun_kesim_deri', '[1,2]'));
+    else if (tur === 'inek') {
+      et = sayi(duz(await ayar(c, 'inek_kesim_et', 1)));
+      deri = rast(await aralik(c, 'inek_kesim_deri', '[1,2]'));
+    } else if (tur === 'dana') {
+      et = rast(await aralik(c, 'dana_kesim_et', '[1,3]'));
+      deri = rast(await aralik(c, 'dana_kesim_deri', '[1,3]'));
+    }
+    et = Math.max(0, Math.round(et * olcek));
+    deri = deri > 0 ? Math.max(1, Math.round(deri * olcek)) : 0;
+    if (et) { await inv.ekle(c, cal.player_id, 'et', et); verilen.et = et; }
+    if (deri) { await inv.ekle(c, cal.player_id, 'deri', deri); verilen.deri = deri; }
+
+    const { rows: [h] } = await c.query(
+      `SELECT h.id FROM hayvanlar h JOIN agillar a ON a.id=h.agil_id
+        WHERE a.player_id=$1 AND h.tur=$2 AND h.kesildi=FALSE
+        ORDER BY h.id LIMIT 1 FOR UPDATE`, [cal.player_id, tur]);
+    if (h) await c.query(`UPDATE hayvanlar SET kesildi=TRUE WHERE id=$1`, [h.id]);
+  }
+
+  await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+  await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
+  const ozet = Object.entries(verilen).map(([u, n]) => `${n} ${u}`).join(', ');
+  await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem',
+    baslik: 'Ağıl işi tamamlandı', mesaj: `${tip} (${tur}): ${ozet}` });
+  return `${tip} (${tur}) → ${ozet}`;
+}
+
+// --- DOĞA İŞİ ----------------------------------------------------------------
+async function dogaBitir(c, cal) {
+  const { rows: [yer] } = await c.query(
+    `SELECT COALESCE(bulundugu_beylik, beylik_id) AS yer FROM players WHERE id=$1`,
+    [cal.player_id]);
+  let cikti, yan = null, yanAdet = 0;
+
+  if (cal.tip === 'maden') {
+    const { rows: [m] } = await c.query(
+      `SELECT id, rezerv, rezerv_max, yan_urun, yan_oran FROM kaynaklar
+        WHERE beylik_id=$1 AND tip='maden' AND urun_id=$2 FOR UPDATE`,
+      [yer.yer, cal.urun_id]);
+    const enAz = sayi(duz(await ayar(c, 'maden_verim_min', 3)));
+    const enCok = sayi(duz(await ayar(c, 'maden_verim_max', 12)));
+    const oran = m ? Math.max(0, Math.min(100, (Number(m.rezerv) / (Number(m.rezerv_max) || 1)) * 100)) : 0;
+    const alt = Math.round(enAz + (enCok - enAz) * (oran / 100) * 0.4);
+    const ust = Math.round(enAz + (enCok - enAz) * (oran / 100));
+    cikti = Math.max(enAz, alt + Math.floor(Math.random() * Math.max(1, ust - alt + 1)));
+    if (m) {
+      const cekimOran = sayi(duz(await ayar(c, 'maden_tukenme_orani', 15)));
+      const cekim = Math.min(Number(m.rezerv),
+        Math.max(1, Math.round(Number(m.rezerv_max) * cekimOran / 100)));
+      await c.query(`UPDATE kaynaklar SET rezerv = GREATEST(0, rezerv - $2),
+                            tukendi = (rezerv - $2 <= 0) WHERE id=$1`, [m.id, cekim]);
+      const yanOran = Number(m.yan_oran || 0) || sayi(duz(await ayar(c, 'maden_yan_urun_oran', 3)));
+      if (m.yan_urun && yanOran > 0 && Math.floor(Math.random() * yanOran) === 0) {
+        yan = m.yan_urun; yanAdet = Math.max(1, Math.round(cikti / 3));
+      }
+    }
+    await inv.beylikEkle(c, yer.yer, cal.urun_id, cikti);
+    if (yan && yanAdet) await inv.beylikEkle(c, yer.yer, yan, yanAdet);
+  } else if (cal.tip === 'odun') {
+    cikti = sayi(duz(await ayar(c, 'odun_cikti', 5)));
+    await inv.ekle(c, cal.player_id, 'kereste', cikti);
+  } else {
+    cikti = sayi(duz(await ayar(c, 'balik_cikti', 3)));
+    await inv.ekle(c, cal.player_id, 'balik', cikti);
+  }
+
+  await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+  await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
+  await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Doğa işi tamamlandı',
+    mesaj: `${cal.tip}: ${cikti} ${cal.urun_id}${yanAdet ? ` + ${yanAdet} ${yan}` : ''}` });
+  return `${cal.tip} → ${cikti} ${cal.urun_id}`;
+}
+
+// --- TARLA -------------------------------------------------------------------
+async function tarlaBitir(c, cal) {
+  const { rows: [t] } = await c.query(
+    `SELECT * FROM tarlalar WHERE id=$1 FOR UPDATE`, [cal.urun_id]);
+  if (!t) return 'tarla bulunamadı';
+  const olcek = await gucOlcek(c, cal.player_id);
+  const min = sayi(duz(await ayar(c, 'verim_min', 6)));
+  const max = sayi(duz(await ayar(c, 'verim_max', 10)));
+  const n = Math.max(1, Math.round((min + Math.random() * (max - min)) * olcek));
+  await inv.ekle(c, cal.player_id, t.urun, n);
+  await c.query(
+    `UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now() WHERE id=$1`, [t.id]);
+  await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+  await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
+  await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Tarla işi tamamlandı',
+    mesaj: `${n} ${t.urun} envanterine girdi` });
+  return `tarla → ${n} ${t.urun}`;
+}
+
+// --- İŞ İLANI ÇALIŞMASI ------------------------------------------------------
+async function ilanBitir(c, cal) {
+  const { rows: [i] } = await c.query(
+    `SELECT * FROM ilanlar WHERE id=$1 FOR UPDATE`, [cal.ilan_id]);
+  if (!i) return 'ilan bulunamadı';
+  const beylikId = i.beylik_id;
+  const beylikIlani = i.tip === 'odun' || i.tip === 'maden';
+
+  if (beylikIlani) {
+    // Ödünç aracı beyliğe geri al
+    if (cal.arac_id) {
+      await inv.dus(c, cal.player_id, cal.arac_id, 1).catch(() => {});
+      await inv.beylikEkle(c, beylikId, cal.arac_id, 1);
+    }
+    const anahtar = i.tip === 'odun' ? 'odun_cikti' : 'maden_cikti';
+    let cikti = sayi(duz(await ayar(c, anahtar, i.tip === 'odun' ? 5 : 2)));
+    let yan = null, yanAdet = 0;
+
+    if (i.tip === 'maden') {
+      const { rows: [m] } = await c.query(
+        `SELECT id, rezerv, rezerv_max, yan_urun, yan_oran FROM kaynaklar
+          WHERE beylik_id=$1 AND tip='maden' AND urun_id=$2 FOR UPDATE`, [beylikId, i.urun_id]);
+      if (m) {
+        const enAz = sayi(duz(await ayar(c, 'maden_verim_min', 3)));
+        const enCok = sayi(duz(await ayar(c, 'maden_verim_max', 12)));
+        const oran = Math.max(0, Math.min(100, (Number(m.rezerv) / (Number(m.rezerv_max) || 1)) * 100));
+        const alt = Math.round(enAz + (enCok - enAz) * (oran / 100) * 0.4);
+        const ust = Math.round(enAz + (enCok - enAz) * (oran / 100));
+        cikti = Math.max(enAz, alt + Math.floor(Math.random() * Math.max(1, ust - alt + 1)));
+        const cekimOran = sayi(duz(await ayar(c, 'maden_tukenme_orani', 15)));
+        const cekim = Math.min(Number(m.rezerv),
+          Math.max(1, Math.round(Number(m.rezerv_max) * cekimOran / 100)));
+        await c.query(`UPDATE kaynaklar SET rezerv = GREATEST(0, rezerv - $2),
+                              tukendi = (rezerv - $2 <= 0) WHERE id=$1`, [m.id, cekim]);
+        const yanOran = Number(m.yan_oran || 0) || sayi(duz(await ayar(c, 'maden_yan_urun_oran', 3)));
+        if (m.yan_urun && yanOran > 0 && Math.floor(Math.random() * yanOran) === 0) {
+          yan = m.yan_urun; yanAdet = Math.max(1, Math.round(cikti / 3));
+        }
+      }
+    }
+    await inv.beylikEkle(c, beylikId, i.urun_id, cikti);
+    if (yan && yanAdet) await inv.beylikEkle(c, beylikId, yan, yanAdet);
+
+    // Ücret: beylik kasasından işçiye
+    if (i.ucret > 0) {
+      const { rows: [b] } = await c.query(
+        `SELECT hazine FROM beyliks WHERE id=$1 FOR UPDATE`, [beylikId]);
+      if (Number(b.hazine) >= i.ucret) {
+        await c.query(`UPDATE beyliks SET hazine = hazine - $1 WHERE id=$2`, [i.ucret, beylikId]);
+        await c.query(`UPDATE players SET akce = akce + $1 WHERE id=$2`, [i.ucret, cal.player_id]);
+      }
+    }
+  } else {
+    // Tarla/ağıl ilanı: ilan sahibinin çadırından malzeme kullanıldı, ücreti o öder
+    if (i.ucret > 0 && i.veren_id) {
+      const { rows: [v] } = await c.query(
+        `SELECT akce FROM players WHERE id=$1 FOR UPDATE`, [i.veren_id]);
+      if (Number(v.akce) >= i.ucret) {
+        await c.query(`UPDATE players SET akce = akce - $1 WHERE id=$2`, [i.ucret, i.veren_id]);
+        await c.query(`UPDATE players SET akce = akce + $1 WHERE id=$2`, [i.ucret, cal.player_id]);
+      }
+    }
+    if (i.tarla_id) await c.query(`UPDATE tarlalar SET kilitli=FALSE WHERE id=$1`, [i.tarla_id])
+      .catch(e => { if (e.code !== '42703') throw e; });
+    if (i.agil_id) await c.query(`UPDATE agillar SET kilitli=FALSE WHERE id=$1`, [i.agil_id])
+      .catch(e => { if (e.code !== '42703') throw e; });
+  }
+
+  await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+  await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
+  await c.query(`UPDATE ilanlar SET dolu = dolu + 1 WHERE id=$1`, [i.id])
+    .catch(() => {});
+  await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'İş tamamlandı',
+    mesaj: `${i.tip} işi bitti, ${i.ucret} akçe ödendi` });
+  return `ilan ${i.id} → ${i.ucret} akçe`;
+}
+
+// --- DÖNGÜ: süresi dolmuş her işi işle --------------------------------------
+async function calistir(pool) {
+  const c = await pool.connect();
+  const rapor = [];
+  try {
+    const { rows: isler } = await c.query(
+      `SELECT * FROM calismalar
+        WHERE bitti=FALSE AND teslim=FALSE AND bitis <= now()
+        ORDER BY bitis LIMIT 100`);
+    for (const cal of isler) {
+      try {
+        await c.query('BEGIN');
+        let sonuc;
+        if (String(cal.tip).startsWith('uretim:')) sonuc = await uretimBitir(c, cal);
+        else if (cal.ilan_id) sonuc = await ilanBitir(c, cal);
+        else if (String(cal.tip).startsWith('tarla')) sonuc = await tarlaBitir(c, cal);
+        else if (['balik', 'odun', 'maden'].includes(cal.tip)) sonuc = await dogaBitir(c, cal);
+        else if (String(cal.tip).includes('_')) sonuc = await agilBitir(c, cal);
+        else sonuc = 'bilinmeyen iş';
+        await c.query('COMMIT');
+        rapor.push({ calisma: cal.id, tip: cal.tip, sonuc });
+      } catch (e) {
+        await c.query('ROLLBACK');
+        console.error(`Otomatik bitirme hatası (calisma ${cal.id}, ${cal.tip}):`, e.message);
+      }
+    }
+    return { islenen: rapor.length, rapor };
+  } finally { c.release(); }
+}
+
+function baslat(pool) {
+  const DAKIKA = 60 * 1000;
+  const dene = () => calistir(pool).then(r => {
+    if (r.islenen) console.log('Otomatik teslim: ' + r.rapor.map(x => `${x.tip} (${x.sonuc})`).join(' | '));
+  }).catch(e => console.error('Otomatik teslim hatası:', e.message));
+  setInterval(dene, DAKIKA);
+  dene();
+  console.log('Otomatik teslim döngüsü kuruldu (dakikada bir).');
+}
+
+module.exports = { baslat, calistir };
