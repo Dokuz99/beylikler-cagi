@@ -83,12 +83,7 @@
     <div class="figurKutu">
       <div id="karakterFigur"></div>
       <div class="figurYan">
-        <label>Cinsiyet
-          <select id="cinsiyetSec">
-            <option value="erkek">Erkek</option>
-            <option value="kadin">Kadın</option>
-          </select>
-        </label>
+        <p class="bos">Cinsiyet kayıtta seçilir ve oyun içinde değişmez.</p>
         <h4>Giyilenler</h4>
         <div id="giyilenListe"></div>
         <h4>Giyilebilir</h4>
@@ -472,7 +467,6 @@ async function karakterYukle() {
   }
   try {
     $('#karakterFigur').innerHTML = karakterFigur(gv.cinsiyet, gv.giyilen);
-    $('#cinsiyetSec').value = gv.cinsiyet;
     $('#giyilenListe').innerHTML = gv.giyilen.length
       ? '<table><tr><th>Giyilen</th><th>Karizma</th><th></th></tr>' +
         gv.giyilen.map(g => `<tr><td>${g.simge} ${g.ad}</td><td>+${g.karizma}</td>
@@ -504,15 +498,6 @@ async function karakterYukle() {
   } catch (e) {
     // Giysi bölümü yoksa karakter sayfası yine açılsın
   }
-
-  const csec = $('#cinsiyetSec');
-  if (csec) csec.onchange = async () => {
-    try {
-      await api('/giysi/cinsiyet', { method: 'POST',
-        body: JSON.stringify({ cinsiyet: csec.value }) });
-      await karakterYukle();
-    } catch (e) { $('#hataIslem').textContent = e.message; }
-  };
 
   $('#envListe').innerHTML = v.envanter.urunler.length
     ? '<table><tr><th>Ürün</th><th>Adet</th><th>Ağırlık</th><th>İşlem</th></tr>' +
@@ -901,16 +886,19 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
     kutu.className = 'miniPencere';
     const secenek = Array.from({ length: elinde }, (_, i) => i + 1)
       .map(n => `<option value="${n}">${n}</option>`).join('');
-    kutu.innerHTML = `
-      <div class="miniSatir">
-        <span class="bos">Adet</span>
-        <select class="miniAdet">${secenek}</select>
-        ${fiyatVar ? `<span class="bos">Fiyat</span>
-          <input class="miniFiyat" type="number" min="${min}" max="${max}" value="${min}">` : ''}
-        <button class="miniTamam">Onayla</button>
-        <button class="miniIptal sil">Vazgeç</button>
-      </div>
-      <div class="hata miniHata"></div>`;
+    // Sat: yalnızca fiyat kutusu · Eve bırak: yalnızca Onayla
+    // Adet, tablodaki açılır kutudan (Sat satırındaki) okunur.
+    kutu.innerHTML = fiyatVar
+      ? `<div class="miniSatir">
+           <span class="bos">Fiyat</span>
+           <input class="miniFiyat" type="number" min="${min}" max="${max}" value="${min}">
+           <button class="miniTamam">Satışa koy</button>
+         </div>
+         <div class="hata miniHata"></div>`
+      : `<div class="miniSatir">
+           <button class="miniTamam">Onayla</button>
+         </div>
+         <div class="hata miniHata"></div>`;
 
     // Düğmenin hemen yanına yerleştir: kutu, tetik düğmesinden sonra gelsin
     if (tetik && tetik.parentElement) {
@@ -922,9 +910,11 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
     const kapat = (sonuc) => { kutu.remove(); coz(sonuc); };
     kutu.querySelector('.miniIptal').onclick = () => kapat(null);
     kutu.querySelector('.miniTamam').onclick = () => {
-      const adet = Number(kutu.querySelector('.miniAdet').value);
       const hata = kutu.querySelector('.miniHata');
-      if (!Number.isInteger(adet) || adet < 1 || adet > elinde) {
+      // Adet, satırdaki açılır kutudan okunur (Sat satırının adedi)
+      const adetKutu = document.querySelector(`#adet-${val ? val.item_id : ''}`);
+      let adet = adetKutu ? Number(adetKutu.value) : elinde;
+      if (adetKutu && (!Number.isInteger(adet) || adet < 1 || adet > elinde)) {
         hata.textContent = `Adet 1-${elinde} arasında olmalı`; return;
       }
       let fiyat = null;
