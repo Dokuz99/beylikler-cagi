@@ -1986,9 +1986,15 @@ $('#formKayit').onsubmit = async (e) => {
 (async function basla() {
   await beylikleriYukle();
   if (!jeton()) return goster(false);
+  // Önce oturum doğrulanır; jeton geçerli değilse giriş ekranına dönülür.
+  // Bu sıra önemli: sayfa açılırken atılan giysi isteği jetonu taşımalı.
+  try {
+    await api('/ben');
+  } catch {
+    setJeton(null);
+    return goster(false);
+  }
   goster(true);
-  try { await karakterYukle(); }
-  catch { setJeton(null); goster(false); }
 })();
 </script>
 <script src="/beylik.js"></script>
