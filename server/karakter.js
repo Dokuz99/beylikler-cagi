@@ -89,6 +89,14 @@ async function ye(pool, playerId, itemId) {
     if (p.karin >= a.karinLimiti)
       throw new Error(`Karnın zaten doydu (${p.karin}/${a.karinLimiti})`);
 
+    // Kesimden çıkan çiğ et ve but porsiyonlanmadan yenmez
+    const CIG = { et: 'Çiğ et', but: 'Tavuk butu' };
+    if (CIG[String(itemId)]) {
+      const tur = String(itemId) === 'et' ? 'et_porsiyon' : 'tavuk_porsiyon';
+      throw new Error(`${CIG[String(itemId)]} çiğdir; kasapta ${tur === 'et_porsiyon'
+        ? 'Et Porsiyon' : 'Tavuk Porsiyon'} yaptırıp öyle yemelisin`);
+    }
+
     const { rows: [y] } = await c.query(
       `SELECT y.*, i.ad FROM yemek_etkileri y JOIN items i ON i.id = y.item_id
         WHERE y.item_id=$1`, [String(itemId || '')]);
