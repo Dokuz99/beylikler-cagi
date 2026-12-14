@@ -4,6 +4,17 @@
 const inv = require('./inventory');
 const notlar = require('./notlar');
 const merkez = require('./merkez');
+
+// Admin oyuncular tüm işleri 1 saniyede yapar
+async function adminMi(c, playerId) {
+  const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
+  return !!(p && p.admin);
+}
+async function sureHesapla(c, playerId, saat) {
+  if (await adminMi(c, playerId)) return 1000;
+  return Number(saat) * 60 * 60 * 1000;
+}
+
 const { tx, ayar, sayi, duz } = inv;
 
 const TURLER = {
@@ -247,7 +258,10 @@ async function isBaslat(pool, playerId, tip, tur) {
                   : tip === 'kirpma' ? 'kirpma_dk' : 'yumurta_dk';
     const yedek = tip === 'yumurta' ? 10 : 30;
     const dk = sayi(duz(await ayar(c, anahtar, yedek)));
-    const bitis = new Date(Date.now() + dk * 60 * 1000);
+    // Admin 1 saniyede bitirir
+    const bitis = (await adminMi(c, playerId))
+      ? new Date(Date.now() + 1000)
+      : new Date(Date.now() + dk * 60 * 1000);
 
     // Araç katalogdaysa yazılır; araçsız işlerde alan boş kalır
     const { rows: [cal] } = await c.query(
@@ -267,7 +281,8 @@ async function isBitir(pool, playerId) {
       `SELECT * FROM calismalar WHERE player_id=$1 AND bitti=FALSE
         AND tip LIKE '%\_%' ORDER BY basladi DESC LIMIT 1 FOR UPDATE`, [playerId]);
     if (!cal) throw new Error('Bekleyen ağıl işi yok');
-    if (new Date(cal.bitis) > new Date()) throw new Error('İş süresi henüz dolmadı');
+    if (!(await adminMi(c, playerId)) && new Date(cal.bitis) > new Date())
+      throw new Error('İş süresi henüz dolmadı');
 
     const [tip, tur] = cal.tip.split('_');
     const olcek = await gucOlcek(c, playerId);

@@ -3,6 +3,17 @@
 const inv = require('./inventory');
 const notlar = require('./notlar');
 const merkez = require('./merkez');
+
+// Admin oyuncular tüm işleri 1 saniyede yapar
+async function adminMi(c, playerId) {
+  const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
+  return !!(p && p.admin);
+}
+async function sureHesapla(c, playerId, saat) {
+  if (await adminMi(c, playerId)) return 1000;
+  return Number(saat) * 60 * 60 * 1000;
+}
+
 const bildirim = require('./bildirim');
 const { tx, ayar, sayi, duz } = inv;
 
@@ -118,7 +129,10 @@ async function ek(pool, playerId, tarlaId, urun) {
       if (!depoTam) await inv.dus(c, playerId, urun, 1);
     }
 
-    const olgun = gunEkle(a.saat, a.ekme + sayi(duz(await ayar(c, URUN[urun].olgunAnahtar, URUN[urun].yedekOlgun))));
+    const yonetici = await adminMi(c, playerId);
+    const olgun = yonetici
+      ? new Date(Date.now() + 1000)
+      : gunEkle(a.saat, a.ekme + sayi(duz(await ayar(c, URUN[urun].olgunAnahtar, URUN[urun].yedekOlgun))));
     await c.query(
       `UPDATE tarlalar SET urun=$2, asama='ekili', ekim=now(), olgun_beklenen=$3,
               hasat_beklenen=NULL WHERE id=$1`, [tarlaId, urun, olgun]);
@@ -135,7 +149,9 @@ async function topla(pool, playerId, tarlaId) {
       `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [tarlaId, playerId]);
     if (!t) throw new Error('Tarla bulunamadı');
     if (t.asama !== 'ekili') throw new Error('Toplanacak olgun ürün yok');
-    if (new Date(t.olgun_beklenen) > new Date()) throw new Error('Ürün henüz olgunlaşmadı');
+    const yonetici2 = await adminMi(c, playerId);
+    if (!yonetici2 && new Date(t.olgun_beklenen) > new Date())
+      throw new Error('Ürün henüz olgunlaşmadı');
 
     const a = await ayarlar(c);
     const { rows: [p] } = await c.query(`SELECT guc FROM players WHERE id=$1`, [playerId]);

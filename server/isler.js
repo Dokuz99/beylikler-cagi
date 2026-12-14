@@ -2,6 +2,16 @@
 // Kural: İlanlar yalnızca ilanın verildiği beyliğin İÇİNDEKİ oyunculara görünür.
 // İşe girmek için o beyliğe seyahat etmiş olmak gerekir.
 const inv = require('./inventory');
+
+async function adminMi(c, playerId) {
+  const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
+  return !!(p && p.admin);
+}
+async function sureHesapla(c, playerId, saat) {
+  if (await adminMi(c, playerId)) return 1000;
+  return Number(saat) * 60 * 60 * 1000;
+}
+
 const bildirim = require('./bildirim');
 const { tx, ayar, sayi, duz } = inv;
 
@@ -153,7 +163,7 @@ async function iseGir(pool, playerId, ilanId) {
 
     const gun = sayi(duz(await ayar(c, 'is_sure_gun', 1)));
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
-    const bitis = new Date(Date.now() + gun * saat * 60 * 60 * 1000);
+    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, gun * saat));
 
     const { rows: [calisma] } = await c.query(
       `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)
@@ -177,7 +187,8 @@ async function bitir(pool, playerId, calismaId) {
       `SELECT * FROM calismalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [calismaId, playerId]);
     if (!cal) throw new Error('Çalışma bulunamadı');
     if (cal.teslim) throw new Error('Bu çalışma zaten teslim edildi');
-    if (new Date(cal.bitis) > new Date()) throw new Error('İş süresi henüz dolmadı');
+    if (!(await adminMi(c, playerId)) && new Date(cal.bitis) > new Date())
+      throw new Error('İş süresi henüz dolmadı');
 
     const { rows: [ilan] } = await c.query(
       `SELECT * FROM ilanlar WHERE id=$1 FOR UPDATE`, [cal.ilan_id]);

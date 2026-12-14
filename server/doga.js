@@ -3,6 +3,18 @@
 // akçe ödenir. Balık ve kereste oyuncunun envanterinde kalır, ücret yoktur.
 // Ücreti beylik belirler; varsayılan 10, üst sınır 50 akçe.
 const inv = require('./inventory');
+
+// Admin oyuncular tüm işleri 1 saniyede yapar; diğerleri normal süreyi bekler.
+async function adminMi(c, playerId) {
+  const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
+  return !!(p && p.admin);
+}
+// Süre hesabı: admin için 1 saniye, diğerleri için verilen saat
+async function sureHesapla(c, playerId, saat) {
+  if (await adminMi(c, playerId)) return 1000;
+  return Number(saat) * 60 * 60 * 1000;
+}
+
 const { tx, ayar, sayi, duz } = inv;
 
 // Oyuncunun bulunduğu beyliğin doğa özellikleri ve ücreti
@@ -116,7 +128,7 @@ async function basla(pool, playerId, tip, urunId) {
 
     const gun = sayi(duz(await ayar(c, 'is_sure_gun', 1)));
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
-    const bitis = new Date(Date.now() + gun * saat * 60 * 60 * 1000);
+    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, gun * saat));
 
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis)

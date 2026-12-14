@@ -2,6 +2,16 @@
 // Kurallar: seyahat 1 saat sürer, meşgulken çıkılmaz, yolda iş yapılmaz.
 // Kendi konutunun bulunduğu beyliğe gidişte han ücreti alınmaz; başkasında alınır.
 const inv = require('./inventory');
+
+async function adminMi(c, playerId) {
+  const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
+  return !!(p && p.admin);
+}
+async function sureHesapla(c, playerId, saat) {
+  if (await adminMi(c, playerId)) return 1000;
+  return Number(saat) * 60 * 60 * 1000;
+}
+
 const { tx, ayar, sayi, duz } = inv;
 
 async function saat(c) { return sayi(duz(await ayar(c, 'seyahat_sure_saat', 1))); }
@@ -59,7 +69,7 @@ async function git(pool, playerId, beylikId) {
     if (!b) throw new Error('Beylik bulunamadı');
 
     const sure = await saat(c);
-    const bitis = new Date(Date.now() + sure * 60 * 60 * 1000);
+    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, sure));
 
     await c.query(
       `UPDATE players SET seyahat_bitis=$2, seyahat_hedef=$3,
@@ -115,7 +125,7 @@ async function don(pool, playerId) {
       throw new Error('Şu an bir işle meşgulsün, önce işini bitir');
 
     const sure = await saat(c);
-    const bitis = new Date(Date.now() + sure * 60 * 60 * 1000);
+    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, sure));
     await c.query(
       `UPDATE players SET seyahat_bitis=$2, seyahat_hedef=$3,
               busy_until=$2, busy_reason='Dönüş'

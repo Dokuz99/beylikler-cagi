@@ -1,5 +1,15 @@
 // BEYLİKLER ÇAĞI - Tarla ve ağıl için iş ilanı; tarla/ağıl kilidi
 const inv = require('./inventory');
+
+async function adminMi(c, playerId) {
+  const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
+  return !!(p && p.admin);
+}
+async function sureHesapla(c, playerId, saat) {
+  if (await adminMi(c, playerId)) return 1000;
+  return Number(saat) * 60 * 60 * 1000;
+}
+
 const bildirim = require('./bildirim');
 const { tx, ayar, sayi, duz } = inv;
 
@@ -103,7 +113,7 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
     // Malzeme kontrolü yapılmaz: ilan verenin çadırında ürün olmasa da iş kabul edilir.
 
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
-    const bitis = new Date(Date.now() + saat * 60 * 60 * 1000);
+    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, saat));
 
     // Çalışma kaydında urun_id zorunludur: hedef ürün (tarla) ya da hayvan (ağıl)
     let urunId = (typeof i.hedef_urun === 'string' && i.hedef_urun)
@@ -155,7 +165,8 @@ async function tarlaAgilBitir(pool, playerId, calismaId) {
       `SELECT * FROM calismalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [calismaId, playerId]);
     if (!cal) throw new Error('Çalışma bulunamadı');
     if (cal.teslim) throw new Error('Bu iş zaten teslim edildi');
-    if (new Date(cal.bitis) > new Date()) throw new Error('İş süresi henüz dolmadı');
+    if (!(await adminMi(c, playerId)) && new Date(cal.bitis) > new Date())
+      throw new Error('İş süresi henüz dolmadı');
 
     const { rows: [i] } = await c.query(
       `SELECT * FROM ilanlar WHERE id=$1 FOR UPDATE`, [cal.ilan_id]);
