@@ -1,5 +1,6 @@
 // BEYLİKLER ÇAĞI - Tarla ve ağıl için iş ilanı; tarla/ağıl kilidi
 const inv = require('./inventory');
+const bildirim = require('./bildirim');
 const { tx, ayar, sayi, duz } = inv;
 
 async function ucretSinir(c) {
@@ -79,6 +80,8 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
        VALUES ($1,$2,$3,1,$4,$5,$6,$7) RETURNING id`,
       [p.beylik_id, tip, ucret, playerId, isTuru, hedefUrun || null, yerId]);
     await c.query(`UPDATE ${kilitli} SET kilitli=TRUE WHERE id=$1`, [yerId]);
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'İlan açıldı',
+      mesaj: `${tip} · ${isTuru} · ${ucret} akçe · ${kilitli === 'tarlalar' ? 'tarla' : 'ağıl'} kilitlendi` });
     return { ilanId: i.id, tip, ucret, yerId, isTuru, hedefUrun };
   });
 }
@@ -137,6 +140,10 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
     await c.query(`UPDATE ilanlar SET dolu = dolu + 1, aktif = FALSE WHERE id=$1`, [i.id]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, 'İş: ' + i.tip]);
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'İşe girdin',
+      mesaj: `${i.tip} işi · ücret ${i.ucret} akçe` });
+    if (i.veren_id) await bildirim.ekle(c, { playerId: i.veren_id, tur: 'islem',
+      baslik: 'İlanına işçi girdi', mesaj: `${i.tip} ilanına bir oyuncu girdi` });
     return { calismaId: cal.id, bitis, ucret: i.ucret, tip: i.tip };
   });
 }
@@ -169,6 +176,8 @@ async function tarlaAgilBitir(pool, playerId, calismaId) {
     if (i.agil_id) await c.query(`UPDATE agillar SET kilitli=FALSE WHERE id=$1`, [i.agil_id]);
     await c.query(`UPDATE ilanlar SET aktif=FALSE WHERE id=$1`, [i.id]);
 
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'İş bitti, ücret ödendi',
+      mesaj: `${i.tip} · ${i.ucret} akçe hesabına geçti` });
     return { ucret: i.ucret, tip: i.tip };
   });
 }

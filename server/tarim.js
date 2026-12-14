@@ -2,6 +2,7 @@
 // Ekme 1 gün, olgunlaşma (mısır 5 / buğday 6), biçme 1 gün.
 const inv = require('./inventory');
 const notlar = require('./notlar');
+const bildirim = require('./bildirim');
 const { tx, ayar, sayi, duz } = inv;
 
 const URUN = {
@@ -119,6 +120,8 @@ async function ek(pool, playerId, tarlaId, urun) {
     await c.query(
       `UPDATE tarlalar SET urun=$2, asama='ekili', ekim=now(), olgun_beklenen=$3,
               hasat_beklenen=NULL WHERE id=$1`, [tarlaId, urun, olgun]);
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Tarla ekildi',
+      mesaj: `${URUN[urun].ad} · olgunlaşma ${new Date(olgun).toLocaleString('tr-TR')}` });
     return { tarlaId, urun, olgun_beklenen: olgun };
   });
 }
@@ -143,6 +146,8 @@ async function topla(pool, playerId, tarlaId) {
     await inv.ekle(c, playerId, t.urun, miktar);
     await c.query(
       `UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now() WHERE id=$1`, [tarlaId]);
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Hasat yapıldı',
+      mesaj: `${miktar} adet ${t.urun} envanterine eklendi` });
     return { urun: t.urun, miktar };
   });
 }

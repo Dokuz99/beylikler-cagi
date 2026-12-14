@@ -2,6 +2,7 @@
 // Kural: İlanlar yalnızca ilanın verildiği beyliğin İÇİNDEKİ oyunculara görünür.
 // İşe girmek için o beyliğe seyahat etmiş olmak gerekir.
 const inv = require('./inventory');
+const bildirim = require('./bildirim');
 const { tx, ayar, sayi, duz } = inv;
 
 // Oyuncunun bulunduğu beylik
@@ -45,6 +46,9 @@ async function ilanAc(pool, playerId, body) {
       `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan)
        VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
       [b.id, tip, urunId, aracId, ucret, kontenjan]);
+    await bildirim.ekle(c, {
+      beylikId: b.id, tur: 'beylik',
+      baslik: 'Yeni iş ilanı', mesaj: `${b.ad}: ${tip} işi, ${ucret} akçe, ${kontenjan} kişi` });
     return { ilanId: i.id, beylik: b.ad, tip, urunId, aracId, ucret, kontenjan };
   });
 }
@@ -159,6 +163,10 @@ async function iseGir(pool, playerId, ilanId) {
     await c.query(`UPDATE ilanlar SET dolu = dolu + 1 WHERE id=$1`, [i.id]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, 'İş: ' + i.tip]);
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'İşe girdin',
+      mesaj: `${i.tip} işi · bitiş ${bitis.toLocaleString('tr-TR')} · ücret ${i.ucret} akçe` });
+    if (i.veren_id) await bildirim.ekle(c, { playerId: i.veren_id, tur: 'islem',
+      baslik: 'İlanına işçi girdi', mesaj: `${i.tip} ilanına bir oyuncu girdi` });
     return { calismaId: calisma.id, bitis, arac: i.arac_id, urun: i.urun_id, ucret: i.ucret };
   });
 }
@@ -191,6 +199,8 @@ async function bitir(pool, playerId, calismaId) {
                     WHERE id=$2`, [cal.ucret, playerId]);
 
     await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'İş bitti, ücret ödendi',
+      mesaj: `${cal.tip} · ${cal.ucret} akçe hesabına geçti` });
     return { urun: cal.urun_id, cikti, ucret: cal.ucret, arac: cal.arac_id };
   });
 }

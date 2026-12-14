@@ -2,6 +2,7 @@
 // Beylikler arası ticaret, ticaret yolları açıldığında devreye girecek.
 // Beyliğin kendi ilanları (alet ve ürün) her zaman listede görünür.
 const inv = require('./inventory');
+const bildirim = require('./bildirim');
 const { tx, ayar, duz } = inv;
 
 async function ortakMi(c) {
@@ -100,6 +101,8 @@ async function oyuncuSat(pool, playerId, itemId, fiyat, adet) {
       `INSERT INTO pazar (beylik_id, satici, player_id, item_id, fiyat, adet)
        VALUES ($1,'oyuncu',$2,$3,$4,$5) RETURNING id`,
       [p.beylik_id, playerId, itemId, fiyat, adet]);
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Ürün satışa kondu',
+      mesaj: `${adet} adet · ${fiyat} akçe` });
     return { ilanId: r.id };
   });
 }
@@ -153,6 +156,8 @@ async function al(pool, playerId, itemId, fiyat, adet) {
       kalan -= alinan;
     }
     await inv.ekle(c, playerId, itemId, adet);
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Satın aldın',
+      mesaj: `${adet} adet · ${tutar} akçe ödendi` });
     return { itemId, adet, tutar };
   });
 }
@@ -169,6 +174,8 @@ async function geriCek(pool, playerId, ilanId) {
       await inv.ekle(c, playerId, r.item_id, Number(r.adet));
     }
     await c.query(`UPDATE pazar SET adet = 0 WHERE id=$1`, [ilanId]);
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'İlan iptal edildi',
+      mesaj: `${Number(r.adet)} adet envanterine geri döndü` });
     return { iade: Number(r.adet) };
   });
 }
