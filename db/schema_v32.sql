@@ -11,15 +11,13 @@ CREATE TABLE IF NOT EXISTS beylik_satis (
 );
 CREATE INDEX IF NOT EXISTS idx_beylik_satis ON beylik_satis (beylik_id, tur);
 
--- Beyliğin satışa çıkardığı adetler (ayarlar tablosunda tutulur)
-INSERT INTO ayarlar (anahtar, deger) VALUES
- ('adet_tarla', '100'),
- ('adet_agil',  '50'),
+-- Beyliğin satışa çıkardığı hayvan adetleri (tarla ve ağıl adetsizdir)
+INSERT INTO game_config (key, value) VALUES
  ('adet_tavuk', '20'),
  ('adet_koyun', '20'),
  ('adet_inek',  '20'),
  ('adet_dana',  '20')
-ON CONFLICT (anahtar) DO NOTHING;
+ON CONFLICT (key) DO NOTHING;
 
 DO $$
 DECLARE n INT;
