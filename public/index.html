@@ -719,9 +719,15 @@ async function dogaYukle() {
     $('#dogaCalisma').innerHTML = '<p class="bos">Bu beyliğin doğal kaynağı yok; burada yapabileceğin bir doğa işi bulunmuyor.</p>';
   }
 
+  // Her maden ayrı satırda: simge, ad, süre ve ücret
   $('#madenKutu').innerHTML = v.madenler.length
-    ? '<h3>Bu beyliğin madenleri</h3><div class="satir">' + v.madenler.map(m =>
-        `<button data-maden="${m.maden}">${m.simge} ${m.ad} çıkar (1 iş günü)</button>`).join('') + '</div>'
+    ? '<h3>Bu beyliğin madenleri</h3>' +
+      '<table><tr><th>Maden</th><th>Süre</th><th>Ücret</th><th></th></tr>' +
+      v.madenler.map(m => `<tr>
+        <td>${m.simge} ${m.ad}</td>
+        <td>1 iş günü</td>
+        <td>${v.doga_ucret} akçe</td>
+        <td><button data-maden="${m.maden}">Çıkar</button></td></tr>`).join('') + '</table>'
     : '<p class="bos">Bu beyliğin madeni yok.</p>';
   $$('[data-maden]').forEach(b => b.onclick = () => dogaBasla('maden', b.dataset.maden));
 
@@ -761,7 +767,7 @@ function ilanUrunYazi(i) {
   const isAd = { ekim: 'ekim', hasat: 'hasat', sut: 'süt sağma', kirpma: 'kırpma',
                  kesim: 'kesim', yumurta: 'yumurta toplama', toplam: 'ağıl işi' };
   const emoji = { bugday: '🌾', misir: '🌽', kereste: '🪵', altin: '🟡',
-                  zumrut: '💚', gumus: '⚪', tas: '🪨', sut: '🥛',
+                  zumrut: '🟩', gumus: '⚪', tas: '🪨', sut: '🥛',
                   yumurta: '🥚', yun: '🧶', et: '🥩', deri: '🟫',
                   tavuk: '🐔', koyun: '🐑', inek: '🐄', dana: '🐂' };
   const hedefId = i.hedef_urun || i.urun_id || '';
