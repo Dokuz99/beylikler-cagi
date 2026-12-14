@@ -18,6 +18,7 @@
     <button data-sayfa="pazar">Pazar</button>
     <button data-sayfa="merkez">Beylik Merkezi</button>
     <button data-sayfa="beylikler">Beylikler</button>
+    <button data-sayfa="admin" id="sekmeAdmin" hidden>Admin</button>
   </nav>
   <div id="sagUst">
     <span id="konumEtiket"></span>
@@ -225,6 +226,44 @@
     <div id="beylikListe"></div>
   </section>
 
+  <section id="sayfaAdmin" class="sayfa" hidden>
+    <h2>Admin Paneli</h2>
+    <div id="adminOzet"></div>
+
+    <h3>Duyuru gönder</h3>
+    <form id="formDuyuru" class="satir">
+      <input name="baslik" placeholder="Başlık" maxlength="80" required>
+      <input name="mesaj" placeholder="Mesaj" maxlength="500">
+      <select name="beylikId" id="duyuruBeylik">
+        <option value="">Herkese</option>
+      </select>
+      <button type="submit">Gönder</button>
+    </form>
+    <p class="hata" id="hataDuyuru"></p>
+
+    <h3>Oyun ayarları</h3>
+    <div id="adminAyarlar"></div>
+    <p class="hata" id="hataAyar"></p>
+
+    <h3>Oyuncular</h3>
+    <div id="adminOyuncular"></div>
+    <p class="hata" id="hataOyuncu"></p>
+
+    <h3>Beylikler</h3>
+    <div id="adminBeylikler"></div>
+    <p class="hata" id="hataBeylikAdmin"></p>
+
+    <h3>Seçimler</h3>
+    <div id="adminSecimler"></div>
+
+    <h3>İşlem kaydı</h3>
+    <div id="adminLog"></div>
+
+    <div class="satir">
+      <button id="gunSonuTikla">Gün sonunu elle çalıştır (test)</button>
+    </div>
+  </section>
+
 </main>
 
 <script>
@@ -260,6 +299,14 @@ function goster(oturumVar) {
   if (oturumVar) {
     $('#cikis').onclick = () => { setJeton(null); goster(false); };
     sayfaAc('karakter');
+    // Admin sekmesi yalnızca yöneticilere görünür
+    api('/ben').then(v => {
+      const yonetici = !!(v && v.player && v.player.admin);
+      $('#sekmeAdmin').hidden = !yonetici;
+    }).catch(() => { $('#sekmeAdmin').hidden = true; });
+  } else {
+    $('#sekmeAdmin').hidden = true;
+    $$('.sayfa').forEach(x => { if (x.id === 'sayfaAdmin') x.hidden = true; });
   }
 }
 
@@ -280,6 +327,7 @@ function sayfaAc(ad) {
   if (ad === 'pazar') pazarYukle();
   if (ad === 'merkez') { merkezYukle(); beylikYukle(); secimYukle(); }
   if (ad === 'beylikler') beylikleriYukle();
+  if (ad === 'admin') adminYukle();
 }
 $$('#sekmeler button').forEach(b => b.onclick = () => sayfaAc(b.dataset.sayfa));
 
@@ -1286,6 +1334,147 @@ $('#formGrupKur').onsubmit = async (e) => {
     e.target.reset();
     await secimYukle(); await karakterYukle();
   } catch (err) { $('#hataGrup').textContent = err.message; }
+};
+
+// --- ADMIN PANELİ -----------------------------------------------------------
+async function adminYukle() {
+  const v = await api('/admin');
+  const alanAd = {
+    baslangic_akce: 'Başlangıç akçesi', baslangic_ekmek: 'Başlangıç ekmek',
+    envanter_limit: 'Envanter sınırı', cadir_depo_kapasite: 'Çadır deposu kapasitesi',
+    tarla_limit: 'Tarla sınırı', agil_limit: 'Ağıl sınırı',
+    is_gunu_saat: 'Saat başına iş günü', secim_sure_saat: 'Adaylık süresi (saat)',
+    secim_katilim_akce: 'Seçim katılım ücreti', secim_ozellik_sinir: 'Aday özellik şartı',
+    pazar_ortak: 'Pazar ortak mı'
+  };
+  const goster = (x) => (typeof x === 'object' && x !== null)
+    ? JSON.stringify(x) : String(x);
+
+  $('#adminOzet').innerHTML = `<p class="bos">Ayarlar: ${v.ayarlar.length} ·
+    Oyuncular: ${v.oyuncular.length} · Beylikler: ${v.beylikler.length}</p>`;
+
+  // Duyuru: beylik listesi
+  $('#duyuruBeylik').innerHTML = '<option value="">Herkese</option>' +
+    v.beylikler.map(b => `<option value="${b.id}">${b.ad}</option>`).join('');
+
+  // Oyun ayarları
+  $('#adminAyarlar').innerHTML = '<table><tr><th>Ayar</th><th>Değer</th><th>Ne işe yarar</th><th></th></tr>' +
+    v.ayarlar.map(a => `<tr>
+      <td>${alanAd[a.key] || a.key}<br><span class="bos">${a.key}</span></td>
+      <td><input id="ayar-${a.key}" value="${goster(a.value)}" style="width:110px"></td>
+      <td class="bos">${a.note || ''}</td>
+      <td><button data-ayar="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>';
+
+  $$('[data-ayar]').forEach(b => b.onclick = async () => {
+    try {
+      const deger = $(`#ayar-${b.dataset.ayar}`).value;
+      await api('/admin/ayar', { method: 'POST',
+        body: JSON.stringify({ key: b.dataset.ayar, deger }) });
+      $('#hataAyar').textContent = `${b.dataset.ayar} kaydedildi.`;
+      await adminYukle();
+    } catch (e) { $('#hataAyar').textContent = e.message; }
+  });
+
+  // Oyuncular
+  $('#adminOyuncular').innerHTML = '<table><tr><th>Oyuncu</th><th>Beylik</th><th>Akçe</th>' +
+    '<th>Güç</th><th>Zeka</th><th>Karizma</th><th>Meslek</th><th>Admin</th><th></th></tr>' +
+    v.oyuncular.map(o => `<tr>
+      <td>${o.username}${o.busy_reason ? `<br><span class="bos">⚙ ${o.busy_reason}</span>` : ''}</td>
+      <td><select id="ob-${o.id}">${v.beylikler.map(b =>
+        `<option value="${b.id}"${b.id === o.beylik_id ? ' selected' : ''}>${b.ad}</option>`).join('')}</select></td>
+      <td><input id="oa-${o.id}" value="${o.akce}" style="width:80px"></td>
+      <td><input id="og-${o.id}" value="${o.guc}" style="width:60px"></td>
+      <td><input id="oz-${o.id}" value="${o.zeka}" style="width:60px"></td>
+      <td><input id="ok-${o.id}" value="${o.karizma}" style="width:60px"></td>
+      <td><input id="om-${o.id}" value="${o.meslek || ''}" style="width:90px"></td>
+      <td><input type="checkbox" id="od-${o.id}"${o.admin ? ' checked' : ''}></td>
+      <td><button data-oyuncu="${o.id}">Kaydet</button></td></tr>`).join('') + '</table>';
+
+  $$('[data-oyuncu]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.oyuncu;
+    try {
+      await api('/admin/oyuncu', { method: 'POST', body: JSON.stringify({
+        hedef: Number(id), alanlar: {
+          akce: $(`#oa-${id}`).value, guc: $(`#og-${id}`).value,
+          zeka: $(`#oz-${id}`).value, karizma: $(`#ok-${id}`).value,
+          meslek: $(`#om-${id}`).value, beylik_id: $(`#ob-${id}`).value,
+          admin: $(`#od-${id}`).checked } }) });
+      $('#hataOyuncu').textContent = 'Oyuncu güncellendi.';
+      await adminYukle();
+    } catch (e) { $('#hataOyuncu').textContent = e.message; }
+  });
+
+  // Beylikler
+  $('#adminBeylikler').innerHTML = '<table><tr><th>Beylik</th><th>Hazine</th><th>Saygınlık</th>' +
+    '<th>Vergi %</th><th>Kıtlık</th><th>Hastalık</th><th>Savaş</th><th></th></tr>' +
+    v.beylikler.map(b => `<tr>
+      <td>${b.ad}</td>
+      <td><input id="bh-${b.id}" value="${b.hazine}" style="width:90px"></td>
+      <td><input id="bs-${b.id}" value="${Number(b.sayginlik).toFixed(0)}" style="width:70px"></td>
+      <td><input id="bv-${b.id}" value="${b.vergi_oran}" style="width:60px"></td>
+      <td><input type="checkbox" id="bk-${b.id}"${b.kutluk ? ' checked' : ''}></td>
+      <td><input type="checkbox" id="bha-${b.id}"${b.hastalik ? ' checked' : ''}></td>
+      <td><input type="checkbox" id="bsv-${b.id}"${b.savas ? ' checked' : ''}></td>
+      <td><button data-beylik="${b.id}">Kaydet</button></td></tr>`).join('') + '</table>';
+
+  $$('[data-beylik]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.beylik;
+    try {
+      await api('/admin/beylik', { method: 'POST', body: JSON.stringify({
+        hedef: Number(id), alanlar: {
+          hazine: $(`#bh-${id}`).value, sayginlik: $(`#bs-${id}`).value,
+          vergi_oran: $(`#bv-${id}`).value, kutluk: $(`#bk-${id}`).checked,
+          hastalik: $(`#bha-${id}`).checked, savas: $(`#bsv-${id}`).checked } }) });
+      $('#hataBeylikAdmin').textContent = 'Beylik güncellendi.';
+      await adminYukle();
+    } catch (e) { $('#hataBeylikAdmin').textContent = e.message; }
+  });
+
+  // Seçimler
+  $('#adminSecimler').innerHTML = v.secimler.length
+    ? '<table><tr><th>Beylik</th><th>Dönem</th><th>Durum</th><th>Grup</th><th>Oy</th><th>Bitiş</th><th></th></tr>' +
+      v.secimler.map(s => `<tr><td>${s.beylik}</td><td>${s.donem}</td><td>${s.durum}</td>
+        <td>${s.grup}</td><td>${s.oy}</td><td>${new Date(s.bitis).toLocaleString('tr-TR')}</td>
+        <td><button data-secim="${s.id}" data-islem="uzat">24 saat uzat</button>
+            <button data-secim="${s.id}" data-islem="oylama">Oylamaya geç</button>
+            <button data-secim="${s.id}" data-islem="iptal">İptal</button></td></tr>`).join('') + '</table>'
+    : '<p class="bos">Henüz seçim kaydı yok.</p>';
+
+  $$('[data-secim]').forEach(b => b.onclick = async () => {
+    try {
+      await api('/admin/secim', { method: 'POST',
+        body: JSON.stringify({ secimId: Number(b.dataset.secim), islem: b.dataset.islem }) });
+      await adminYukle();
+    } catch (e) { alert(e.message); }
+  });
+
+  // İşlem kaydı
+  $('#adminLog').innerHTML = v.log.length
+    ? '<table><tr><th>Yönetici</th><th>İşlem</th><th>Ayrıntı</th><th>Zaman</th></tr>' +
+      v.log.map(l => `<tr><td>${l.username || '-'}</td><td>${l.islem}</td>
+        <td class="bos">${l.ayrinti ? JSON.stringify(l.ayrinti) : '-'}</td>
+        <td>${new Date(l.at).toLocaleString('tr-TR')}</td></tr>`).join('') + '</table>'
+    : '<p class="bos">Kayıt yok.</p>';
+
+  $('#gunSonuTikla').onclick = async () => {
+    try {
+      await api('/admin/gunsonu', { method: 'POST' });
+      alert('Gün sonu tetiklendi. Sonucu sunucu loglarında görebilirsin.');
+    } catch (e) { alert(e.message); }
+  };
+}
+
+$('#formDuyuru').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#hataDuyuru').textContent = '';
+  const f = Object.fromEntries(new FormData(e.target));
+  try {
+    await api('/admin/duyuru', { method: 'POST', body: JSON.stringify({
+      baslik: f.baslik, mesaj: f.mesaj,
+      beylikId: f.beylikId ? Number(f.beylikId) : null }) });
+    $('#hataDuyuru').textContent = 'Duyuru gönderildi.';
+    e.target.reset();
+  } catch (err) { $('#hataDuyuru').textContent = err.message; }
 };
 
 async function beylikleriYukle(deneme = 1) {

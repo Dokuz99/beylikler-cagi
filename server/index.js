@@ -23,6 +23,7 @@ const envanterIslem = require('./envanter_islem');
 const beylik = require('./beylik');
 const tick = require('./tick');
 const secim = require('./secim');
+const admin = require('./admin');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -84,8 +85,8 @@ app.post('/api/giris', wrap(async r => {
 
 app.get('/api/ben', wrap(async r => {
   const { rows: [p] } = await pool.query(
-    `SELECT p.id, p.username, p.akce, p.guc, p.zeka, p.karizma, p.busy_reason,
-            p.busy_until, p.seyahat_bitis,
+    `SELECT p.id, p.username, p.akce, p.guc, p.zeka, p.karizma, p.admin,
+            p.busy_reason, p.busy_until, p.seyahat_bitis,
             kb.id AS beylik_id, kb.ad AS beylik, kb.kiyi, kb.orman, kb.sayginlik, kb.hazine,
             sb.id AS bulundugu_id, sb.ad AS bulundugu, sb.kiyi AS bulundugu_kiyi,
             sb.orman AS bulundugu_orman
@@ -201,6 +202,19 @@ app.post('/api/beylik2/durum', wrap(async r =>
 // Gün sonunu elle çalıştır (test için)
 app.post('/api/beylik2/gunsonu', wrap(async () => beylik.gunSonu(pool)));
 
+// --- ADMIN PANELI -----------------------------------------------------------
+app.get('/api/admin', wrap(async r => admin.durum(pool, uid(r))));
+app.post('/api/admin/ayar', wrap(async r =>
+  admin.ayarKur(pool, uid(r), String((r.body && r.body.key) || ''), r.body && r.body.deger)));
+app.post('/api/admin/oyuncu', wrap(async r =>
+  admin.oyuncuDuzenle(pool, uid(r), Number(r.body.hedef), r.body.alanlar || {})));
+app.post('/api/admin/beylik', wrap(async r =>
+  admin.beylikDuzenle(pool, uid(r), Number(r.body.hedef), r.body.alanlar || {})));
+app.post('/api/admin/duyuru', wrap(async r => admin.duyuru(pool, uid(r), r.body || {})));
+app.post('/api/admin/secim', wrap(async r =>
+  admin.secimIslem(pool, uid(r), Number(r.body.secimId), String(r.body.islem || ''))));
+app.post('/api/admin/gunsonu', wrap(async r => admin.gunSonu(pool, uid(r))));
+
 // --- SECIM: adaylik, oy, divan ----------------------------------------------
 app.get('/api/secim', wrap(async r => secim.durum(pool, uid(r))));
 app.post('/api/secim/grup', wrap(async r =>
@@ -294,7 +308,7 @@ async function kur() {
                    'schema_v22.sql', 'schema_v23.sql', 'schema_v24.sql',
                    'schema_v25.sql', 'schema_v26.sql', 'schema_v27.sql',
                    'schema_v28.sql', 'schema_v29.sql', 'schema_v30.sql',
-                   'schema_v31.sql', 'schema_v32.sql', 'schema_v33.sql']) {
+                   'schema_v31.sql', 'schema_v32.sql', 'schema_v33.sql', 'schema_v34.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');
