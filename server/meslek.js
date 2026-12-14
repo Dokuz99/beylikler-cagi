@@ -1,0 +1,237 @@
+// BEYLİKLER ÇAĞI - Meslekler ve atölye
+// Oyuncu bir meslek seçer; şartlar ve ücretler tutmalıdır.
+// Atölyede tarife göre üretim yapılır: malzeme envanter/çadırdan düşer,
+// üretim belirli iş günü sürer ve iş bitince ürün envantere girer.
+const inv = require('./inventory');
+const bildirim = require('./bildirim');
+const { tx, ayar, sayi, duz } = inv;
+
+// Meslek tanımları: şartlar ve ücretler game_config'ten okunur
+const MESLEKLER = {
+  kasap:   { ad: 'Kasap',   simge: '🥩', gerek: ['guc', 'zeka'],         aciklama: 'Et ve butu porsiyona çevirir' },
+  terzi:   { ad: 'Terzi',   simge: '🧵', gerek: ['karizma', 'zeka'],     aciklama: 'Deri ve yünden giysi üretir' },
+  demirci: { ad: 'Demirci', simge: '🔨', gerek: ['guc', 'zeka'],         aciklama: 'Demirden alet üretir' },
+  sarraf:  { ad: 'Sarraf',  simge: '💍', gerek: ['zeka', 'karizma'],     aciklama: 'Madenlerden takı üretir' },
+  doktor:  { ad: 'Doktor',  simge: '⚕️', gerek: ['zeka', 'karizma'],     aciklama: 'Hastalıkları iyileştirir' }
+};
+
+async function anahtar(c, meslek, alan) {
+  return sayi(duz(await ayar(c, `meslek_${meslek}_${alan}`, 0)));
+}
+
+// Meslek şartlarını ve ücretini oku
+async function kurallar(c, meslek) {
+  const m = MESLEKLER[meslek];
+  if (!m) throw new Error('Bilinmeyen meslek');
+  const gerek = {};
+  for (const alan of m.gerek) gerek[alan] = await anahtar(c, meslek, alan);
+  return { gerek, ucret: await anahtar(c, meslek, 'ucret'), ad: m.ad, simge: m.simge,
+    aciklama: m.aciklama };
+}
+
+// Doktor kontenjanı: her N oyuncuya 1 doktor
+async function doktorKontenjan(c) {
+  const { rows: [o] } = await c.query(`SELECT COUNT(*) AS n FROM players`);
+  const { rows: [d] } = await c.query(
+    `SELECT COUNT(*) AS n FROM players WHERE meslek='doktor'`);
+  const bolen = sayi(duz(await ayar(c, 'meslek_doktor_kontenjan', 50)));
+  const kapasite = Math.max(1, Math.floor(Number(o.n) / bolen));
+  return { kapasite, dolu: Number(d.n), yerVar: Number(d.n) < kapasite };
+}
+
+// Meslek ekranı: mevcut meslek, seçilebilir meslekler, atölye tarifleri, süren üretim
+async function durum(pool, playerId) {
+  const c = await pool.connect();
+  try {
+    const { rows: [p] } = await c.query(
+      `SELECT p.id, p.username, p.meslek, p.guc, p.zeka, p.karizma, p.akce,
+              p.busy_until, p.busy_reason
+         FROM players p WHERE p.id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+
+    const liste = [];
+    for (const kod of Object.keys(MESLEKLER)) {
+      const k = await kurallar(c, kod);
+      const uygun = Object.entries(k.gerek)
+        .every(([alan, deger]) => Number(p[alan]) >= Number(deger));
+      const ek = kod === 'doktor' ? await doktorKontenjan(c) : null;
+      liste.push({
+        kod, ad: k.ad, simge: k.simge, aciklama: k.aciklama,
+        gerek: k.gerek, ucret: k.ucret, uygun,
+        akceYeter: Number(p.akce) >= k.ucret,
+        secili: p.meslek === kod,
+        kontenjan: ek
+      });
+    }
+
+    // Atölye: kendi mesleğinin tarifleri ve malzeme durumu
+    let tarifler = [];
+    if (p.meslek && MESLEKLER[p.meslek]) {
+      const { rows } = await c.query(
+        `SELECT t.urun_id, t.malzeme, t.sure_gun, t.gerek_guc, t.gerek_zeka,
+                i.ad, i.simge,
+                (SELECT qty FROM inventory WHERE player_id=$2 AND item_id=t.urun_id) AS elde
+           FROM uretim_tarifleri t JOIN items i ON i.id = t.urun_id
+          WHERE t.meslek=$1 ORDER BY t.sure_gun, i.ad`, [p.meslek, playerId]);
+      for (const r of rows) {
+        const malzeme = r.malzeme || {};
+        const eksik = [];
+        for (const [malz, adet] of Object.entries(malzeme)) {
+          const var_ = await notlar_malzeme(c, playerId, malz, Number(adet));
+          if (!var_) eksik.push(`${malz} (${adet})`);
+        }
+        tarifler.push({ ...r, malzeme, eksik, yapilabilir: eksik.length === 0 });
+      }
+    }
+
+    const { rows: uretimler } = await c.query(
+      `SELECT id, tip, urun_id, bitis, bitti FROM calismalar
+        WHERE player_id=$1 AND tip LIKE 'uretim:%' AND bitti=FALSE
+        ORDER BY bitis`, [playerId]);
+
+    return {
+      meslek: p.meslek, meslekAd: p.meslek && MESLEKLER[p.meslek] ? MESLEKLER[p.meslek].ad : null,
+      ozellik: { guc: Number(p.guc), zeka: Number(p.zeka), karizma: Number(p.karizma) },
+      akce: Number(p.akce),
+      meslekler: liste,
+      tarifler,
+      uretimler,
+      mesgul: p.busy_until && new Date(p.busy_until) > new Date() ? p.busy_reason : null
+    };
+  } finally { c.release(); }
+}
+
+// Malzeme envanterde ya da çadırda var mı
+async function notlar_malzeme(c, playerId, itemId, adet) {
+  const { rows: [r] } = await c.query(
+    `SELECT
+       COALESCE((SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2), 0)
+     + COALESCE((SELECT adet FROM depo WHERE player_id=$1 AND item_id=$2), 0) AS toplam`,
+    [playerId, itemId]);
+  return Number(r ? r.toplam : 0) >= adet;
+}
+
+// Malzemeyi önce çadırdan, sonra envanterden düş
+async function malzemeDus(c, playerId, itemId, adet) {
+  let kalan = Number(adet);
+  const { rows: [d] } = await c.query(
+    `SELECT adet FROM depo WHERE player_id=$1 AND item_id=$2 FOR UPDATE`, [playerId, itemId]);
+  if (d) {
+    const al = Math.min(kalan, Number(d.adet));
+    if (al === Number(d.adet)) {
+      await c.query(`DELETE FROM depo WHERE player_id=$1 AND item_id=$2`, [playerId, itemId]);
+    } else {
+      await c.query(`UPDATE depo SET adet = adet - $3 WHERE player_id=$1 AND item_id=$2`,
+        [playerId, itemId, al]);
+    }
+    kalan -= al;
+  }
+  if (kalan > 0) await inv.dus(c, playerId, itemId, kalan);
+}
+
+// Meslek seç: şartlar ve ücret kontrol edilir, ücret beylik kasasına gider
+async function sec(pool, playerId, meslek) {
+  return tx(pool, async c => {
+    const k = await kurallar(c, meslek);
+    const { rows: [p] } = await c.query(
+      `SELECT id, beylik_id, meslek, guc, zeka, karizma, akce FROM players
+        WHERE id=$1 FOR UPDATE`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    if (p.meslek === meslek) throw new Error(`Zaten ${k.ad}sın`);
+
+    for (const [alan, deger] of Object.entries(k.gerek)) {
+      if (Number(p[alan]) < Number(deger))
+        throw new Error(`${k.ad} olmak için ${alan} en az ${deger} olmalı (senin: ${p[alan]})`);
+    }
+
+    if (meslek === 'doktor') {
+      const ek = await doktorKontenjan(c);
+      const benDoktor = p.meslek === 'doktor';
+      if (!ek.yerVar && !benDoktor)
+        throw new Error(`Şu an doktor kontenjanı dolu (${ek.dolu}/${ek.kapasite})`);
+    }
+
+    const { rowCount } = await c.query(
+      `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [k.ucret, playerId]);
+    if (!rowCount)
+      throw new Error(`Meslek ücreti ${k.ucret} akçe, kasanda ${p.akce} var`);
+    await c.query(`UPDATE beyliks SET hazine = hazine + $1 WHERE id=$2`,
+      [k.ucret, p.beylik_id]);
+    await c.query(
+      `UPDATE players SET meslek=$2, meslek_at=now() WHERE id=$1`, [playerId, meslek]);
+
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Meslek seçildi',
+      mesaj: `${k.ad} oldun. Ödenen: ${k.ucret} akçe` });
+    return { meslek, ad: k.ad, odenen: k.ucret };
+  });
+}
+
+// Üretim başlat: malzeme düşer, iş süresi başlar
+async function uret(pool, playerId, urunId) {
+  return tx(pool, async c => {
+    const { rows: [p] } = await c.query(
+      `SELECT id, meslek, busy_until, busy_reason FROM players WHERE id=$1 FOR UPDATE`,
+      [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    if (!p.meslek) throw new Error('Önce bir meslek seçmelisin');
+    if (p.busy_until && new Date(p.busy_until) > new Date())
+      throw new Error('Şu an bir işle meşgulsün');
+
+    const { rows: [t] } = await c.query(
+      `SELECT * FROM uretim_tarifleri WHERE meslek=$1 AND urun_id=$2`,
+      [p.meslek, urunId]);
+    if (!t) throw new Error('Bu ürünü mesleğinle üretemezsin');
+
+    const { rows: [mevcut] } = await c.query(
+      `SELECT 1 FROM calismalar WHERE player_id=$1 AND bitti=FALSE`, [playerId]);
+    if (mevcut) throw new Error('Bitmemiş bir işin var');
+
+    const malzeme = t.malzeme || {};
+    for (const [malz, adet] of Object.entries(malzeme)) {
+      const var_ = await notlar_malzeme(c, playerId, malz, Number(adet));
+      if (!var_) throw new Error(`Malzeme eksik: ${malz} (${adet})`);
+    }
+    for (const [malz, adet] of Object.entries(malzeme)) {
+      await malzemeDus(c, playerId, malz, Number(adet));
+    }
+
+    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
+    const { rows: [adm] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
+    const sureMs = adm && adm.admin ? 1000 : t.sure_gun * saat * 60 * 60 * 1000;
+    const bitis = new Date(Date.now() + sureMs);
+
+    const { rows: [cal] } = await c.query(
+      `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis)
+       VALUES ($1,$2,$3,NULL,0,$4) RETURNING id, bitis`,
+      [playerId, 'uretim:' + urunId, urunId, bitis]);
+    await c.query(
+      `UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
+      [playerId, bitis, `Üretim: ${urunId}`]);
+    return { calismaId: cal.id, urunId, sure_gun: t.sure_gun, bitis };
+  });
+}
+
+// Üretimi bitir: ürün envantere girer
+async function bitir(pool, playerId) {
+  return tx(pool, async c => {
+    const { rows: [cal] } = await c.query(
+      `SELECT * FROM calismalar WHERE player_id=$1 AND tip LIKE 'uretim:%' AND bitti=FALSE
+        ORDER BY bitis LIMIT 1 FOR UPDATE`, [playerId]);
+    if (!cal) throw new Error('Süren üretim yok');
+
+    const { rows: [adm] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
+    if (!(adm && adm.admin) && new Date(cal.bitis) > new Date())
+      throw new Error('Üretim henüz bitmedi');
+
+    await inv.ekle(c, playerId, cal.urun_id, 1);
+    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+    await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [playerId]);
+
+    const { rows: [it] } = await c.query(`SELECT ad, simge FROM items WHERE id=$1`, [cal.urun_id]);
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Üretim bitti',
+      mesaj: `${it ? it.simge + ' ' + it.ad : cal.urun_id} envanterine girdi` });
+    return { urunId: cal.urun_id, ad: it ? it.ad : cal.urun_id };
+  });
+}
+
+module.exports = { durum, sec, uret, bitir, MESLEKLER, kurallar, doktorKontenjan };

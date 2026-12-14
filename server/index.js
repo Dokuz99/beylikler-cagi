@@ -23,6 +23,7 @@ const beylik = require('./beylik');
 const tick = require('./tick');
 const secim = require('./secim');
 const admin = require('./admin');
+const meslek = require('./meslek');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -202,6 +203,14 @@ app.post('/api/beylik2/durum', wrap(async r =>
 // Gün sonunu elle çalıştır (test için)
 app.post('/api/beylik2/gunsonu', wrap(async () => beylik.gunSonu(pool)));
 
+// --- MESLEK VE ATOLYE -------------------------------------------------------
+app.get('/api/meslek', wrap(async r => meslek.durum(pool, uid(r))));
+app.post('/api/meslek/sec', wrap(async r =>
+  meslek.sec(pool, uid(r), String((r.body && r.body.meslek) || ''))));
+app.post('/api/meslek/uret', wrap(async r =>
+  meslek.uret(pool, uid(r), String((r.body && r.body.urunId) || ''))));
+app.post('/api/meslek/bitir', wrap(async r => meslek.bitir(pool, uid(r))));
+
 // --- ADMIN PANELI -----------------------------------------------------------
 app.get('/api/admin', wrap(async r => admin.durum(pool, uid(r))));
 app.post('/api/admin/ayar', wrap(async r =>
@@ -314,7 +323,8 @@ async function kur() {
                    'schema_v28.sql', 'schema_v29.sql', 'schema_v30.sql',
                    'schema_v31.sql', 'schema_v32.sql', 'schema_v33.sql', 'schema_v34.sql',
                    'schema_v35.sql', 'schema_v36.sql',
-                   'schema_v37.sql', 'schema_v38.sql', 'schema_v39.sql']) {
+                   'schema_v37.sql', 'schema_v38.sql', 'schema_v39.sql',
+                   'schema_v40.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');

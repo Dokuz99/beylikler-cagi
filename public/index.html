@@ -18,6 +18,7 @@
     <button data-sayfa="pazar">Pazar</button>
     <button data-sayfa="merkez">Beylik Merkezi</button>
     <button data-sayfa="beylikler">Beylikler</button>
+    <button data-sayfa="atolye">Atölye</button>
     <button data-sayfa="admin" id="sekmeAdmin" hidden>Admin</button>
   </nav>
   <div id="sagUst">
@@ -229,6 +230,22 @@
     <div id="beylikListe"></div>
   </section>
 
+  <section id="sayfaAtolye" class="sayfa" hidden>
+    <h2>Atölye — <span id="atolyeMeslek"></span></h2>
+    <div id="atolyeOzet"></div>
+
+    <h3>Meslek seç</h3>
+    <div id="atolyeMeslekler"></div>
+    <p class="hata" id="hataMeslek"></p>
+
+    <h3>Üretim</h3>
+    <div id="atolyeTarifler"></div>
+    <p class="hata" id="hataUretim"></p>
+
+    <h3>Süren üretimler</h3>
+    <div id="atolyeUretimler"></div>
+  </section>
+
   <section id="sayfaAdmin" class="sayfa" hidden>
     <h2>Admin Paneli</h2>
     <div id="adminOzet"></div>
@@ -332,6 +349,7 @@ function sayfaAc(ad) {
   if (ad === 'pazar') pazarYukle();
   if (ad === 'merkez') { merkezYukle(); beylikYukle(); secimYukle(); }
   if (ad === 'beylikler') beylikleriYukle();
+  if (ad === 'atolye') atolyeYukle();
   if (ad === 'admin') adminYukle();
 }
 $$('#sekmeler button').forEach(b => b.onclick = () => sayfaAc(b.dataset.sayfa));
@@ -1538,6 +1556,90 @@ $('#formDuyuru').onsubmit = async (e) => {
     e.target.reset();
   } catch (err) { $('#hataDuyuru').textContent = err.message; }
 };
+
+// --- ATÖLYE -----------------------------------------------------------------
+async function atolyeYukle() {
+  const v = await api('/meslek');
+  $('#atolyeMeslek').textContent = v.meslekAd || 'meslek seçilmedi';
+  $('#hataMeslek').textContent = ''; $('#hataUretim').textContent = '';
+
+  $('#atolyeOzet').innerHTML = `<div class="kartlar">
+      <div class="kart"><span class="etiket">Meslek</span><strong>${v.meslekAd || '—'}</strong></div>
+      <div class="kart"><span class="etiket">Akçe</span><strong>${v.akce}</strong></div>
+      <div class="kart"><span class="etiket">Güç</span><strong>${v.ozellik.guc}</strong></div>
+      <div class="kart"><span class="etiket">Zeka</span><strong>${v.ozellik.zeka}</strong></div>
+      <div class="kart"><span class="etiket">Karizma</span><strong>${v.ozellik.karizma}</strong></div>
+    </div>${v.mesgul ? `<p class="bos">Şu an meşgulsün: ${v.mesgul}</p>` : ''}`;
+
+  // Meslek seçimi: şart tutmayan düğme kapalı
+  $('#atolyeMeslekler').innerHTML = '<table><tr><th>Meslek</th><th>Ne yapar</th>' +
+    '<th>Gereken</th><th>Ücret</th><th></th></tr>' +
+    v.meslekler.map(m => {
+      const gerek = Object.entries(m.gerek)
+        .map(([a, d]) => `${a} ${d}`).join(', ') || '—';
+      const kapali = !m.uygun || !m.akceYeter || m.secili
+        || (m.kontenjan && !m.kontenjan.yerVar && !m.secili);
+      const ek = m.kontenjan
+        ? `<br><span class="bos">kontenjan ${m.kontenjan.dolu}/${m.kontenjan.kapasite}</span>` : '';
+      return `<tr><td>${m.simge} ${m.ad}</td><td class="bos">${m.aciklama}</td>
+        <td>${gerek}</td><td>${m.ucret} akçe${ek}</td>
+        <td>${m.secili ? '<span class="bos">seçili</span>'
+          : `<button data-meslek="${m.kod}"${kapali ? ' disabled' : ''}>Seç</button>`}</td></tr>`;
+    }).join('') + '</table>';
+
+  // Atölye tarifleri
+  $('#atolyeTarifler').innerHTML = !v.meslek
+    ? '<p class="bos">Önce bir meslek seç; üretim tarifleri mesleğine göre açılır.</p>'
+    : (v.tarifler.length
+      ? '<table><tr><th>Ürün</th><th>Malzeme</th><th>Süre</th><th></th></tr>' +
+        v.tarifler.map(t => {
+          const malz = Object.entries(t.malzeme || {})
+            .map(([m, a]) => `${m} × ${a}`).join(', ') || '—';
+          return `<tr><td>${t.simge} ${t.ad}${t.elde ? ` <span class="bos">(elinde ${t.elde})</span>` : ''}</td>
+            <td>${malz}${t.eksik.length ? `<br><span class="hata">eksik: ${t.eksik.join(', ')}</span>` : ''}</td>
+            <td>${t.sure_gun} iş günü</td>
+            <td><button data-uret="${t.urun_id}"${t.yapilabilir ? '' : ' disabled'}>Üret</button></td></tr>`;
+        }).join('') + '</table>'
+      : '<p class="bos">Bu mesleğin üretim tarifi yok.</p>');
+
+  // Süren üretimler
+  $('#atolyeUretimler').innerHTML = v.uretimler.length
+    ? '<table><tr><th>Ürün</th><th>Bitiş</th><th></th></tr>' +
+      v.uretimler.map(u => {
+        const bitti = new Date(u.bitis) <= new Date();
+        return `<tr><td>${u.urun_id}</td>
+          <td>${new Date(u.bitis).toLocaleString('tr-TR')}</td>
+          <td>${bitti ? '<button data-uretBitir="1">Bitir ve al</button>' : 'Sürüyor'}</td></tr>`;
+      }).join('') + '</table>'
+    : '<p class="bos">Süren üretim yok.</p>';
+
+  $$('[data-meslek]').forEach(b => b.onclick = async () => {
+    if (!confirm('Meslek seçimi onaylansın mı? Ücret kasandan düşülecek.')) return;
+    try {
+      const out = await api('/meslek/sec', { method: 'POST',
+        body: JSON.stringify({ meslek: b.dataset.meslek }) });
+      $('#hataMeslek').textContent = `${out.ad} oldun. Ödenen: ${out.odenen} akçe.`;
+      await atolyeYukle(); await karakterYukle();
+    } catch (e) { $('#hataMeslek').textContent = e.message; }
+  });
+
+  $$('[data-uret]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/meslek/uret', { method: 'POST',
+        body: JSON.stringify({ urunId: b.dataset.uret }) });
+      $('#hataUretim').textContent = `Üretim başladı: ${out.sure_gun} iş günü.`;
+      await atolyeYukle(); await karakterYukle();
+    } catch (e) { $('#hataUretim').textContent = e.message; }
+  });
+
+  $$('[data-uretBitir]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/meslek/bitir', { method: 'POST' });
+      $('#hataUretim').textContent = `${out.ad} envanterine girdi.`;
+      await atolyeYukle(); await envanterYukle && envanterYukle(); await karakterYukle();
+    } catch (e) { $('#hataUretim').textContent = e.message; }
+  });
+}
 
 async function beylikleriYukle(deneme = 1) {
   const kutu = $('#beylikSecim');
