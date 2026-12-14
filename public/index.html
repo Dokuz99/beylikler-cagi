@@ -1582,25 +1582,25 @@ async function atolyeYukle() {
       const kapali = !m.uygun || !m.akceYeter || m.secili
         || (m.kontenjan && !m.kontenjan.yerVar && !m.secili);
 
-      // Neden seçilemediğini satır satır yaz
+      // Gereklilikleri karşılamıyorsa kısa işaret konur; ayrıntı uyarı penceresinde çıkar
       const nedenler = [];
       if (!m.uygun) {
         for (const [a, d] of Object.entries(m.gerek)) {
           const benim = v.ozellik[a];
           if (Number(benim) < Number(d))
-            nedenler.push(`${alanAd[a] || a} ${d} olmalı (senin: ${benim})`);
+            nedenler.push(`${alanAd[a] || a}: ${d} olmalı, senin ${benim}`);
         }
       }
       if (!m.akceYeter)
-        nedenler.push(`ücret ${m.ucret} akçe, kasanda ${v.akce} var`);
+        nedenler.push(`Ücret: ${m.ucret} akçe, kasanda ${v.akce} akçe var`);
       if (m.kontenjan && !m.kontenjan.yerVar)
-        nedenler.push(`doktor kontenjanı dolu (${m.kontenjan.dolu}/${m.kontenjan.kapasite})`);
+        nedenler.push(`Doktor kontenjanı dolu (${m.kontenjan.dolu}/${m.kontenjan.kapasite})`);
 
       const ek = m.kontenjan
         ? `<br><span class="bos">kontenjan ${m.kontenjan.dolu}/${m.kontenjan.kapasite}</span>` : '';
-      const uyari = (!m.secili && nedenler.length)
-        ? `<br><span class="uyari">⚠ ${nedenler.join(' · ')}</span>` : '';
-      return `<tr><td>${m.simge} ${m.ad}${uyari}</td><td class="bos">${m.aciklama}</td>
+      const isaret = (!m.secili && nedenler.length)
+        ? ' <span class="uyari" title="Gereklilikleri karşılamıyorsun">⚠</span>' : '';
+      return `<tr><td>${m.simge} ${m.ad}${isaret}</td><td class="bos">${m.aciklama}</td>
         <td>${gerek}</td><td>${m.ucret} akçe${ek}</td>
         <td>${m.secili ? '<span class="bos">seçili</span>'
           : `<button data-meslek="${m.kod}"${kapali ? ' disabled' : ''}>Seç</button>`}</td></tr>`;
@@ -1633,7 +1633,25 @@ async function atolyeYukle() {
     : '<p class="bos">Süren üretim yok.</p>';
 
   $$('[data-meslek]').forEach(b => b.onclick = async () => {
-    if (!confirm('Meslek seçimi onaylansın mı? Ücret kasandan düşülecek.')) return;
+    const m = v.meslekler.find(x => x.kod === b.dataset.meslek);
+    // Gereklilikler tutmuyorsa uyarı penceresi çıkar, istek gönderilmez
+    if (m) {
+      const eksik = [];
+      for (const [a, d] of Object.entries(m.gerek)) {
+        if (Number(v.ozellik[a]) < Number(d))
+          eksik.push(`${alanAd[a] || a}: ${d} olmalı · senin ${v.ozellik[a]}`);
+      }
+      if (!m.akceYeter)
+        eksik.push(`Ücret: ${m.ucret} akçe · kasanda ${v.akce} akçe`);
+      if (m.kontenjan && !m.kontenjan.yerVar)
+        eksik.push(`Doktor kontenjanı dolu (${m.kontenjan.dolu}/${m.kontenjan.kapasite})`);
+      if (eksik.length) {
+        alert(`Gereklilikleri karşılamıyorsun.\n\n${m.ad} olmak için:\n- `
+          + eksik.join('\n- '));
+        return;
+      }
+      if (!confirm(`${m.ad} olmak istediğine emin misin? Ücret: ${m.ucret} akçe`)) return;
+    }
     try {
       const out = await api('/meslek/sec', { method: 'POST',
         body: JSON.stringify({ meslek: b.dataset.meslek }) });
