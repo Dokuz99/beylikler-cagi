@@ -4,7 +4,12 @@
 const inv = require('./inventory');
 const { tx, sayi, duz } = inv;
 const ayar = inv.ayar;
-const ayarKur = inv.ayarKur;
+// Ayar yaz: ortak tablo game_config, yoksa ekle
+async function ayarKur(c, key, deger) {
+  await c.query(
+    `INSERT INTO game_config (key, value) VALUES ($1,$2)
+     ON CONFLICT (key) DO UPDATE SET value = $2`, [key, deger]);
+}
 
 const KURALLAR = {
   tarla_fiyat: { min: 1, max: 5000, ad: 'Tarla fiyatı' },
