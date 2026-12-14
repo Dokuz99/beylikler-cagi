@@ -223,6 +223,12 @@
     <div id="merkezSatin"></div>
     <p class="hata" id="hataSatin"></p>
 
+    <h3>Üretim</h3>
+    <div id="atolyeTarifler"></div>
+    <p class="hata" id="hataUretim"></p>
+
+    <h3>Süren üretimler</h3>
+    <div id="atolyeUretimler"></div>
   </section>
 
   <section id="sayfaBeylikler" class="sayfa" hidden>
@@ -231,19 +237,13 @@
   </section>
 
   <section id="sayfaAtolye" class="sayfa" hidden>
-    <h2>Atölye — <span id="atolyeMeslek"></span></h2>
+    <h2>Atölye Meslek — <span id="atolyeMeslek"></span></h2>
     <div id="atolyeOzet"></div>
 
-    <h3>Meslek seç</h3>
+    <h3>Atölye Meslek</h3>
+    <p class="bos">Mesleğini buradan seç. Gereksinim ve ücret tutmuyorsa düğme kapalıdır.</p>
     <div id="atolyeMeslekler"></div>
     <p class="hata" id="hataMeslek"></p>
-
-    <h3>Üretim</h3>
-    <div id="atolyeTarifler"></div>
-    <p class="hata" id="hataUretim"></p>
-
-    <h3>Süren üretimler</h3>
-    <div id="atolyeUretimler"></div>
   </section>
 
   <section id="sayfaAdmin" class="sayfa" hidden>
@@ -343,6 +343,7 @@ function sayfaAc(ad) {
     envanterYukle();
     tarlaYukle();
     agilYukle();
+    atolyeYukle();
   }
   if (ad === 'doga') dogaYukle();
   if (ad === 'ilanlar') ilanYukle();
