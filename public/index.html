@@ -853,12 +853,14 @@ async function tarlaYukle() {
           islem = '<span class="bos">Bekliyor</span>';
         }
         // İşçi ilanı: ekim ve hasat için ayrı ayrı, en fazla 50 akçe
+        // İşlem kutusunda ne seçilirse o iş yapılır: ekim ya da hasat
+        const ekiliMi = t.asama === 'ekili' || t.asama === 'olgun';
+        const varsayilan = ekiliMi ? 'hasat' : 'ekim';
         const ilanKutu = `<select id="ilantis-${t.id}" class="adetKutu">
-            <option value="ekim">Ekim</option>
-            <option value="hasat">Hasat</option></select>
-          <select id="ilanurun-${t.id}" class="adetKutu">
-            <option value="bugday">🌾 Buğday</option>
-            <option value="misir">🌽 Mısır</option></select>
+            ${ekiliMi
+              ? '<option value="hasat">Hasat</option>'
+              : '<option value="ekim">Ekim</option><option value="hasat">Hasat</option>'}
+          </select>
           <input type="number" min="1" max="${v.isciUcretUst || 50}"
             value="30" id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
           <button data-tilan="${t.id}">İşçi ilanı aç</button>`;
@@ -903,7 +905,9 @@ async function tarlaYukle() {
     const tarlaId = Number(b.dataset.tilan);
     const ucret = Number($(`#ilanucret-${tarlaId}`).value);
     const isTuru = $(`#ilantis-${tarlaId}`) ? $(`#ilantis-${tarlaId}`).value : 'ekim';
-    const hedefUrun = $(`#ilanurun-${tarlaId}`) ? $(`#ilanurun-${tarlaId}`).value : 'bugday';
+    // Ürün, tarlada ekili olandan (ya da ekilecekse buğdaydan) alınır
+    const t = (v.tarlalar || []).find(x => x.id === tarlaId);
+    const hedefUrun = (t && t.urun) ? t.urun : 'bugday';
     try {
       const out = await api('/isci/ilan', { method: 'POST',
         body: JSON.stringify({ tip: 'tarla', tarlaId, ucret, isTuru, hedefUrun }) });
