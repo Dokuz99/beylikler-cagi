@@ -6,17 +6,24 @@ const bildirim = require('./bildirim');
 const { tx, ayar, sayi, duz } = inv;
 
 // Giyilebilir eşyalar ve karizma etkileri
+// Giyilebilir eşyalar ve karizma etkileri.
+// Savaş eşyaları (kılıç, mızrak, zırh, kalkan) da giyilir; onların
+// saldırı/savunma değerleri savas_silahlari tablosunda tutulur.
 const GIYSI = {
   eldiven: 1, kemer: 1, corap: 1, sapka: 1, gomlek: 1, salvar: 1,
   pantalon: 2, ayakkabi: 1, bot: 2, kaftan: 3,
-  yuzuk: 2, kolye: 4, kupe: 6, taki_kemer: 10
+  yuzuk: 2, kolye: 4, kupe: 6, taki_kemer: 10,
+  // Savaş eşyaları: karizma vermez, savaş değeri taşır
+  kilic: 0, mizrak: 0, zirh: 0, kalkan: 0
 };
 const GİYİLECEK = Object.keys(GIYSI);
 const SLOT = {
   sapka: 'baş', gomlek: 'gövde', kaftan: 'gövde', pantalon: 'bacak',
   salvar: 'bacak', ayakkabi: 'ayak', bot: 'ayak', corap: 'ayak',
   eldiven: 'el', kemer: 'bel', taki_kemer: 'bel',
-  yuzuk: 'takı', kolye: 'takı', kupe: 'takı'
+  yuzuk: 'takı', kolye: 'takı', kupe: 'takı',
+  // Savaş yerleri: sağ elde saldırı silahı, solda kalkan, gövdede zırh
+  kilic: 'silah', mizrak: 'silah', zirh: 'zırh', kalkan: 'kalkan'
 };
 
 // Karakter ekranı: cinsiyet, giyilenler, karizma toplamı
