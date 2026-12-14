@@ -955,13 +955,8 @@ async function agilYukle() {
       const t2 = isTanimi[tip];
       return `<button data-is="${tip}" data-tur="${h.tur}">${t2.ad} (${t2.dk} dk)</button>`;
     }).join('');
-    const bilgi = isler.map(tip => {
-      const t2 = isTanimi[tip];
-      return `${t2.ad} ${t2.dk} dk${t2.arac !== '—' ? ' (' + t2.arac + ')' : ''}`;
-    }).join(' · ');
     return `<tr>
       <td>${h.simge} ${h.ad}</td><td>${h.adet} / ${h.kapasite}</td>
-      <td>${bilgi || '—'}</td>
       <td>${v.fiyatlar[h.tur]} akçe</td>
       <td class="islemHucresi">
         <button data-hayvan="${h.tur}">Satın al</button>
@@ -979,7 +974,7 @@ async function agilYukle() {
        ${new Date(bekleyen.bitis).toLocaleTimeString('tr-TR')}</p>
        <button id="agilBitir">İşi bitir</button>`
       : '<p class="bos">Bekleyen ağıl işi yok.</p>'}
-    <table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Yapılacak iş</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>
+    <table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>
     <p class="bos">Süreler: yumurta 10 dk, süt–kırpma–kesim 30 dk. Çıkan miktar Güç ile ölçeklenir.
       Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>
     ${(() => {
