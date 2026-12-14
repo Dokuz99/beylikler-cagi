@@ -333,5 +333,32 @@ async function secimGunSonu(pool) {
   } finally { c.release(); }
 }
 
+// Admin: seçim beklemeden doğrudan bey olur, tahta oturur ve divana yerleşir
+async function dogrudanBey(pool, playerId) {
+  return tx(pool, async c => {
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id, username, admin FROM players WHERE id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    if (!p.admin) throw new Error('Bu işlem yalnızca yöneticilere açık');
+
+    // Tahta otur
+    await c.query(
+      `INSERT INTO taht (beylik_id, player_id) VALUES ($1,$2)
+       ON CONFLICT (beylik_id) DO UPDATE SET player_id=EXCLUDED.player_id, oturdu=now()`,
+      [p.beylik_id, playerId]);
+
+    // Divanda bey görevini al (varsa güncelle)
+    await c.query(
+      `UPDATE offices SET aktif=FALSE WHERE beylik_id=$1 AND gorev='bey'`, [p.beylik_id]);
+    await c.query(
+      `INSERT INTO offices (beylik_id, player_id, gorev, aktif)
+       VALUES ($1,$2,'bey',TRUE)`, [p.beylik_id, playerId]);
+
+    await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
+      baslik: 'Bey değişti', mesaj: `${p.username} beyliğin beyi oldu` });
+    return { bey: playerId, beylik: p.beylik_id };
+  });
+}
+
 module.exports = { durum, grupKur, grubaKatil, oyVer, oylamayaGec, secimGunSonu,
-  GOREVLER, GOREV_AD, kurallar };
+  dogrudanBey, GOREVLER, GOREV_AD, kurallar };

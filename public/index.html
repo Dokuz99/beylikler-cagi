@@ -212,7 +212,9 @@
 
     <div class="satir">
       <button id="oylamaBaslat">Adaylığı bitir, oylamayı başlat</button>
+      <button id="dogrudanBey" hidden>Admin: doğrudan bey ol</button>
     </div>
+    <p class="hata" id="hataBey"></p>
 
     <!-- Herkes: satın alma -->
     <h3>Satın al</h3>
@@ -1312,6 +1314,16 @@ async function secimYukle() {
       await secimYukle();
     } catch (e) { $('#hataOy').textContent = e.message; }
   });
+
+  // Admin: seçim beklemeden bey ol
+  $('#dogrudanBey').hidden = !v.yonetici;
+  $('#dogrudanBey').onclick = async () => {
+    try {
+      await api('/secim/bey', { method: 'POST' });
+      $('#hataBey').textContent = 'Bey oldun; tahta oturdun.';
+      await merkezYukle(); await beylikYukle();
+    } catch (e) { $('#hataBey').textContent = e.message; }
+  };
 
   $('#oylamaBaslat').onclick = async () => {
     try {

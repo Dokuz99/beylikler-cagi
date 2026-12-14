@@ -224,6 +224,7 @@ app.post('/api/secim/katil', wrap(async r =>
 app.post('/api/secim/oy', wrap(async r =>
   secim.oyVer(pool, uid(r), Number(r.body.grupId))));
 app.post('/api/secim/oylama', wrap(async r => secim.oylamayaGec(pool, uid(r))));
+app.post('/api/secim/bey', wrap(async r => secim.dogrudanBey(pool, uid(r))));
 
 app.get('/api/merkez', wrap(async r => merkez.durum(pool, uid(r))));
 app.post('/api/merkez/fiyat', wrap(async r =>
