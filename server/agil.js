@@ -218,11 +218,12 @@ async function hayvanAl(pool, playerId, tur) {
     if (tekCesit && a.hayvan_turu && a.hayvan_turu !== tur)
       throw new Error(`Bu ${yerAd(a.hayvan_turu)}de yalnızca ${TURLER[a.hayvan_turu].ad.toLowerCase()} beslenir. `
         + 'Tek çeşit kuralı var; önce mevcut hayvanları kesmen gerekir.');
-    if (tekCesit && !a.hayvan_turu) {
-      // Ağılda hiç hayvan yoksa çeşit bu alımla belirlenir
+    // Yerin türü: ağılda hiç hayvan yoksa bu alımla belirlenir.
+    // Tek çeşit kuralı kapalı olsa bile tür yazılır; yer adı buna bağlı.
+    {
       const { rows: [varMi] } = await c.query(
         `SELECT COUNT(*) AS n FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE`, [a.id]);
-      if (Number(varMi.n) === 0) {
+      if (Number(varMi.n) === 0 || !a.hayvan_turu) {
         await c.query(`UPDATE agillar SET hayvan_turu=$2 WHERE id=$1`, [a.id, tur]);
         a.hayvan_turu = tur;
       }
