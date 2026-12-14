@@ -121,12 +121,20 @@ async function al(pool, playerId, itemId, fiyat, adet, kaynak = 'kendi') {
       `SELECT akce, beylik_id FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
     const tutar = fiyat * adet;
 
-    let beylikYetkili = false;
     if (kaynak === 'beylik') {
-      const { rows: [t] } = await c.query(
-        `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id])
-        .catch(e => { if (e.code === '42P01') return { rows: [null] }; throw e; });
-      beylikYetkili = !!t && Number(t.player_id) === Number(playerId);
+      // taht tablosu yoksa hata değil, yetki yok sayılır.
+      // SAVEPOINT ile sarılır; aksi halde işlem bloğu bozulur.
+      await c.query('SAVEPOINT sp_taht');
+      let beylikYetkili = false;
+      try {
+        const { rows: [t] } = await c.query(
+          `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id]);
+        beylikYetkili = !!t && Number(t.player_id) === Number(playerId);
+        await c.query('RELEASE SAVEPOINT sp_taht');
+      } catch (e) {
+        await c.query('ROLLBACK TO SAVEPOINT sp_taht');
+        if (e.code !== '42P01') throw e;
+      }
       if (!beylikYetkili) throw new Error('Beylik adına alımı yalnızca taht sahibi yapar');
     }
 
@@ -188,12 +196,21 @@ async function al(pool, playerId, itemId, fiyat, adet, kaynak = 'kendi') {
         `SELECT 1 FROM cadirlar WHERE player_id=$1`, [playerId]);
       if (!cadir.length) throw new Error('Önce çadırını kurmalısın; ürün çadıra bırakılır');
       const { rows: [it] } = await c.query(`SELECT agirlik FROM items WHERE id=$1`, [itemId]);
-      const { rows: [kap] } = await c.query(`SELECT cadir_depo_kapasite FROM ayarlar LIMIT 1`)
-        .catch(() => ({ rows: [{ cadir_depo_kapasite: 5000 }] }));
+      // Kapasite game_config'ten okunur; okunamazsa 5000 varsayılır.
+      await c.query('SAVEPOINT sp_kap');
+      let kapasite = 5000;
+      try {
+        const { rows: [kap] } = await c.query(
+          `SELECT value FROM game_config WHERE key='cadir_depo_kapasite'`);
+        if (kap) kapasite = Number(String(kap.value).replace(/^"|"$/g, '')) || 5000;
+        await c.query('RELEASE SAVEPOINT sp_kap');
+      } catch (e) {
+        await c.query('ROLLBACK TO SAVEPOINT sp_kap');
+        if (e.code !== '42P01' && e.code !== '42703') throw e;
+      }
       const { rows: [w] } = await c.query(
         `SELECT COALESCE(SUM(d.adet * i.agirlik),0) AS w
            FROM depo d JOIN items i ON i.id = d.item_id WHERE d.player_id=$1`, [playerId]);
-      const kapasite = Number((kap && kap.cadir_depo_kapasite) || 5000);
       if (Number(w.w) + Number(it.agirlik) * adet > kapasite)
         throw new Error(`Çadırın dolu (${Number(w.w).toFixed(0)}/${kapasite} birim)`);
       await c.query(
