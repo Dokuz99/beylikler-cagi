@@ -623,15 +623,27 @@ async function dogaBasla(tip, urunId) {
   } catch (e) { $('#hataDoga').textContent = e.message; }
 }
 
+
+// İlan satırında ne yazacağını belirler: ürün, iş türü ve hedef
+function ilanUrunYazi(i) {
+  const isAd = { ekim: 'ekim', hasat: 'hasat', sut: 'süt sağma', kirpma: 'kırpma',
+                 kesim: 'kesim', yumurta: 'yumurta toplama', toplam: 'ağıl işi' };
+  const hedef = i.hedef_ad ? `${i.hedef_simge || ''} ${i.hedef_ad}`.trim() : '';
+  const urun = i.urun_ad ? `${i.urun_simge || ''} ${i.urun_ad}`.trim() : '';
+  const temel = urun || hedef || '—';
+  const tur = i.is_turu ? (isAd[i.is_turu] || i.is_turu) : '';
+  return tur ? `${temel} (${tur})` : temel;
+}
+
 // --- İŞ İLANLARI ------------------------------------------------------------
 async function ilanYukle() {
   const v = await api('/ilanlar');
   $('#ilanYer').textContent = v.yer ? v.yer.ad : '';
   $('#ilanListe').innerHTML = '<h3>Bu beyliğin ilanları</h3>' + (v.ilanlar.length
-    ? '<table><tr><th>İş</th><th>Ürün</th><th>Araç</th><th>Ücret</th><th>Kişi</th><th></th></tr>' +
+    ? '<table><tr><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th></th></tr>' +
       v.ilanlar.map(i => `<tr>
-        <td>${i.tip}</td><td>${i.urun_simge} ${i.urun_ad}</td>
-        <td>${i.arac_simge} ${i.arac_ad}</td><td>${i.ucret} akçe</td>
+        <td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
+        <td>${i.ucret} akçe</td>
         <td>${i.dolu} / ${i.kontenjan}</td>
         <td><button data-gir="${i.id}">İşe gir</button></td></tr>`).join('') + '</table>'
     : '<p class="bos">Bu beyliğin açık ilanı yok.</p>');
@@ -640,7 +652,7 @@ async function ilanYukle() {
   $('#uzakIlanlar').innerHTML = (v.uzaktaki && v.uzaktaki.length)
     ? '<h3>Kendi beyliğinin ilanları (orada değilsin)</h3><p class="bos">Bu ilanlarda çalışmak için ' +
       'kendi beyliğine seyahat etmelisin.</p><table><tr><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th></tr>' +
-      v.uzaktaki.map(i => `<tr><td>${i.tip}</td><td>${i.urun_simge} ${i.urun_ad}</td>
+      v.uzaktaki.map(i => `<tr><td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
         <td>${i.ucret} akçe</td><td>${i.dolu} / ${i.kontenjan}</td></tr>`).join('') + '</table>'
     : '';
 

@@ -1,6 +1,7 @@
 // BEYLİKLER ÇAĞI - Tarla: buğday ve mısır üretimi
 // Ekme 1 gün, olgunlaşma (mısır 5 / buğday 6), biçme 1 gün.
 const inv = require('./inventory');
+const notlar = require('./notlar');
 const { tx, ayar, sayi, duz } = inv;
 
 const URUN = {
@@ -94,11 +95,25 @@ async function ek(pool, playerId, tarlaId, urun) {
     if (t.asama !== 'bos' && t.asama !== 'toplandi')
       throw new Error('Bu tarla şu an ekime uygun değil');
 
-    const { rows: [tohum] } = await c.query(
-      `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, urun]);
-    if (!tohum || Number(tohum.qty) < 1)
-      throw new Error(`Ekmek için 1 ${URUN[urun].ad.toLowerCase()} gerekir (pazarda 1 akçe)`);
-    await inv.dus(c, playerId, urun, 1);
+    // Tohum çadırda (depo) ya da envanterde olmalı; yoksa ekim yapılmaz
+    const var_ = await notlar.malzemeVarMi(c, playerId, urun, 1);
+    if (!var_) {
+      const mesaj = `Çadırda ${notlar.MALZEME_AD[urun] || urun} yok; ekim yapılamadı.`;
+      await notlar.not(c, playerId, 'tarla', mesaj);
+      throw new Error(mesaj);
+    }
+
+    // Önce depodan, sonra envanterden düş
+    const { rowCount: depodan } = await c.query(
+      `UPDATE depo SET adet = adet - 1
+        WHERE player_id=$1 AND item_id=$2 AND adet > 1`, [playerId, urun]);
+    if (depodan) {
+      // depoda birden fazla vardı, düştü
+    } else {
+      const { rowCount: depoTam } = await c.query(
+        `DELETE FROM depo WHERE player_id=$1 AND item_id=$2 AND adet = 1`, [playerId, urun]);
+      if (!depoTam) await inv.dus(c, playerId, urun, 1);
+    }
 
     const olgun = gunEkle(a.saat, a.ekme + sayi(duz(await ayar(c, URUN[urun].olgunAnahtar, URUN[urun].yedekOlgun))));
     await c.query(

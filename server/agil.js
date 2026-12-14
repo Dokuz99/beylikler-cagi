@@ -2,6 +2,7 @@
 // Hayvanlar beylikten satın alınır. Tavuk yumurta, koyun yün+süt, inek süt verir.
 // Kesim: koyun 1-2 deri, inek 1 kg et + 1-2 deri, dana 1-3 kg et + 1-3 deri.
 const inv = require('./inventory');
+const notlar = require('./notlar');
 const { tx, ayar, sayi, duz } = inv;
 
 const TURLER = {
@@ -192,11 +193,12 @@ async function isBaslat(pool, playerId, tip, tur) {
     if (tip === 'kesim' || tip === 'kirpma') arac = 'bicak';
     else if (tip === 'sut') arac = 'kova';
     if (arac) {
-      const { rows: [a2] } = await c.query(
-        `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, arac]);
-      if (!a2 || Number(a2.qty) < 1)
-        throw new Error(arac === 'bicak' ? 'Bıçak gerekir (pazarda 10 akçe)'
-                                        : 'Kova gerekir (pazarda 10 akçe)');
+      const var_ = await notlar.malzemeVarMi(c, playerId, arac, 1);
+      if (!var_) {
+        const mesaj = `Çadırda ${notlar.MALZEME_AD[arac] || arac} yok; ${tip} yapılamadı.`;
+        await notlar.not(c, playerId, 'agil', mesaj);
+        throw new Error(mesaj);
+      }
     }
 
     const anahtar = tip === 'sut' ? 'sut_dk'

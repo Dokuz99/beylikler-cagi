@@ -16,6 +16,7 @@ const tarim = require('./tarim');
 const agil = require('./agil');
 const merkez = require('./merkez');
 const isci = require('./isci');
+const notlar = require('./notlar');
 const depo = require('./depo');
 const envanterIslem = require('./envanter_islem');
 
@@ -185,6 +186,13 @@ app.post('/api/isci/gir', wrap(async r =>
 app.post('/api/isci/bitir', wrap(async r =>
   isci.tarlaAgilBitir(pool, uid(r), Number(r.body.calismaId))));
 
+// Gün sonu notları: eksik malzeme nedeniyle yapılamayan işler
+app.get('/api/notlar', wrap(async r => {
+  const c = await pool.connect();
+  try { return { notlar: await notlar.listele(c, uid(r)) }; }
+  finally { c.release(); }
+}));
+
 // --- PAZAR ------------------------------------------------------------------
 app.get('/api/pazar', wrap(async r => pazar.liste(pool, uid(r))));
 app.post('/api/pazar/doldur', wrap(async r => pazardoldur.doldur(pool, uid(r))));
@@ -230,7 +238,8 @@ async function kur() {
                    'schema_v16.sql', 'schema_v17.sql', 'schema_v18.sql',
                    'schema_v19.sql', 'schema_v20.sql', 'schema_v21.sql',
                    'schema_v22.sql', 'schema_v23.sql', 'schema_v24.sql',
-                   'schema_v25.sql', 'schema_v26.sql', 'schema_v27.sql']) {
+                   'schema_v25.sql', 'schema_v26.sql', 'schema_v27.sql',
+                   'schema_v28.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');

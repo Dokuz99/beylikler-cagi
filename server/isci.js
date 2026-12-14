@@ -40,12 +40,18 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
       yerId = a.id; kilitli = 'agillar';
     }
 
+    // İş türü ve hedef ürün kaydedilir:
+    // tarla: ekim/hasat + buğday|mısır · ağıl: yumurta|sut|kirpma|kesim + hayvan
+    const isTuru = String(body.isTuru || (tip === 'tarla' ? 'ekim' : 'toplam'));
+    const hedefUrun = String(body.hedefUrun || body.urun || '');
+
     const { rows: [i] } = await c.query(
-      `INSERT INTO ilanlar (beylik_id, tip, ucret, kontenjan, veren_id, ${tip === 'tarla' ? 'tarla_id' : 'agil_id'})
-       VALUES ($1,$2,$3,1,$4,$5) RETURNING id`,
-      [p.beylik_id, tip, ucret, playerId, yerId]);
+      `INSERT INTO ilanlar (beylik_id, tip, ucret, kontenjan, veren_id, is_turu, hedef_urun,
+                            ${tip === 'tarla' ? 'tarla_id' : 'agil_id'})
+       VALUES ($1,$2,$3,1,$4,$5,$6,$7) RETURNING id`,
+      [p.beylik_id, tip, ucret, playerId, isTuru, hedefUrun || null, yerId]);
     await c.query(`UPDATE ${kilitli} SET kilitli=TRUE WHERE id=$1`, [yerId]);
-    return { ilanId: i.id, tip, ucret, yerId };
+    return { ilanId: i.id, tip, ucret, yerId, isTuru, hedefUrun };
   });
 }
 

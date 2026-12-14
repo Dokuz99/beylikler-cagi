@@ -56,15 +56,17 @@ async function ilanlar(pool, playerId) {
     const p = await bulunduguBeylik(c, playerId);
     // Tarla/ağıl ilanlarında urun_id ve arac_id boş olabilir; bu yüzden
     // items tablolarına LEFT JOIN ile bağlanır.
+    // Tarla/ağıl ilanlarında urun_id boş olabilir; iş türü ve hedef ürün ayrı alanlarda.
     const SORGU = `SELECT i.id, i.tip, i.urun_id, i.arac_id, i.ucret, i.kontenjan, i.dolu,
-              i.veren_id, i.tarla_id, i.agil_id,
-              u.ad AS urun_ad, u.simge AS urun_simge, a.ad AS arac_ad, a.simge AS arac_simge,
+              i.veren_id, i.tarla_id, i.agil_id, i.is_turu, i.hedef_urun,
+              u.ad AS urun_ad, u.simge AS urun_simge,
+              hu.ad AS hedef_ad, hu.simge AS hedef_simge,
               v.username AS veren,
               b.ad AS beylik_ad, b.id AS beylik_id
          FROM ilanlar i
          JOIN beyliks b ON b.id = i.beylik_id
          LEFT JOIN items u ON u.id = i.urun_id
-         LEFT JOIN items a ON a.id = i.arac_id
+         LEFT JOIN items hu ON hu.id = i.hedef_urun
          LEFT JOIN players v ON v.id = i.veren_id
         WHERE i.aktif = TRUE AND i.beylik_id = $1
         ORDER BY i.created_at DESC`;
