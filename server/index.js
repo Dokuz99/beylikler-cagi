@@ -307,32 +307,46 @@ async function kur() {
   if (rows[0].t) {
     console.log('Veritabanı kurulu.');
   } else {
+    await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+      dosya TEXT PRIMARY KEY, uygulandi TIMESTAMPTZ NOT NULL DEFAULT now())`);
     for (const f of ['schema.sql', 'seed.sql']) {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
+      await pool.query(`INSERT INTO schema_migrations (dosya) VALUES ($1)
+                        ON CONFLICT (dosya) DO NOTHING`, [f]);
       console.log(f + ' çalıştırıldı.');
     }
   }
-  for (const f of ['schema_v2.sql', 'schema_v3.sql', 'schema_v4.sql', 'schema_v5.sql',
-                   'schema_v6.sql', 'schema_v7.sql', 'schema_v8.sql', 'schema_v9.sql',
-                   'schema_v10.sql', 'schema_v11.sql', 'schema_v12.sql',
-                   'schema_v13.sql', 'schema_v14.sql', 'schema_v15.sql',
-                   'schema_v16.sql', 'schema_v17.sql', 'schema_v18.sql',
-                   'schema_v19.sql', 'schema_v20.sql', 'schema_v21.sql',
-                   'schema_v22.sql', 'schema_v23.sql', 'schema_v24.sql',
-                   'schema_v25.sql', 'schema_v26.sql', 'schema_v27.sql',
-                   'schema_v28.sql', 'schema_v29.sql', 'schema_v30.sql',
-                   'schema_v31.sql', 'schema_v32.sql', 'schema_v33.sql', 'schema_v34.sql',
-                   'schema_v35.sql', 'schema_v36.sql',
-                   'schema_v37.sql', 'schema_v38.sql', 'schema_v39.sql',
-                   'schema_v40.sql']) {
+  // Her şema dosyası YALNIZCA BİR KEZ uygulanır. Kayıt schema_migrations
+  // tablosunda tutulur; böylece sunucu yeniden başladığında oyuncuların
+  // üretimleri, işleri ve envanteri bozulmaz.
+  await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    dosya TEXT PRIMARY KEY, uygulandi TIMESTAMPTZ NOT NULL DEFAULT now())`);
+
+  // Eldeki dosyaları sırayla dene; kayıtlı olanı atla
+  const dosyalar = fs.readdirSync(path.join(__dirname, '..', 'db'))
+    .filter(f => /^schema(_v\d+)?\.sql$/.test(f))
+    .sort((a, b) => {
+      const n = x => (x.match(/^schema_v(\d+)\.sql$/) ? Number(x.match(/^schema_v(\d+)\.sql$/)[1]) : 1);
+      return n(a) - n(b);
+    });
+
+  const { rows: kayitli } = await pool.query(`SELECT dosya FROM schema_migrations`);
+  const uygulanmis = new Set(kayitli.map(r => r.dosya));
+
+  for (const f of dosyalar) {
+    if (uygulanmis.has(f)) continue;
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
+      await pool.query(`INSERT INTO schema_migrations (dosya) VALUES ($1)
+                        ON CONFLICT (dosya) DO NOTHING`, [f]);
       console.log(f + ' uygulandı.');
     } catch (e) {
-      // Hata olsa da sunucu açılsın, ama hata loga yazılsın
+      // Hata olsa da sunucu açılsın; dosya kaydedilmez, sonraki açılışta tekrar denenir
       console.error('UYARI: ' + f + ' uygulanamadı: ' + e.message);
     }
   }
+  const atlanan = dosyalar.length - (dosyalar.length - uygulanmis.size);
+  if (uygulanmis.size) console.log(`Şema kaydı: ${uygulanmis.size} dosya daha önce uygulanmış, atlandı.`);
 
   const { rows: sayi } = await pool.query(`SELECT COUNT(*) AS n FROM beyliks`);
   if (Number(sayi[0].n) < 3) {

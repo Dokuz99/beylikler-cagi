@@ -3,6 +3,8 @@
 -- Beylik envanterindeki aletler de temizlenir; aletler iş ilanıyla ödünç verilir.
 
 -- 1) Beyliklerin pazara koyduğu ilanları sil (oyuncu satışlarına dokunulmaz)
+-- NOT: Bu temizlik bir kez yapılır; şema artık yalnızca ilk uygulamada
+-- çalıştığı için oyuncuların işleri ve üretimleri silinmez.
 DELETE FROM pazar WHERE satici = 'beylik';
 
 -- 2) Beylik envanterini boşalt (kazma, balta ve varsa diğer ürünler)
