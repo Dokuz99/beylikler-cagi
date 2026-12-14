@@ -52,10 +52,24 @@ async function durum(pool, playerId) {
     const { rows: [olta] } = await c.query(
       `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='olta'`, [playerId]);
 
+    // Maden rezervi oyuncuya SAYI olarak gösterilmez; yalnızca renkli nokta.
     const { rows: madenler } = await c.query(
-      `SELECT k.urun_id AS maden, k.verim, i.ad, i.simge
+      `SELECT k.id AS kaynak_id, k.urun_id AS maden, k.verim, k.rezerv, k.rezerv_max,
+              i.ad, i.simge
          FROM kaynaklar k JOIN items i ON i.id = k.urun_id
         WHERE k.beylik_id=$1 AND k.tip='maden' ORDER BY i.ad`, [p.yer_id]);
+
+    const esikYesil = sayi(duz(await ayar(c, 'maden_rezerv_yesil', 60)));
+    const esikSari = sayi(duz(await ayar(c, 'maden_rezerv_sari', 25)));
+    for (const m of madenler) {
+      const rez = Number(m.rezerv || 0);
+      const max = Number(m.rezerv_max || 0) || 1;
+      const oran = Math.max(0, Math.min(100, (rez / max) * 100));
+      m.oran = oran;
+      m.renk = oran >= esikYesil ? 'yesil' : oran >= esikSari ? 'sari' : 'kirmizi';
+      m.tukendi = rez <= 0;
+      delete m.rezerv; delete m.rezerv_max;   // sayı oyuncuya gitmez
+    }
 
     return {
       beylik: p.bulundugu_ad,
@@ -97,10 +111,13 @@ async function basla(pool, playerId, tip, urunId) {
     let cikti;
     if (tip === 'maden') {
       const { rows: maden } = await c.query(
-        `SELECT urun_id FROM kaynaklar WHERE beylik_id=$1 AND tip='maden' AND urun_id=$2`,
+        `SELECT urun_id, rezerv FROM kaynaklar
+          WHERE beylik_id=$1 AND tip='maden' AND urun_id=$2 FOR UPDATE`,
         [p.yer_id, String(urunId || '')]);
       if (!maden.length)
         throw new Error('Bu maden bulunduğun beyliğin kaynağı değil. Maden çıkarmak için o beyliğe gitmelisin.');
+      if (Number(maden[0].rezerv || 0) <= 0)
+        throw new Error('Bu maden tükendi; kendine gelmesini beklemelisin.');
       cikti = maden[0].urun_id;
     } else {
       cikti = tip === 'odun' ? 'kereste' : 'balik';
@@ -152,15 +169,54 @@ async function topla(pool, playerId, calismaId) {
 
     let anahtar = 'balik_cikti', yedek = 3;
     if (cal.tip === 'odun') { anahtar = 'odun_cikti'; yedek = 5; }
-    else if (cal.tip === 'maden') { anahtar = 'maden_cikti'; yedek = 2; }
-    const cikti = sayi(duz(await ayar(c, anahtar, yedek)));
+    const { rows: [yer] } = await c.query(
+      `SELECT COALESCE(bulundugu_beylik, beylik_id) AS yer FROM players WHERE id=$1`,
+      [playerId]);
+
+    let cikti;
+    let yan = null, yanAdet = 0, yanAd = null;   // yan ürün (ör. altından gümüş)
+    if (cal.tip === 'maden') {
+      // Maden: çıkan ürün rezerve göre belirlenir. Bol rezerv çok, tükenen az verir.
+      const { rows: [m] } = await c.query(
+        `SELECT id, rezerv, rezerv_max, verim, yan_urun, yan_oran FROM kaynaklar
+          WHERE beylik_id=$1 AND tip='maden' AND urun_id=$2 FOR UPDATE`,
+        [yer.yer, cal.urun_id]);
+      const enAz = sayi(duz(await ayar(c, 'maden_verim_min', 3)));
+      const enCok = sayi(duz(await ayar(c, 'maden_verim_max', 12)));
+      const oran = m ? Math.max(0, Math.min(100, (Number(m.rezerv) / (Number(m.rezerv_max) || 1)) * 100)) : 0;
+      // Yeşil %60+: üst bant · Sarı: orta · Kırmızı: alt bant
+      const alt = Math.round(enAz + (enCok - enAz) * (oran / 100) * 0.4);
+      const ust = Math.round(enAz + (enCok - enAz) * (oran / 100));
+      cikti = Math.max(enAz, alt + Math.floor(Math.random() * Math.max(1, ust - alt + 1)));
+      if (m) {
+        // Rezervden tek işte en çok belirlenen oran kadar çekilir
+        const cekimOran = sayi(duz(await ayar(c, 'maden_tukenme_orani', 15)));
+        const cekim = Math.min(Number(m.rezerv),
+          Math.max(1, Math.round(Number(m.rezerv_max) * cekimOran / 100)));
+        await c.query(`UPDATE kaynaklar SET rezerv = GREATEST(0, rezerv - $2),
+                              tukendi = (rezerv - $2 <= 0) WHERE id=$1`, [m.id, cekim]);
+
+        // Yan ürün: altın kazılırken 3 işte 1 kez gümüş çıkar
+        const yanOran = Number(m.yan_oran || 0)
+          || sayi(duz(await ayar(c, 'maden_yan_urun_oran', 3)));
+        if (m.yan_urun && yanOran > 0 && Math.floor(Math.random() * yanOran) === 0) {
+          yan = m.yan_urun;
+          yanAdet = Math.max(1, Math.round(cikti / 3));
+          const { rows: [yi] } = await c.query(`SELECT ad FROM items WHERE id=$1`, [yan]);
+          yanAd = yi ? yi.ad : yan;
+        }
+      }
+    } else if (cal.tip === 'odun') {
+      cikti = sayi(duz(await ayar(c, 'odun_cikti', 5)));
+    } else {
+      cikti = sayi(duz(await ayar(c, 'balik_cikti', 3)));
+    }
 
     let nereye;
     if (cal.tip === 'maden') {
       // Beyliğin deposuna: işin yapıldığı beyliğin envanterine ekle
-      const { rows: [p] } = await c.query(
-        `SELECT COALESCE(bulundugu_beylik, beylik_id) AS yer FROM players WHERE id=$1`, [playerId]);
-      await inv.beylikEkle(c, p.yer, cal.urun_id, cikti);
+      await inv.beylikEkle(c, yer.yer, cal.urun_id, cikti);
+      if (yan && yanAdet) await inv.beylikEkle(c, yer.yer, yan, yanAdet);
       nereye = 'beylik deposu';
     } else {
       await inv.ekle(c, playerId, cal.urun_id, cikti);   // oyuncuda kalır
@@ -169,7 +225,7 @@ async function topla(pool, playerId, calismaId) {
 
     await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
     await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [playerId]);
-    return { urun: cal.urun_id, cikti, nereye };
+    return { urun: cal.urun_id, cikti, nereye, yan, yanAdet, yanAd };
   });
 }
 

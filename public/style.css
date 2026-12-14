@@ -82,3 +82,17 @@ th { font-size: 10px; letter-spacing: 0; }
 .islemHucresi button { padding: 2px 6px; font-size: 11px; }
 .adetKutu { width: 46px; padding: 2px 3px; margin-top: 0; font-size: 11px; }
 th { font-size: 12px; text-transform: uppercase; color: #7a6a52; }
+
+/* Maden rezervi göstergesi: sayı yok, yalnızca renkli nokta */
+.rezerv {
+  display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  margin-right: 4px; vertical-align: middle;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+}
+.rezerv.yesil   { background: #2e7d32; }
+.rezerv.sari    { background: #e6a700; }
+.rezerv.kirmizi { background: #c62828; }
+
+/* Gereklilik uyarısı: meslek seçiminde */
+.uyari { color: #8c2d1b; font-size: 13px; }
+.beylikIlan { color: #6b4f1d; font-weight: bold; }

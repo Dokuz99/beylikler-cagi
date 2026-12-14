@@ -746,10 +746,14 @@ async function dogaYukle() {
     ? '<h3>Bu beyliğin madenleri</h3>' +
       '<table><tr><th>Maden</th><th>Süre</th><th>Kazanç</th><th></th></tr>' +
       v.madenler.map(m => `<tr>
-        <td>${m.simge} ${m.ad}</td>
+        <td><span class="rezerv ${m.renk}" title="${
+          m.renk === 'yesil' ? 'Rezerv bol' : m.renk === 'sari' ? 'Rezerv azalıyor' : 'Rezerv tükeniyor'
+        }"></span> ${m.simge} ${m.ad}</td>
         <td>1 iş günü</td>
         <td>${v.doga_ucret} akçe</td>
-        <td><button data-maden="${m.maden}">Çıkar</button></td></tr>`).join('') + '</table>'
+        <td>${m.tukendi
+          ? '<span class="bos">tükendi</span>'
+          : `<button data-maden="${m.maden}">Çıkar</button>`}</td></tr>`).join('') + '</table>'
     : '<p class="bos">Bu beyliğin madeni yok.</p>';
   $$('[data-maden]').forEach(b => b.onclick = () => dogaBasla('maden', b.dataset.maden));
 
@@ -878,7 +882,9 @@ async function ilanYukle() {
     try {
       const out = await api('/ilanlar/bitir', { method: 'POST',
         body: JSON.stringify({ calismaId: Number(b.dataset.bitir) }) });
-      alert(`İş bitti. ${out.cikti} adet ürün ve ${out.arac} beyliğe teslim edildi. ${out.ucret} akçe ödendi.`);
+      const yanYazi = (out.yan && out.yanAdet)
+        ? ` Ayrıca yan ürün olarak ${out.yanAdet} ${out.yanAd || out.yan} çıktı.` : '';
+      alert(`İş bitti. ${out.cikti} adet ürün ve ${out.arac} beyliğe teslim edildi. ${out.ucret} akçe ödendi.${yanYazi}`);
       await ilanYukle(); await envanterYukle(); await karakterYukle();
     } catch (e) { $('#hataIlan').textContent = e.message; }
   });
