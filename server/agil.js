@@ -4,6 +4,7 @@
 const inv = require('./inventory');
 const notlar = require('./notlar');
 const merkez = require('./merkez');
+const bildirim = require('./bildirim');
 
 // Admin oyuncular tüm işleri 1 saniyede yapar
 async function adminMi(c, playerId) {
@@ -96,6 +97,8 @@ async function durum(pool, playerId) {
 
     return {
       agilVar: agillar.length > 0,
+      agilId: agillar.length ? agillar[0].id : null,
+      hayvanToplam: hayvanlar.reduce((t, h) => t + Number(h.adet || 0), 0),
       agil: agillar[0] || null,
       agilFiyat: Number(p.agil_fiyat),
       beylik: p.beylik_ad, beylik_id: p.beylik_id,
@@ -368,4 +371,36 @@ async function bekleyenIs(c, playerId) {
   return rows.length ? rows[0] : null;
 }
 
-module.exports = { durum, agilAl, hayvanAl, cesitDegistir, isBaslat, isBitir, bekleyenIs, gucOlcek, TURLER };
+
+// Ağılı yık: yalnızca ağılda hiç hayvan yokken yapılır.
+// Ağıl silinir ve yer açılır; oyuncu yeni ağıl kurup istediği hayvanı alabilir.
+async function agilYik(pool, playerId) {
+  return tx(pool, async c => {
+    await yerKontrol(c, playerId);
+    const { rows: [a] } = await c.query(
+      `SELECT * FROM agillar WHERE player_id=$1 FOR UPDATE`, [playerId]);
+    if (!a) throw new Error('Ağılın yok');
+    if (a.kilitli) throw new Error('Ağıl şu an bir iş için kilitli; önce işi bitir');
+
+    const { rows: [mevcut] } = await c.query(
+      `SELECT COUNT(*) AS n FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE`, [a.id]);
+    if (Number(mevcut.n) > 0)
+      throw new Error(`Ağılda ${mevcut.n} hayvan var; yıkmak için önce hepsini kesmelisin`);
+
+    // Açık iş ilanı varsa kapat, ağıl kilidi kalmasın
+    await c.query(
+      `UPDATE ilanlar SET aktif=FALSE WHERE agil_id=$1 AND aktif=TRUE`, [a.id])
+      .catch(e => { if (e.code !== '42703' && e.code !== '42P01') throw e; });
+
+    // Hayvan kayıtları kesilmişse silinir, ağıl kaldırılır
+    await c.query(`DELETE FROM hayvanlar WHERE agil_id=$1`, [a.id]);
+    await c.query(`DELETE FROM agillar WHERE id=$1`, [a.id]);
+
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Ağıl yıkıldı',
+      mesaj: 'Yeni ağıl kurup istediğin hayvanı alabilirsin' });
+    return { yikildi: true, agilId: a.id };
+  });
+}
+
+module.exports = { durum, agilAl, agilYik, hayvanAl, cesitDegistir, isBaslat, isBitir, bekleyenIs,
+  gucOlcek, TURLER };

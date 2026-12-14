@@ -171,6 +171,8 @@ app.post('/api/agil/hayvan', wrap(async r =>
 // Süreli ağıl işleri: yumurta (10 dk), süt / kırpma / kesim (30 dk)
 // Hayvan çeşidini değiştir (ağıl boşken, 50 akçe)
 app.post('/api/agil/cesit', wrap(async r => agil.cesitDegistir(pool, uid(r))));
+// Ağılı yık: yalnızca hiç hayvan yokken; sonra yeni ağıl kurulabilir
+app.post('/api/agil/yik', wrap(async r => agil.agilYik(pool, uid(r))));
 app.post('/api/agil/is', wrap(async r =>
   agil.isBaslat(pool, uid(r), String(r.body.tip || ''), String(r.body.tur || ''))));
 app.post('/api/agil/bitir', wrap(async r => agil.isBitir(pool, uid(r))));

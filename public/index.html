@@ -1100,6 +1100,14 @@ async function agilYukle() {
     return;
   }
 
+  // Hayvan yoksa ağılı yıkma seçeneği çıkar; sonra yeni ağıl kurulabilir
+  const yikBolum = (v.hayvanToplam === 0)
+    ? `<div class="satir" style="margin-top:10px">
+         <button id="agilYik" class="sil">Ağılı yık</button>
+         <span class="bos">Ağılda hayvan yok. Yıkıp yenisini kurup istediğin hayvanı alabilirsin.</span>
+       </div>`
+    : '';
+
   // Her hayvan için süreli iş düğmeleri (tavuk dahil kesilebilir)
   const isTanimi = {
     yumurta: { ad: 'Yumurta topla', dk: 10, arac: '—' },
@@ -1179,6 +1187,17 @@ async function agilYukle() {
                                hedefUrun: v.hayvanTuru }) });
       alert(`İlan açıldı: ağıl, ücret ${out.ucret} akçe. Ağıl kilitlendi.`);
       await agilYukle();
+    } catch (e) { $('#hataAgil').textContent = e.message; }
+  };
+
+  // Ağılı yık: yalnızca hayvan yokken çıkan düğme
+  const yikBtn = $('#agilYik');
+  if (yikBtn) yikBtn.onclick = async () => {
+    if (!confirm('Ağılı yıkmak istediğine emin misin? Ağıl silinir; yenisini kurman gerekir.')) return;
+    try {
+      await api('/agil/yik', { method: 'POST' });
+      $('#hataAgil').textContent = 'Ağıl yıkıldı. Yeni ağıl kurup istediğin hayvanı alabilirsin.';
+      await agilYukle(); await karakterYukle();
     } catch (e) { $('#hataAgil').textContent = e.message; }
   };
 
