@@ -732,15 +732,6 @@ async function ilanYukle() {
       }).join('') + '</table>'
     : '';
 
-  $('#merkezEnvanter').innerHTML = '<h3>Beylik envanteri</h3>' + (v.beylikEnvanter.length
-    ? '<table><tr><th>Araç/Ürün</th><th>Adet</th></tr>' +
-      v.beylikEnvanter.map(a => `<tr><td>${a.simge} ${a.ad}</td><td>${a.qty}</td></tr>`).join('') + '</table>'
-    : '<p class="bos">Beylik envanteri boş.</p>');
-
-  $('#merkezSatUrun').innerHTML = v.beylikEnvanter
-    .filter(a => a.kategori !== 'alet')
-    .map(a => `<option value="${a.item_id}">${a.simge} ${a.ad} (${a.qty})</option>`).join('');
-
   $$('[data-gir]').forEach(b => b.onclick = async () => {
     try {
       const ilan = (v.ilanlar || []).find(x => String(x.id) === b.dataset.gir) || {};
@@ -850,9 +841,10 @@ $('#merkezBeylikSat').onsubmit = async (e) => {
   $('#hataMerkezSat').textContent = '';
   const f = Object.fromEntries(new FormData(e.target));
   try {
-    await api('/pazar/beylik-sat', { method: 'POST', body: JSON.stringify({
+    const out = await api('/pazar/beylik-sat', { method: 'POST', body: JSON.stringify({
       itemId: f.itemId, fiyat: Number(f.fiyat), adet: Number(f.adet) }) });
-    await merkezYukle(); await ilanYukle();
+    $('#hataMerkezSat').textContent = `${f.adet} adet satışa kondu (ilan #${out.ilanId}).`;
+    await merkezYukle();
   } catch (err) { $('#hataMerkezSat').textContent = err.message; }
 };
 
