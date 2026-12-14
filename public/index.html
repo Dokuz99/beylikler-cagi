@@ -556,6 +556,17 @@ async function karakterYukle() {
     } catch (e) { $('#hataIslem').textContent = e.message; }
   });
 
+  // Giy: giysi ve takılar envanterden giyilir, karizma eklenir
+  b2('[data-giykisa]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.giykisa;
+    try {
+      const out = await api('/giysi/giy', { method: 'POST',
+        body: JSON.stringify({ itemId }) });
+      $('#hataIslem').textContent = `Giyildi (+${out.karizma} karizma).`;
+      await karakterYukle();
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+
   // Eve bırak: açılır pencerede adet seçilir
   b2('[data-eve]', async (ev) => {
     const itemId = ev.currentTarget.dataset.eve;

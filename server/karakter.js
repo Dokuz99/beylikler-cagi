@@ -66,6 +66,10 @@ async function durum(pool, playerId) {
       },
       yemekler,
       envanter: {
+        // Giyilebilir eşyalar: envanter listesinde "Giy" düğmesi çıkar
+        giyilebilir: urunler
+          .filter(u => ['giysi', 'taki'].includes(String(u.kategori)))
+          .map(u => u.item_id),
         urunler: urunler.map(u => ({
           ...u,
           yenilebilir: yemekIdler.has(u.item_id),
