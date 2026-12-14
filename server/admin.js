@@ -54,8 +54,74 @@ async function durum(pool, playerId) {
          FROM admin_log a LEFT JOIN players pl ON pl.id=a.player_id
         ORDER BY a.at DESC LIMIT 30`);
 
-    return { admin: p.admin, ayarlar, oyuncular, beylikler, secimler, log };
+    // Meslek şartları: game_config içindeki meslek_* anahtarları
+    const meslekAyarlar = ayarlar.filter(a => String(a.key).startsWith('meslek_'));
+
+    // Üretim tarifleri: malzeme, süre ve gereksinimler
+    const { rows: tarifler } = await c.query(
+      `SELECT t.id, t.meslek, t.urun_id, i.ad AS urun_ad, i.simge,
+              t.malzeme, t.sure_gun, t.gerek_guc, t.gerek_zeka
+         FROM uretim_tarifleri t LEFT JOIN items i ON i.id = t.urun_id
+        ORDER BY t.meslek, i.ad`);
+
+    // Ürün kataloğu: yeni tarif eklerken seçilebilsin
+    const { rows: urunler } = await c.query(
+      `SELECT id, ad, simge, kategori FROM items ORDER BY kategori, ad`);
+
+    return { admin: p.admin, ayarlar, oyuncular, beylikler, secimler, log,
+      meslekAyarlar, tarifler, urunler };
   } finally { c.release(); }
+}
+
+
+// Üretim tarifi ekle ya da güncelle: malzeme, süre, gereksinimler
+async function tarifKaydet(pool, playerId, { meslek, urunId, malzeme, sureGun, gerekGuc, gerekZeka }) {
+  meslek = String(meslek || '').trim();
+  urunId = String(urunId || '').trim();
+  if (!meslek || !urunId) throw new Error('Meslek ve ürün seçilmeli');
+  const sure = Number(sureGun || 1);
+  if (!Number.isInteger(sure) || sure < 1 || sure > 30)
+    throw new Error('Süre 1-30 iş günü arasında olmalı');
+
+  // Malzeme: {"demir": 2, "kereste": 1} biçiminde
+  let mal = malzeme;
+  if (typeof mal === 'string') {
+    try { mal = JSON.parse(mal); }
+    catch { throw new Error('Malzeme JSON biçiminde olmalı: {"demir": 2}'); }
+  }
+  if (!mal || typeof mal !== 'object' || Array.isArray(mal) || !Object.keys(mal).length)
+    throw new Error('En az bir malzeme gerekli');
+  for (const [k, v] of Object.entries(mal)) {
+    if (!Number.isFinite(Number(v)) || Number(v) < 1)
+      throw new Error(`${k} miktarı 1 ya da daha fazla olmalı`);
+  }
+
+  return tx(pool, async c => {
+    await kontrol(c, playerId);
+    const { rows: [it] } = await c.query(`SELECT id FROM items WHERE id=$1`, [urunId]);
+    if (!it) throw new Error('Ürün bulunamadı: ' + urunId);
+    await c.query(
+      `INSERT INTO uretim_tarifleri (meslek, urun_id, malzeme, sure_gun, gerek_guc, gerek_zeka)
+       VALUES ($1,$2,$3::jsonb,$4,$5,$6)
+       ON CONFLICT (meslek, urun_id) DO UPDATE
+         SET malzeme = EXCLUDED.malzeme, sure_gun = EXCLUDED.sure_gun,
+             gerek_guc = EXCLUDED.gerek_guc, gerek_zeka = EXCLUDED.gerek_zeka`,
+      [meslek, urunId, JSON.stringify(mal), sure,
+       Number(gerekGuc || 0), Number(gerekZeka || 0)]);
+    await kaydet(c, playerId, 'tarif', { meslek, urunId, malzeme: mal, sure });
+    return { meslek, urunId, malzeme: mal, sure };
+  });
+}
+
+// Üretim tarifini sil
+async function tarifSil(pool, playerId, tarifId) {
+  return tx(pool, async c => {
+    await kontrol(c, playerId);
+    const { rowCount } = await c.query(`DELETE FROM uretim_tarifleri WHERE id=$1`, [Number(tarifId)]);
+    if (!rowCount) throw new Error('Tarif bulunamadı');
+    await kaydet(c, playerId, 'tarif-sil', { tarif: Number(tarifId) });
+    return { silindi: Number(tarifId) };
+  });
 }
 
 // Oyun ayarı değiştir
@@ -170,4 +236,4 @@ async function gunSonu(pool, playerId) {
 }
 
 module.exports = { durum, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
-  secimIslem, gunSonu, adminMi };
+  secimIslem, gunSonu, tarifKaydet, tarifSil, adminMi };

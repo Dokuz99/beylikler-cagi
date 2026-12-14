@@ -238,6 +238,10 @@ app.post('/api/admin/duyuru', wrap(async r => admin.duyuru(pool, uid(r), r.body 
 app.post('/api/admin/secim', wrap(async r =>
   admin.secimIslem(pool, uid(r), Number(r.body.secimId), String(r.body.islem || ''))));
 app.post('/api/admin/gunsonu', wrap(async r => admin.gunSonu(pool, uid(r))));
+// Üretim tarifleri: malzeme, süre ve gereksinimler panelden ayarlanır
+app.post('/api/admin/tarif', wrap(async r => admin.tarifKaydet(pool, uid(r), r.body || {})));
+app.post('/api/admin/tarif/sil', wrap(async r =>
+  admin.tarifSil(pool, uid(r), Number(r.body && r.body.tarifId))));
 
 // --- SECIM: adaylik, oy, divan ----------------------------------------------
 app.get('/api/secim', wrap(async r => secim.durum(pool, uid(r))));

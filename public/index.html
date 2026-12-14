@@ -291,6 +291,33 @@
     <div id="adminBeylikler"></div>
     <p class="hata" id="hataBeylikAdmin"></p>
 
+    <h3>Meslek gereklilikleri</h3>
+    <p class="bos">Meslek şartları ve ücretleri. Kaydet'e basınca anında geçerli olur.</p>
+    <div id="adminMeslekler"></div>
+    <p class="hata" id="hataMeslekAyari"></p>
+
+    <h3>Üretim tarifleri</h3>
+    <p class="bos">Malzeme biçimi: {"demir": 2} · "Süre" iş günü cinsindendir.</p>
+    <div id="adminTarifler"></div>
+    <p class="hata" id="hataTarif"></p>
+    <h4>Yeni tarif ekle / güncelle</h4>
+    <div class="satir">
+      <select id="tarifMeslek">
+        <option value="demirci">Demirci</option>
+        <option value="marangoz">Marangoz</option>
+        <option value="firinci">Fırıncı</option>
+        <option value="terzi">Terzi</option>
+        <option value="kasap">Kasap</option>
+        <option value="sarraf">Sarraf</option>
+      </select>
+      <select id="tarifUrun"></select>
+      <input id="tarifMalzeme" placeholder='{"demir": 2}' style="width:170px">
+      <input id="tarifSure" type="number" min="1" max="30" value="1" style="width:56px" placeholder="Süre">
+      <input id="tarifGuc" type="number" min="0" value="0" style="width:56px" placeholder="Güç">
+      <input id="tarifZeka" type="number" min="0" value="0" style="width:56px" placeholder="Zeka">
+      <button id="tarifKaydet">Kaydet</button>
+    </div>
+
     <h3>Seçimler</h3>
     <div id="adminSecimler"></div>
 
@@ -1744,6 +1771,92 @@ async function adminYukle() {
       await adminYukle();
     } catch (e) { $('#hataBeylikAdmin').textContent = e.message; }
   });
+
+  // Meslek gereklilikleri: şart ve ücret kutuları
+  const mAd = {
+    meslek_kasap_guc: 'Kasap · Güç', meslek_kasap_zeka: 'Kasap · Zeka',
+    meslek_kasap_ucret: 'Kasap · Ücret',
+    meslek_terzi_karizma: 'Terzi · Karizma', meslek_terzi_zeka: 'Terzi · Zeka',
+    meslek_terzi_ucret: 'Terzi · Ücret',
+    meslek_demirci_guc: 'Demirci · Güç', meslek_demirci_zeka: 'Demirci · Zeka',
+    meslek_demirci_ucret: 'Demirci · Ücret',
+    meslek_marangoz_guc: 'Marangoz · Güç', meslek_marangoz_zeka: 'Marangoz · Zeka',
+    meslek_marangoz_ucret: 'Marangoz · Ücret',
+    meslek_firinci_guc: 'Fırıncı · Güç', meslek_firinci_zeka: 'Fırıncı · Zeka',
+    meslek_firinci_ucret: 'Fırıncı · Ücret',
+    meslek_sarraf_zeka: 'Sarraf · Zeka', meslek_sarraf_karizma: 'Sarraf · Karizma',
+    meslek_sarraf_ucret: 'Sarraf · Ücret',
+    meslek_doktor_zeka: 'Doktor · Zeka', meslek_doktor_karizma: 'Doktor · Karizma',
+    meslek_doktor_ucret: 'Doktor · Ücret',
+    meslek_doktor_kontenjan: 'Doktor · Kontenjan'
+  };
+  const goster = (x) => (typeof x === 'object' && x !== null) ? JSON.stringify(x) : String(x);
+  $('#adminMeslekler').innerHTML = '<table><tr><th>Ayar</th><th>Değer</th><th></th></tr>' +
+    v.meslekAyarlar.map(a => `<tr>
+      <td>${mAd[a.key] || a.key}</td>
+      <td><input id="may-${a.key}" value="${goster(a.value)}" style="width:90px"></td>
+      <td><button data-may="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>';
+
+  $$('[data-may]').forEach(b => b.onclick = async () => {
+    try {
+      const deger = $(`#may-${b.dataset.may}`).value;
+      await api('/admin/ayar', { method: 'POST',
+        body: JSON.stringify({ key: b.dataset.may, deger }) });
+      $('#hataMeslekAyari').textContent = `${b.dataset.may} kaydedildi.`;
+      await adminYukle();
+    } catch (e) { $('#hataMeslekAyari').textContent = e.message; }
+  });
+
+  // Üretim tarifleri: malzeme, süre, gereksinimler
+  const malzYazi = (m) => Object.entries(m || {}).map(([k, n]) => `${k}×${n}`).join(', ') || '—';
+  $('#adminTarifler').innerHTML = v.tarifler.length
+    ? '<table><tr><th>Meslek</th><th>Ürün</th><th>Malzeme</th><th>Süre</th>' +
+      '<th>Güç</th><th>Zeka</th><th></th></tr>' +
+      v.tarifler.map(t => `<tr>
+        <td>${t.meslek}</td><td>${t.simge || ''} ${t.urun_ad || t.urun_id}</td>
+        <td><input id="tm-${t.id}" value='${JSON.stringify(t.malzeme || {})}' style="width:150px"></td>
+        <td><input id="ts-${t.id}" type="number" min="1" max="30" value="${t.sure_gun}" style="width:52px"></td>
+        <td><input id="tg-${t.id}" type="number" min="0" value="${t.gerek_guc}" style="width:52px"></td>
+        <td><input id="tz-${t.id}" type="number" min="0" value="${t.gerek_zeka}" style="width:52px"></td>
+        <td><button data-tarif="${t.id}" data-meslek="${t.meslek}" data-urun="${t.urun_id}">Kaydet</button>
+            <button data-tarifsil="${t.id}" class="sil">Sil</button></td></tr>`).join('') + '</table>'
+    : '<p class="bos">Tanımlı tarif yok.</p>';
+
+  $$('[data-tarif]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.tarif;
+    try {
+      await api('/admin/tarif', { method: 'POST', body: JSON.stringify({
+        meslek: b.dataset.meslek, urunId: b.dataset.urun,
+        malzeme: $(`#tm-${id}`).value, sureGun: $(`#ts-${id}`).value,
+        gerekGuc: $(`#tg-${id}`).value, gerekZeka: $(`#tz-${id}`).value }) });
+      $('#hataTarif').textContent = 'Tarif kaydedildi.';
+      await adminYukle();
+    } catch (e) { $('#hataTarif').textContent = e.message; }
+  });
+  $$('[data-tarifsil]').forEach(b => b.onclick = async () => {
+    if (!confirm('Bu tarif silinsin mi?')) return;
+    try {
+      await api('/admin/tarif/sil', { method: 'POST',
+        body: JSON.stringify({ tarifId: Number(b.dataset.tarifsil) }) });
+      await adminYukle();
+    } catch (e) { $('#hataTarif').textContent = e.message; }
+  });
+
+  // Yeni tarif için ürün listesi
+  const tu = $('#tarifUrun');
+  if (tu) tu.innerHTML = v.urunler.map(u => `<option value="${u.id}">${u.simge || ''} ${u.ad}</option>`).join('');
+  const tk = $('#tarifKaydet');
+  if (tk) tk.onclick = async () => {
+    try {
+      await api('/admin/tarif', { method: 'POST', body: JSON.stringify({
+        meslek: $('#tarifMeslek').value, urunId: $('#tarifUrun').value,
+        malzeme: $('#tarifMalzeme').value || '{}',
+        sureGun: $('#tarifSure').value, gerekGuc: $('#tarifGuc').value,
+        gerekZeka: $('#tarifZeka').value }) });
+      $('#hataTarif').textContent = 'Tarif kaydedildi.';
+      await adminYukle();
+    } catch (e) { $('#hataTarif').textContent = e.message; }
+  };
 
   // Seçimler
   $('#adminSecimler').innerHTML = v.secimler.length
