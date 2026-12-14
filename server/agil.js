@@ -17,6 +17,20 @@ async function sureHesapla(c, playerId, saat) {
 
 const { tx, ayar, sayi, duz } = inv;
 
+// Ağıl yalnızca kurulduğu beyliğin içindeyken yönetilir
+async function yerindeMi(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT beylik_id, COALESCE(bulundugu_beylik, beylik_id) AS yer_id
+       FROM players WHERE id=$1`, [playerId]);
+  if (!p) throw new Error('Oyuncu bulunamadı');
+  return Number(p.beylik_id) === Number(p.yer_id);
+}
+async function yerKontrol(c, playerId) {
+  if (!(await yerindeMi(c, playerId)))
+    throw new Error('Ağılın kendi beyliğinde; uzaktan ağılla işlem yapamazsın');
+}
+
+
 const TURLER = {
   tavuk: { ad: 'Tavuk', simge: '🐔', kapasiteAnahtar: 'tavuk_kapasite', yedek: 6 },
   koyun: { ad: 'Koyun', simge: '🐑', kapasiteAnahtar: 'koyun_kapasite', yedek: 4 },
@@ -109,6 +123,7 @@ async function durum(pool, playerId) {
 // Beylikten ağıl satın al
 async function agilAl(pool, playerId) {
   return tx(pool, async c => {
+    await yerKontrol(c, playerId);
     const limit = sayi(duz(await ayar(c, 'agil_limit', 1)));
     const { rows: [p] } = await c.query(
       `SELECT p.akce, p.beylik_id, b.agil_fiyat, b.ad AS beylik_ad
@@ -133,6 +148,7 @@ async function agilAl(pool, playerId) {
 async function hayvanAl(pool, playerId, tur) {
   if (!TURLER[tur]) throw new Error('Geçersiz hayvan');
   return tx(pool, async c => {
+    await yerKontrol(c, playerId);
     const { rows: [a] } = await c.query(
       `SELECT a.*, b.fiyatlar, b.ad AS beylik_ad
          FROM agillar a JOIN beyliks b ON b.id=a.beylik_id
@@ -196,6 +212,7 @@ async function aralik(c, anahtar, yedek) {
 // Hayvan çeşidini değiştir: ağıl boşsa 50 akçe karşılığında çeşit sıfırlanır
 async function cesitDegistir(pool, playerId) {
   return tx(pool, async c => {
+    await yerKontrol(c, playerId);
     const { rows: [a] } = await c.query(
       `SELECT * FROM agillar WHERE player_id=$1 FOR UPDATE`, [playerId]);
     if (!a) throw new Error('Önce ağıl almalısın');
@@ -220,6 +237,7 @@ async function isBaslat(pool, playerId, tip, tur) {
   if (!['sut', 'kesim', 'kirpma', 'yumurta'].includes(tip)) throw new Error('Geçersiz iş');
   if (!TURLER[tur]) throw new Error('Geçersiz hayvan');
   return tx(pool, async c => {
+    await yerKontrol(c, playerId);
     const { rows: [a] } = await c.query(
       `SELECT * FROM agillar WHERE player_id=$1 FOR UPDATE`, [playerId]);
     if (!a) throw new Error('Önce ağıl almalısın');
@@ -277,6 +295,7 @@ async function isBaslat(pool, playerId, tip, tur) {
 // Bekleyen ağıl işini tamamla: çıkan ürünler Güç'e göre ölçeklenir
 async function isBitir(pool, playerId) {
   return tx(pool, async c => {
+    await yerKontrol(c, playerId);
     const { rows: [cal] } = await c.query(
       `SELECT * FROM calismalar WHERE player_id=$1 AND bitti=FALSE
         AND tip LIKE '%\_%' ORDER BY basladi DESC LIMIT 1 FOR UPDATE`, [playerId]);

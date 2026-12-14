@@ -17,6 +17,20 @@ async function sureHesapla(c, playerId, saat) {
 const bildirim = require('./bildirim');
 const { tx, ayar, sayi, duz } = inv;
 
+// Oyuncu kendi beyliğinin içinde mi? Tarla yalnızca oradayken yönetilir.
+async function yerindeMi(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT beylik_id, COALESCE(bulundugu_beylik, beylik_id) AS yer_id
+       FROM players WHERE id=$1`, [playerId]);
+  if (!p) throw new Error('Oyuncu bulunamadı');
+  return Number(p.beylik_id) === Number(p.yer_id);
+}
+async function yerKontrol(c, playerId) {
+  if (!(await yerindeMi(c, playerId)))
+    throw new Error('Tarlan kendi beyliğinde; uzaktan tarlayla işlem yapamazsın');
+}
+
+
 const URUN = {
   bugday: { ad: 'Buğday', simge: '🌾', olgunAnahtar: 'bugday_olgun_gun', verimAnahtar: 'verim_bugday', yedekOlgun: 6 },
   misir:  { ad: 'Mısır',  simge: '🌽', olgunAnahtar: 'misir_olgun_gun',  verimAnahtar: 'verim_misir',  yedekOlgun: 5 }
@@ -59,7 +73,11 @@ async function durum(pool, playerId) {
     });
 
     const isciUcretUst = sayi(duz(await ayar(c, 'isci_ucret_ust_sinir', 50)));
+    const yerinde = await yerindeMi(c, playerId);
     return {
+      yerinde,
+      uzakUyari: yerinde ? null
+        : `${p.beylik_ad} beyliğindeki tarlana uzaktan işlem yapamazsın; önce oraya git`,
       tarlalar: liste,
       adet: tarlalar.length,
       limit: a.limit,
@@ -77,6 +95,7 @@ async function durum(pool, playerId) {
 // Beylikten tarla satın al
 async function tarlaAl(pool, playerId) {
   return tx(pool, async c => {
+    await yerKontrol(c, playerId);
     const a = await ayarlar(c);
     const { rows: [p] } = await c.query(
       `SELECT p.akce, p.beylik_id, b.tarla_fiyat, b.ad AS beylik_ad
@@ -102,6 +121,7 @@ async function tarlaAl(pool, playerId) {
 async function ek(pool, playerId, tarlaId, urun) {
   if (!URUN[urun]) throw new Error('Yalnızca buğday ya da mısır ekilebilir');
   return tx(pool, async c => {
+    await yerKontrol(c, playerId);
     const a = await ayarlar(c);
     const { rows: [t] } = await c.query(
       `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [tarlaId, playerId]);
@@ -145,6 +165,7 @@ async function ek(pool, playerId, tarlaId, urun) {
 // Biçme/toplama: olgunlaşmış tarladan ürünü al
 async function topla(pool, playerId, tarlaId) {
   return tx(pool, async c => {
+    await yerKontrol(c, playerId);
     const { rows: [t] } = await c.query(
       `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [tarlaId, playerId]);
     if (!t) throw new Error('Tarla bulunamadı');
