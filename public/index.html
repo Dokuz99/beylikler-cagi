@@ -116,6 +116,13 @@
     <p class="bos">Ağılda 6 tavuk, 4 koyun, 4 inek ve 4 dana beslenir.
       Tavuk her gün yumurta, koyun her gün süt ve 3 günde bir yün, inek her gün süt verir.
       Kesim: koyun 1-2 deri, inek 1 kg et + 1-2 deri, dana 1-3 kg et + 1-3 deri.</p>
+
+    <h3>Üretim</h3>
+    <div id="atolyeTarifler"></div>
+    <p class="hata" id="hataUretim"></p>
+
+    <h3>Süren üretimler</h3>
+    <div id="atolyeUretimler"></div>
   </section>
 
   <section id="sayfaDoga" class="sayfa" hidden>
@@ -222,13 +229,6 @@
     <h3>Satın al</h3>
     <div id="merkezSatin"></div>
     <p class="hata" id="hataSatin"></p>
-
-    <h3>Üretim</h3>
-    <div id="atolyeTarifler"></div>
-    <p class="hata" id="hataUretim"></p>
-
-    <h3>Süren üretimler</h3>
-    <div id="atolyeUretimler"></div>
   </section>
 
   <section id="sayfaBeylikler" class="sayfa" hidden>
@@ -1572,17 +1572,35 @@ async function atolyeYukle() {
       <div class="kart"><span class="etiket">Karizma</span><strong>${v.ozellik.karizma}</strong></div>
     </div>${v.mesgul ? `<p class="bos">Şu an meşgulsün: ${v.mesgul}</p>` : ''}`;
 
-  // Meslek seçimi: şart tutmayan düğme kapalı
+  // Meslek seçimi: şart tutmuyorsa nedeni yazılır, düğme kapalı kalır
+  const alanAd = { guc: 'Güç', zeka: 'Zeka', karizma: 'Karizma' };
   $('#atolyeMeslekler').innerHTML = '<table><tr><th>Meslek</th><th>Ne yapar</th>' +
     '<th>Gereken</th><th>Ücret</th><th></th></tr>' +
     v.meslekler.map(m => {
       const gerek = Object.entries(m.gerek)
-        .map(([a, d]) => `${a} ${d}`).join(', ') || '—';
+        .map(([a, d]) => `${alanAd[a] || a} ${d}`).join(', ') || '—';
       const kapali = !m.uygun || !m.akceYeter || m.secili
         || (m.kontenjan && !m.kontenjan.yerVar && !m.secili);
+
+      // Neden seçilemediğini satır satır yaz
+      const nedenler = [];
+      if (!m.uygun) {
+        for (const [a, d] of Object.entries(m.gerek)) {
+          const benim = v.ozellik[a];
+          if (Number(benim) < Number(d))
+            nedenler.push(`${alanAd[a] || a} ${d} olmalı (senin: ${benim})`);
+        }
+      }
+      if (!m.akceYeter)
+        nedenler.push(`ücret ${m.ucret} akçe, kasanda ${v.akce} var`);
+      if (m.kontenjan && !m.kontenjan.yerVar)
+        nedenler.push(`doktor kontenjanı dolu (${m.kontenjan.dolu}/${m.kontenjan.kapasite})`);
+
       const ek = m.kontenjan
         ? `<br><span class="bos">kontenjan ${m.kontenjan.dolu}/${m.kontenjan.kapasite}</span>` : '';
-      return `<tr><td>${m.simge} ${m.ad}</td><td class="bos">${m.aciklama}</td>
+      const uyari = (!m.secili && nedenler.length)
+        ? `<br><span class="uyari">⚠ ${nedenler.join(' · ')}</span>` : '';
+      return `<tr><td>${m.simge} ${m.ad}${uyari}</td><td class="bos">${m.aciklama}</td>
         <td>${gerek}</td><td>${m.ucret} akçe${ek}</td>
         <td>${m.secili ? '<span class="bos">seçili</span>'
           : `<button data-meslek="${m.kod}"${kapali ? ' disabled' : ''}>Seç</button>`}</td></tr>`;
