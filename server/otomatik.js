@@ -139,7 +139,15 @@ async function dogaBitir(c, cal) {
     cikti = sayi(duz(await ayar(c, 'odun_cikti', 5)));
     await inv.ekle(c, cal.player_id, 'kereste', cikti);
   } else {
-    cikti = sayi(duz(await ayar(c, 'balik_cikti', 3)));
+    if (cal.tip === 'balik_sandal') {
+      const enAz = sayi(duz(await ayar(c, 'balik_sandal_min', 4)));
+      const enCok = sayi(duz(await ayar(c, 'balik_sandal_max', 5)));
+      cikti = enAz + Math.floor(Math.random() * Math.max(1, enCok - enAz + 1));
+    } else {
+      const enAz = sayi(duz(await ayar(c, 'balik_olta_min', 1)));
+      const enCok = sayi(duz(await ayar(c, 'balik_olta_max', 2)));
+      cikti = enAz + Math.floor(Math.random() * Math.max(1, enCok - enAz + 1));
+    }
     await inv.ekle(c, cal.player_id, 'balik', cikti);
   }
 

@@ -132,6 +132,20 @@ async function basla(pool, playerId, tip, urunId) {
       throw new Error(`${adlar[arac]} gerekir`);
     }
 
+    // Balık: sandalla çıkılırsa kürek de gerekir. Sandal küreksiz çalışmaz.
+    let sandal = false;
+    if (tip === 'balik') {
+      const { rows: [k] } = await c.query(
+        `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='kayik'`, [playerId]);
+      if (k && Number(k.qty) >= 1) {
+        const { rows: [kur] } = await c.query(
+          `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='kurek'`, [playerId]);
+        if (!kur || Number(kur.qty) < 1)
+          throw new Error('Sandalın var ama küreğin yok; sandal küreksiz çalışmaz');
+        sandal = true;
+      }
+    }
+
     // ÜCRET: yalnızca maden işinde, beylik kasasından oyuncuya ödenir
     let odeme = 0;
     if (tip === 'maden') {
@@ -150,7 +164,7 @@ async function basla(pool, playerId, tip, urunId) {
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, bitis`,
-      [playerId, tip, cikti, arac, odeme, bitis]);
+      [playerId, tip === 'balik' && sandal ? 'balik_sandal' : tip, cikti, arac, odeme, bitis]);
     const ad = tip === 'odun' ? 'Odun kesme' : tip === 'maden' ? 'Maden çıkarma' : 'Balık tutma';
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, ad]);
@@ -208,8 +222,16 @@ async function topla(pool, playerId, calismaId) {
       }
     } else if (cal.tip === 'odun') {
       cikti = sayi(duz(await ayar(c, 'odun_cikti', 5)));
+    } else if (cal.tip === 'balik_sandal') {
+      // Sandalla çıkıldı: 4-5 balık
+      const enAz = sayi(duz(await ayar(c, 'balik_sandal_min', 4)));
+      const enCok = sayi(duz(await ayar(c, 'balik_sandal_max', 5)));
+      cikti = enAz + Math.floor(Math.random() * Math.max(1, enCok - enAz + 1));
     } else {
-      cikti = sayi(duz(await ayar(c, 'balik_cikti', 3)));
+      // Olta ile: 1-2 balık
+      const enAz = sayi(duz(await ayar(c, 'balik_olta_min', 1)));
+      const enCok = sayi(duz(await ayar(c, 'balik_olta_max', 2)));
+      cikti = enAz + Math.floor(Math.random() * Math.max(1, enCok - enAz + 1));
     }
 
     let nereye;
