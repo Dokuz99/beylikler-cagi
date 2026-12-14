@@ -23,6 +23,34 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
     if (Number(p.akce) < ucret)
       throw new Error(`Ücret için ${ucret} akçe gerekiyor, akçen ${p.akce}`);
 
+    const notlar = require('./notlar');
+
+    // İLAN AÇILIRKEN MALZEME KONTROLÜ
+    // Ekim ilanı için tohum, ağıl ilanı için araç çadırda/envanterde olmalı.
+    const isTuru0 = String(body.isTuru || (tip === 'tarla' ? 'ekim' : 'toplam'));
+    const hedef0 = String(body.hedefUrun || body.urun || '');
+    if (tip === 'tarla' && isTuru0 === 'ekim') {
+      const tohum = hedef0 || 'bugday';
+      const varTohum = await notlar.malzemeVarMi(c, playerId, tohum, 1);
+      if (!varTohum) {
+        const m = `Çadırda ${notlar.MALZEME_AD[tohum] || tohum} yok; ekim ilanı açılamadı.`;
+        await notlar.not(c, playerId, 'tarla', m);
+        throw new Error(m);
+      }
+    }
+    if (tip === 'agil') {
+      const arac = (isTuru0 === 'sut') ? 'kova'
+                 : (isTuru0 === 'kesim' || isTuru0 === 'kirpma') ? 'bicak' : null;
+      if (arac) {
+        const varArac = await notlar.malzemeVarMi(c, playerId, arac, 1);
+        if (!varArac) {
+          const m = `Çadırda ${notlar.MALZEME_AD[arac] || arac} yok; ${isTuru0} ilanı açılamadı.`;
+          await notlar.not(c, playerId, 'agil', m);
+          throw new Error(m);
+        }
+      }
+    }
+
     let yerId, kilitli;
     if (tip === 'tarla') {
       const { rows: [t] } = await c.query(

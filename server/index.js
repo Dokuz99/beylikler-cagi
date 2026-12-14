@@ -17,6 +17,7 @@ const agil = require('./agil');
 const merkez = require('./merkez');
 const isci = require('./isci');
 const notlar = require('./notlar');
+const bildirim = require('./bildirim');
 const depo = require('./depo');
 const envanterIslem = require('./envanter_islem');
 
@@ -193,6 +194,15 @@ app.get('/api/notlar', wrap(async r => {
   finally { c.release(); }
 }));
 
+// --- BİLDİRİMLER ------------------------------------------------------------
+app.get('/api/bildirimler', wrap(async r => bildirim.listele(pool, uid(r))));
+app.post('/api/bildirimler/okundu', wrap(async r => bildirim.okundu(pool, uid(r))));
+// Beylik bildirisi / duyuru gönder
+app.post('/api/bildirimler/duyuru', wrap(async r => {
+  const { baslik, mesaj, tur } = r.body;
+  return bildirim.duyuru(pool, uid(r), baslik, mesaj, tur === 'admin' ? 'admin' : 'beylik');
+}));
+
 // --- PAZAR ------------------------------------------------------------------
 app.get('/api/pazar', wrap(async r => pazar.liste(pool, uid(r))));
 app.post('/api/pazar/doldur', wrap(async r => pazardoldur.doldur(pool, uid(r))));
@@ -239,7 +249,7 @@ async function kur() {
                    'schema_v19.sql', 'schema_v20.sql', 'schema_v21.sql',
                    'schema_v22.sql', 'schema_v23.sql', 'schema_v24.sql',
                    'schema_v25.sql', 'schema_v26.sql', 'schema_v27.sql',
-                   'schema_v28.sql']) {
+                   'schema_v28.sql', 'schema_v29.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');

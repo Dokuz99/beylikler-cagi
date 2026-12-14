@@ -238,6 +238,7 @@ function sayfaAc(ad) {
   $$('#sekmeler button').forEach(b => b.classList.toggle('aktif', b.dataset.sayfa === ad));
   $('#sayfa' + ad[0].toUpperCase() + ad.slice(1)).hidden = false;
   if (ad === 'karakter') karakterYukle();
+  bildirimYukle();
   if (ad === 'harita') haritaYukle();
   if (ad === 'cadir') {
     envanterYukle();
@@ -251,6 +252,57 @@ function sayfaAc(ad) {
   if (ad === 'beylikler') beylikleriYukle();
 }
 $$('#sekmeler button').forEach(b => b.onclick = () => sayfaAc(b.dataset.sayfa));
+
+
+// --- BİLDİRİMLER ------------------------------------------------------------
+async function bildirimYukle() {
+  try {
+    const v = await api('/bildirimler');
+    $('#bildirimSayi').textContent = v.okunmamis > 0 ? v.okunmamis : '';
+    const turAd = { islem: 'İşlem', beylik: 'Beylik', admin: 'Duyuru' };
+    $('#bildirimPanel').innerHTML = `
+      <div class="bildirimBaslik">
+        <strong>Bildirimler</strong>
+        <button id="bildirimKapat">Kapat</button>
+        <button id="bildirimOkundu">Tümünü okundu işaretle</button>
+      </div>
+      ${v.bildirimler.length
+        ? '<table><tr><th>Tür</th><th>Başlık</th><th>Ayrıntı</th><th>Zaman</th></tr>' +
+          v.bildirimler.map(b => `<tr class="${b.okundu ? '' : 'okunmamis'}">
+            <td>${turAd[b.tur] || b.tur}</td><td>${b.baslik}</td>
+            <td>${b.mesaj || '—'}</td>
+            <td>${new Date(b.at).toLocaleString('tr-TR')}</td></tr>`).join('') + '</table>'
+        : '<p class="bos">Bildirim yok.</p>'}
+      <h4>Beylik duyurusu gönder</h4>
+      <div class="satir">
+        <input id="duyuruBaslik" placeholder="Başlık" style="flex:1 1 160px">
+        <input id="duyuruMesaj" placeholder="Mesaj" style="flex:2 1 220px">
+        <button id="duyuruGonder">Gönder</button>
+      </div>
+      <p class="hata" id="hataDuyuru"></p>`;
+
+    $('#bildirimKapat').onclick = () => { $('#bildirimPanel').hidden = true; };
+    $('#bildirimOkundu').onclick = async () => {
+      await api('/bildirimler/okundu', { method: 'POST' });
+      $('#bildirimPanel').hidden = true;
+      await bildirimYukle();
+    };
+    $('#duyuruGonder').onclick = async () => {
+      try {
+        await api('/bildirimler/duyuru', { method: 'POST', body: JSON.stringify({
+          baslik: $('#duyuruBaslik').value, mesaj: $('#duyuruMesaj').value, tur: 'beylik' }) });
+        $('#hataDuyuru').textContent = 'Duyuru gönderildi.';
+        await bildirimYukle();
+      } catch (e) { $('#hataDuyuru').textContent = e.message; }
+    };
+  } catch { /* sessiz */ }
+}
+
+$('#bildirimBtn').onclick = async () => {
+  const panel = $('#bildirimPanel');
+  panel.hidden = !panel.hidden;
+  if (!panel.hidden) await bildirimYukle();
+};
 
 async function karakterYukle() {
   const v = await api('/karakter');
@@ -624,13 +676,18 @@ async function dogaBasla(tip, urunId) {
 }
 
 
-// İlan satırında ne yazacağını belirler: ürün, iş türü ve hedef
+// İlan satırında ne yazacağını belirler: ürün, emoji ve iş türü
 function ilanUrunYazi(i) {
   const isAd = { ekim: 'ekim', hasat: 'hasat', sut: 'süt sağma', kirpma: 'kırpma',
                  kesim: 'kesim', yumurta: 'yumurta toplama', toplam: 'ağıl işi' };
-  const hedef = i.hedef_ad ? `${i.hedef_simge || ''} ${i.hedef_ad}`.trim() : '';
-  const urun = i.urun_ad ? `${i.urun_simge || ''} ${i.urun_ad}`.trim() : '';
-  const temel = urun || hedef || '—';
+  const emoji = { bugday: '🌾', misir: '🌽', kereste: '🪵', altin: '🟡',
+                  zumrut: '💚', gumus: '⚪', tas: '🪨', sut: '🥛',
+                  yumurta: '🥚', yun: '🧶', et: '🥩', deri: '🟫',
+                  tavuk: '🐔', koyun: '🐑', inek: '🐄', dana: '🐂' };
+  const hedefId = i.hedef_urun || i.urun_id || '';
+  const ad = i.hedef_ad || i.urun_ad || '';
+  const simge = i.hedef_simge || i.urun_simge || emoji[hedefId] || '';
+  const temel = `${simge} ${ad}`.trim() || '—';
   const tur = i.is_turu ? (isAd[i.is_turu] || i.is_turu) : '';
   return tur ? `${temel} (${tur})` : temel;
 }
@@ -797,6 +854,9 @@ async function tarlaYukle() {
         const ilanKutu = `<select id="ilantis-${t.id}" class="adetKutu">
             <option value="ekim">Ekim</option>
             <option value="hasat">Hasat</option></select>
+          <select id="ilanurun-${t.id}" class="adetKutu">
+            <option value="bugday">🌾 Buğday</option>
+            <option value="misir">🌽 Mısır</option></select>
           <input type="number" min="1" max="${v.isciUcretUst || 50}"
             value="30" id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
           <button data-tilan="${t.id}">İşçi ilanı aç</button>`;
@@ -841,9 +901,10 @@ async function tarlaYukle() {
     const tarlaId = Number(b.dataset.tilan);
     const ucret = Number($(`#ilanucret-${tarlaId}`).value);
     const isTuru = $(`#ilantis-${tarlaId}`) ? $(`#ilantis-${tarlaId}`).value : 'ekim';
+    const hedefUrun = $(`#ilanurun-${tarlaId}`) ? $(`#ilanurun-${tarlaId}`).value : 'bugday';
     try {
       const out = await api('/isci/ilan', { method: 'POST',
-        body: JSON.stringify({ tip: 'tarla', tarlaId, ucret, isTuru }) });
+        body: JSON.stringify({ tip: 'tarla', tarlaId, ucret, isTuru, hedefUrun }) });
       alert(`İlan açıldı: tarla #${tarlaId}, ${isTuru} işi, ücret ${out.ucret} akçe. Tarla kilitlendi.`);
       await tarlaYukle();
     } catch (e) { $('#hataTarla').textContent = e.message; }
@@ -900,18 +961,30 @@ async function agilYukle() {
     <table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>
     <p class="bos">Süreler: yumurta 10 dk, süt–kırpma–kesim 30 dk. Çıkan miktar Güç ile ölçeklenir.
       Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>
-    <div class="satir">
-      <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30" id="agilIlanUcret" class="adetKutu" style="width:60px">
-      <button id="agilIlanAc">Ağıl için işçi ilanı aç</button>
-    </div>`; // eslint-disable-line
+    <table><tr><th>İş</th><th>Ürün</th><th>Ücret kutusu</th><th></th></tr>
+      <tr><td>Ağıl</td>
+        <td>${v.hayvanTuruAd ? v.hayvanTuruAd + ' işleri' : 'hayvan seçilmedi'}</td>
+        <td><input type="number" min="1" max="${v.isciUcretUst || 50}" value="30" id="agilIlanUcret" class="adetKutu" style="width:60px"></td>
+        <td><select id="agilIlanIs" class="adetKutu">
+            <option value="yumurta">Yumurta toplama</option>
+            <option value="sut">Süt sağma</option>
+            <option value="kirpma">Kırpma</option>
+            <option value="kesim">Kesim</option>
+          </select>
+          <button id="agilIlanAc">İşçi ilanı aç</button></td></tr>
+    </table>`;
 
   // Ağıl için işçi ilanı aç (en fazla 50 akçe)
   const agilIlanAc = $('#agilIlanAc');
   if (agilIlanAc) agilIlanAc.onclick = async () => {
     const ucret = Number($('#agilIlanUcret').value);
+    const isTuru = $('#agilIlanIs') ? $('#agilIlanIs').value : 'toplam';
+    const kutu = $('#agilIlanIs');
+    // Seçilen işe göre hedef ürün belirlenir; malzeme yoksa uyarı verilir
     try {
       const out = await api('/isci/ilan', { method: 'POST',
-        body: JSON.stringify({ tip: 'agil', agilId: v.agil.id, ucret }) });
+        body: JSON.stringify({ tip: 'agil', agilId: v.agil.id, ucret, isTuru,
+                               hedefUrun: v.hayvanTuruAd ? null : null }) });
       alert(`İlan açıldı: ağıl, ücret ${out.ucret} akçe. Ağıl kilitlendi.`);
       await agilYukle();
     } catch (e) { $('#hataAgil').textContent = e.message; }
