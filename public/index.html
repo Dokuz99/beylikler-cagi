@@ -990,17 +990,19 @@ async function agilYukle() {
         inek:  [['sut', '🥛 Süt sağma (30 dk)'], ['kesim', '🥩 Kesim (30 dk)']],
         dana:  [['kesim', '🥩 Kesim (30 dk)']]
       }[v.hayvanTuru] || [];
-      if (!v.hayvanTuruAd || !isler.length) {
-        return '<h4>İşçi ilanı aç</h4><p class="bos">Ağılda hayvan yok; ilan açmak için önce hayvan almalısın.</p>';
-      }
-      return `<h4>İşçi ilanı aç</h4><table><tr><th>Hayvan</th><th>Yapılacak iş</th><th>Ücret</th><th></th></tr>
-        <tr><td>${v.hayvanTuruAd}</td>
-          <td><select id="agilIlanIs" class="adetKutu">
-            ${isler.map(([k, ad]) => `<option value="${k}">${ad}</option>`).join('')}
-          </select></td>
+      const hayvanVar = v.hayvanTuruAd && isler.length;
+      return `<h4>İşçi ilanı aç</h4>
+      ${hayvanVar ? '' : '<p class="bos">Ağılda hayvan yok; ilan açmak için önce hayvan almalısın.</p>'}
+      <table><tr><th>Hayvan</th><th>Yapılacak iş</th><th>Ücret</th><th></th></tr>
+        <tr><td>${v.hayvanTuruAd || '—'}</td>
+          <td>${hayvanVar
+            ? `<select id="agilIlanIs" class="adetKutu">
+                 ${isler.map(([k, ad]) => `<option value="${k}">${ad}</option>`).join('')}
+               </select>`
+            : '<span class="bos">hayvan yok</span>'}</td>
           <td><input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
             id="agilIlanUcret" class="adetKutu" style="width:60px"> akçe</td>
-          <td><button id="agilIlanAc">İşçi ilanı aç</button></td></tr>
+          <td>${hayvanVar ? '<button id="agilIlanAc">İşçi ilanı aç</button>' : ''}</td></tr>
       </table>`;
     })()}`;
 
@@ -1014,7 +1016,7 @@ async function agilYukle() {
     try {
       const out = await api('/isci/ilan', { method: 'POST',
         body: JSON.stringify({ tip: 'agil', agilId: v.agil.id, ucret, isTuru,
-                               hedefUrun: v.hayvanTuruAd ? null : null }) });
+                               hedefUrun: v.hayvanTuru }) });
       alert(`İlan açıldı: ağıl, ücret ${out.ucret} akçe. Ağıl kilitlendi.`);
       await agilYukle();
     } catch (e) { $('#hataAgil').textContent = e.message; }
