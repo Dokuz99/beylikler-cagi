@@ -800,6 +800,7 @@ function ilanUrunYazi(i) {
 // --- İŞ İLANLARI ------------------------------------------------------------
 async function ilanYukle() {
   const v = await api('/ilanlar');
+  const { player: ben } = await api('/ben');
   $('#ilanYer').textContent = v.yer ? v.yer.ad : '';
   $('#ilanListe').innerHTML = '<h3>Bu beyliğin ilanları</h3>' + (v.ilanlar.length
     ? '<table><tr><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>' +
@@ -808,8 +809,8 @@ async function ilanYukle() {
         <td>${i.ucret} akçe</td>
         <td>${i.dolu} / ${i.kontenjan}</td>
         <td>${ilanVerenYazi(i)}</td>
-        <td><button data-gir="${i.id}">İşe gir</button>
-            <button data-kaldir="${i.id}" class="sil">İlanı kaldır</button></td></tr>`).join('') + '</table>'
+        <td><button data-gir="${i.id}">İşe gir</button>${ben.id === i.veren_id
+            ? ` <button data-kaldir="${i.id}" class="sil">İlanı kaldır</button>` : ''}</td></tr>`).join('') + '</table>'
     : '<p class="bos">Bu beyliğin açık ilanı yok.</p>');
 
   // Kendi beyliğinin ilanları: bilgi olarak görünür, çalışmak için oraya gitmek gerekir
@@ -819,7 +820,8 @@ async function ilanYukle() {
       v.uzaktaki.map(i => `<tr><td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
         <td>${i.ucret} akçe</td><td>${i.dolu} / ${i.kontenjan}</td>
         <td>${ilanVerenYazi(i)}</td>
-        <td><button data-kaldir="${i.id}" class="sil">Kaldır</button></td></tr>`).join('') + '</table>'
+        <td>${ben.id === i.veren_id
+            ? `<button data-kaldir="${i.id}" class="sil">Kaldır</button>` : ''}</td></tr>`).join('') + '</table>'
     : '';
 
   $('#calismaListe').innerHTML = v.calismalar.length
