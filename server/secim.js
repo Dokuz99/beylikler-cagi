@@ -12,6 +12,13 @@ const GOREV_AD = {
   beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar'
 };
 
+// Admin oyuncular adaylık şartlarına takılmaz
+async function yoneticiMi(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT admin FROM players WHERE id=$1`, [playerId]);
+  return !!(p && p.admin);
+}
+
 async function kurallar(c) {
   return {
     sureSaat: sayi(duz(await ayar(c, 'secim_sure_saat', 360))),
@@ -42,7 +49,7 @@ async function durum(pool, playerId) {
   const c = await pool.connect();
   try {
     const { rows: [p] } = await c.query(
-      `SELECT beylik_id, username, guc, zeka, karizma, akce FROM players WHERE id=$1`,
+      `SELECT beylik_id, username, guc, zeka, karizma, akce, admin FROM players WHERE id=$1`,
       [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
     const k = await kurallar(c);
@@ -78,10 +85,11 @@ async function durum(pool, playerId) {
         WHERE o.beylik_id=$1 AND o.aktif=TRUE ORDER BY o.id`, [p.beylik_id])
       .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
 
-    // Adaylık şartı: tüm özellikler sınırda mı?
-    const ozellikTam = Number(p.guc) >= k.ozellikSinir
+    // Adaylık şartı: tüm özellikler sınırda mı? (admin için aranmaz)
+    const yonetici = !!p.admin;
+    const ozellikTam = yonetici || (Number(p.guc) >= k.ozellikSinir
       && Number(p.zeka) >= k.ozellikSinir
-      && Number(p.karizma) >= k.ozellikSinir;
+      && Number(p.karizma) >= k.ozellikSinir);
 
     return {
       k,
@@ -90,8 +98,10 @@ async function durum(pool, playerId) {
       divan,
       benimGrup: benimGrubum ? benimGrubum.grup_id : null,
       oyum: benimOym ? benimOym.grup_id : null,
-      uygun: { ozellikTam, akce: Number(p.akce), akceYeter: Number(p.akce) >= k.katilim },
+      uygun: { ozellikTam, akce: Number(p.akce),
+        akceYeter: yonetici || Number(p.akce) >= k.katilim, yonetici },
       benimOzellik: { guc: Number(p.guc), zeka: Number(p.zeka), karizma: Number(p.karizma) },
+      yonetici,
       gorevler: GOREVLER.map(g2 => ({ kod: g2, ad: GOREV_AD[g2] }))
     };
   } finally { c.release(); }
@@ -102,12 +112,14 @@ async function grupKur(pool, playerId, ad) {
   ad = String(ad || '').trim().slice(0, 40) || 'İsimsiz Grup';
   return tx(pool, async c => {
     const { rows: [p] } = await c.query(
-      `SELECT beylik_id, guc, zeka, karizma, akce FROM players WHERE id=$1 FOR UPDATE`,
+      `SELECT beylik_id, guc, zeka, karizma, akce, admin FROM players WHERE id=$1 FOR UPDATE`,
       [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
     const k = await kurallar(c);
-    if (Number(p.guc) < k.ozellikSinir || Number(p.zeka) < k.ozellikSinir
-      || Number(p.karizma) < k.ozellikSinir)
+    const yonetici = !!p.admin;
+    // Admin şartlara takılmaz
+    if (!yonetici && (Number(p.guc) < k.ozellikSinir || Number(p.zeka) < k.ozellikSinir
+      || Number(p.karizma) < k.ozellikSinir))
       throw new Error(`Aday olmak için tüm özelliklerin ${k.ozellikSinir} olmalı`);
     const s = await acikSecim(c, p.beylik_id);
     if (s.durum !== 'adaylik') throw new Error('Bu seçimde adaylık süresi kapandı');
@@ -117,23 +129,27 @@ async function grupKur(pool, playerId, ad) {
         WHERE g.secim_id=$1 AND u.player_id=$2`, [s.id, playerId]);
     if (mevcut.length) throw new Error('Bu seçimde zaten bir gruptasın');
 
-    const { rowCount } = await c.query(
-      `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [k.katilim, playerId]);
-    if (!rowCount)
-      throw new Error(`Katılım ücreti ${k.katilim} akçe, kasanda ${p.akce} var`);
-    await c.query(`UPDATE beyliks SET hazine = hazine + $1 WHERE id=$2`,
-      [k.katilim, p.beylik_id]);
+    // Admin katılım ücreti ödemez
+    const odenen = yonetici ? 0 : k.katilim;
+    if (!yonetici) {
+      const { rowCount } = await c.query(
+        `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [k.katilim, playerId]);
+      if (!rowCount)
+        throw new Error(`Katılım ücreti ${k.katilim} akçe, kasanda ${p.akce} var`);
+      await c.query(`UPDATE beyliks SET hazine = hazine + $1 WHERE id=$2`,
+        [k.katilim, p.beylik_id]);
+    }
 
     const { rows: [g] } = await c.query(
       `INSERT INTO secim_gruplari (secim_id, ad, kurucu_id, katilim_odedi)
-       VALUES ($1,$2,$3,$4) RETURNING id`, [s.id, ad, playerId, k.katilim]);
+       VALUES ($1,$2,$3,$4) RETURNING id`, [s.id, ad, playerId, odenen]);
     await c.query(
       `INSERT INTO secim_uyeleri (grup_id, player_id, gorev, odeme)
-       VALUES ($1,$2,'bey',$3)`, [g.id, playerId, k.katilim]);
+       VALUES ($1,$2,'bey',$3)`, [g.id, playerId, odenen]);
 
     await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
       baslik: 'Yeni aday grubu', mesaj: `${ad} seçime katıldı` });
-    return { grupId: g.id, ad, odenen: k.katilim };
+    return { grupId: g.id, ad, odenen, yonetici };
   });
 }
 
@@ -141,12 +157,13 @@ async function grupKur(pool, playerId, ad) {
 async function grubaKatil(pool, playerId, grupId, gorev) {
   return tx(pool, async c => {
     const { rows: [p] } = await c.query(
-      `SELECT beylik_id, guc, zeka, karizma, akce FROM players WHERE id=$1 FOR UPDATE`,
+      `SELECT beylik_id, guc, zeka, karizma, akce, admin FROM players WHERE id=$1 FOR UPDATE`,
       [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
     const k = await kurallar(c);
-    if (Number(p.guc) < k.ozellikSinir || Number(p.zeka) < k.ozellikSinir
-      || Number(p.karizma) < k.ozellikSinir)
+    const yonetici = !!p.admin;
+    if (!yonetici && (Number(p.guc) < k.ozellikSinir || Number(p.zeka) < k.ozellikSinir
+      || Number(p.karizma) < k.ozellikSinir))
       throw new Error(`Aday olmak için tüm özelliklerin ${k.ozellikSinir} olmalı`);
 
     const { rows: [g] } = await c.query(
@@ -181,19 +198,22 @@ async function grubaKatil(pool, playerId, grupId, gorev) {
       `SELECT 1 FROM secim_uyeleri WHERE grup_id=$1 AND gorev=$2`, [grupId, gorevKod]);
     if (alinmis.length) throw new Error(`${GOREV_AD[gorevKod]} görevi bu grupta dolu`);
 
-    const { rowCount } = await c.query(
-      `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [k.katilim, playerId]);
-    if (!rowCount)
-      throw new Error(`Katılım ücreti ${k.katilim} akçe, kasanda ${p.akce} var`);
-    await c.query(`UPDATE beyliks SET hazine = hazine + $1 WHERE id=$2`,
-      [k.katilim, p.beylik_id]);
-    await c.query(`UPDATE secim_gruplari SET katilim_odedi = katilim_odedi + $1 WHERE id=$2`,
-      [k.katilim, grupId]);
+    const odenen = yonetici ? 0 : k.katilim;
+    if (!yonetici) {
+      const { rowCount } = await c.query(
+        `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [k.katilim, playerId]);
+      if (!rowCount)
+        throw new Error(`Katılım ücreti ${k.katilim} akçe, kasanda ${p.akce} var`);
+      await c.query(`UPDATE beyliks SET hazine = hazine + $1 WHERE id=$2`,
+        [k.katilim, p.beylik_id]);
+      await c.query(`UPDATE secim_gruplari SET katilim_odedi = katilim_odedi + $1 WHERE id=$2`,
+        [k.katilim, grupId]);
+    }
 
     await c.query(
       `INSERT INTO secim_uyeleri (grup_id, player_id, gorev, odeme)
-       VALUES ($1,$2,$3,$4)`, [grupId, playerId, gorevKod, k.katilim]);
-    return { grupId, gorev: gorevKod, gorevAd: GOREV_AD[gorevKod], odenen: k.katilim };
+       VALUES ($1,$2,$3,$4)`, [grupId, playerId, gorevKod, odenen]);
+    return { grupId, gorev: gorevKod, gorevAd: GOREV_AD[gorevKod], odenen, yonetici };
   });
 }
 
