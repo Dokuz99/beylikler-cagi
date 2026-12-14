@@ -66,6 +66,7 @@ async function durum(pool, playerId) {
       oyuncuSayisi: Number(sayi2.n),
       sayginlikLog: log,
       ben: playerId,
+      tahtta: !!taht && Number(taht.player_id) === Number(playerId),
       yetkili: !!taht && Number(taht.player_id) === Number(playerId)
     };
   } finally { c.release(); }
@@ -87,19 +88,52 @@ async function vergiAyarla(pool, playerId, oran) {
   });
 }
 
-// Tahta otur: beyliğe kayıtlı herkes oturabilir, tek kişi oturur
+// Tahta otur: yalnızca yönetici oturabilir (tek kişi oturur)
 async function tahtaOtur(pool, playerId) {
   return tx(pool, async c => {
     const { rows: [p] } = await c.query(
-      `SELECT beylik_id, username FROM players WHERE id=$1`, [playerId]);
+      `SELECT beylik_id, username, admin FROM players WHERE id=$1`, [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
+    if (!p.admin) throw new Error('Tahta oturmak yönetici yetkisi ister');
     await c.query(
       `INSERT INTO taht (beylik_id, player_id) VALUES ($1,$2)
        ON CONFLICT (beylik_id) DO UPDATE SET player_id=EXCLUDED.player_id, oturdu=now()`,
       [p.beylik_id, playerId]);
+    // Divanda bey görevini de üstlen
+    await c.query(
+      `UPDATE offices SET aktif=FALSE WHERE beylik_id=$1 AND gorev='bey'`, [p.beylik_id]);
+    await c.query(
+      `INSERT INTO offices (beylik_id, player_id, gorev, aktif)
+       VALUES ($1,$2,'bey',TRUE)`, [p.beylik_id, playerId])
+      .catch(e => { if (e.code !== '42P01') throw e; });
     await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
       baslik: 'Tahta oturuldu', mesaj: `${p.username} beyliğin tahtına oturdu` });
-    return { taht: playerId };
+    return { taht: playerId, bey: true };
+  });
+}
+
+// İstifa: kendi isteğiyle tahttan ve divan görevinden çekilir
+async function istifa(pool, playerId) {
+  return tx(pool, async c => {
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id, username FROM players WHERE id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+
+    const { rows: [t] } = await c.query(
+      `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id]);
+    if (!t || Number(t.player_id) !== Number(playerId))
+      throw new Error('Tahtta oturmuyorsun');
+
+    // Tahtı boşalt, divan görevini kapat
+    await c.query(`DELETE FROM taht WHERE beylik_id=$1`, [p.beylik_id]);
+    await c.query(
+      `UPDATE offices SET aktif=FALSE WHERE beylik_id=$1 AND player_id=$2`,
+      [p.beylik_id, playerId])
+      .catch(e => { if (e.code !== '42P01') throw e; });
+
+    await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
+      baslik: 'Tahttan çekilme', mesaj: `${p.username} tahttan istifa etti` });
+    return { istifa: true };
   });
 }
 
@@ -163,5 +197,5 @@ async function gunSonu(pool) {
   } finally { c.release(); }
 }
 
-module.exports = { durum, vergiAyarla, tahtaOtur, durumAyarla, sayginlikDegistir,
+module.exports = { durum, vergiAyarla, tahtaOtur, istifa, durumAyarla, sayginlikDegistir,
   gunSonu, ayarlar };

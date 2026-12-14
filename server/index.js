@@ -197,6 +197,7 @@ app.get('/api/beylik2', wrap(async r => {
 app.post('/api/beylik2/vergi', wrap(async r =>
   beylik.vergiAyarla(pool, uid(r), r.body.oran)));
 app.post('/api/beylik2/taht', wrap(async r => beylik.tahtaOtur(pool, uid(r))));
+app.post('/api/beylik2/istifa', wrap(async r => beylik.istifa(pool, uid(r))));
 app.post('/api/beylik2/durum', wrap(async r =>
   beylik.durumAyarla(pool, uid(r), String(r.body.alan || ''), r.body.deger)));
 // Gün sonunu elle çalıştır (test için)

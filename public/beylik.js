@@ -21,7 +21,7 @@ async function beylikYukle() {
     <div class="satir">
       <input type="number" min="0" max="100" value="${b.vergi_oran}" id="vergiOran" class="adetKutu" style="width:70px">
       <button id="vergiKaydet">Kaydet</button>
-      <button id="tahtaOtur">Tahta otur</button>
+      <button id="tahtaDugme" hidden>Tahta otur</button>
     </div>
     <p class="hata" id="hataBeylik"></p>
 
@@ -57,13 +57,28 @@ async function beylikYukle() {
     } catch (e) { $('#hataBeylik').textContent = e.message; }
   };
 
-  $('#tahtaOtur').onclick = async () => {
-    try {
-      await api('/beylik2/taht', { method: 'POST' });
-      $('#hataBeylik').textContent = 'Tahta oturdun.';
-      await beylikYukle();
-    } catch (e) { $('#hataBeylik').textContent = e.message; }
-  };
+  // Tahta otur / istifa: yalnızca yöneticilere görünür
+  const ben = await api('/ben').catch(() => null);
+  const admin = !!(ben && ben.player && ben.player.admin);
+  const dugme = $('#tahtaDugme');
+  if (admin) {
+    dugme.hidden = false;
+    dugme.textContent = v.tahtta ? 'Tahttan istifa et' : 'Tahta otur';
+    dugme.onclick = async () => {
+      try {
+        if (v.tahtta) {
+          await api('/beylik2/istifa', { method: 'POST' });
+          $('#hataBeylik').textContent = 'Tahttan istifa ettin.';
+        } else {
+          await api('/beylik2/taht', { method: 'POST' });
+          $('#hataBeylik').textContent = 'Tahta oturdun.';
+        }
+        await beylikYukle(); await merkezYukle();
+      } catch (e) { $('#hataBeylik').textContent = e.message; }
+    };
+  } else {
+    dugme.hidden = true;
+  }
 
   $$('[data-durum]').forEach(b2 => b2.onclick = async () => {
     try {
