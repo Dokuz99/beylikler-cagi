@@ -1,166 +1,75 @@
-// BEYLİKLER ÇAĞI - Beylik yönetimi: vergi, saygınlık, taht, kıtlık/hastalık
-// Vergi oranını beylik %0-100 arasında ayarlar. Saygınlık her iş günü
-// kasa durumu, kıtlık, hastalık ve savaş durumuna göre güncellenir.
-const inv = require('./inventory');
-const bildirim = require('./bildirim');
-const { tx, ayar, sayi, duz } = inv;
+// BEYLİKLER ÇAĞI - Beylik yönetimi arayüzü
+// Beylik Merkezi'nde kasa, saygınlık, vergi oranı, taht ve durum işaretleri.
 
-async function ayarlar(c) {
-  return {
-    kasaDolu: sayi(duz(await ayar(c, 'sayginlik_kasa_dolu', 150))),
-    kasaBos: sayi(duz(await ayar(c, 'sayginlik_kasa_bos', 50))),
-    kasaAdim: sayi(duz(await ayar(c, 'sayginlik_kasa_adim', 1))),
-    kutlukAdim: sayi(duz(await ayar(c, 'sayginlik_kutluk_adim', 3))),
-    hastalikAdim: sayi(duz(await ayar(c, 'sayginlik_hastalik_adim', 2))),
-    savasAdim: sayi(duz(await ayar(c, 'sayginlik_savas_adim', 5))),
-    ust: sayi(duz(await ayar(c, 'sayginlik_ust', 200)))
+// --- BEYLİK YÖNETİMİ --------------------------------------------------------
+async function beylikYukle() {
+  const v = await api('/beylik2');
+  const b = v.beylik;
+  const durumAd = { kutluk: 'Kıtlık', hastalik: 'Hastalık', savas: 'Savaş' };
+
+  $('#beylikYonetim').innerHTML = `
+    <div class="kartlar">
+      <div class="kart"><span class="etiket">Beylik</span><strong>${b.ad}</strong></div>
+      <div class="kart"><span class="etiket">Kasa</span><strong>${b.hazine} akçe</strong></div>
+      <div class="kart"><span class="etiket">Saygınlık</span><strong>%${Number(b.sayginlik).toFixed(0)}</strong></div>
+      <div class="kart"><span class="etiket">Vergi</span><strong>%${b.vergi_oran}</strong></div>
+      <div class="kart"><span class="etiket">Oyuncu</span><strong>${v.oyuncuSayisi}</strong></div>
+      <div class="kart"><span class="etiket">Taht</span><strong>${v.taht ? v.taht.username : 'boş'}</strong></div>
+    </div>
+
+    <h4>Vergi oranı (%)</h4>
+    <div class="satir">
+      <input type="number" min="0" max="100" value="${b.vergi_oran}" id="vergiOran" class="adetKutu" style="width:70px">
+      <button id="vergiKaydet">Kaydet</button>
+      <button id="tahtaOtur">Tahta otur</button>
+    </div>
+    <p class="hata" id="hataBeylik"></p>
+
+    <h4>Beylik durumu</h4>
+    <div class="satir">
+      ${Object.entries(durumAd).map(([k, ad]) => `
+        <button data-durum="${k}" data-deger="${b[k] ? 'false' : 'true'}">
+          ${ad}: ${b[k] ? 'AÇIK — kapat' : 'kapalı — aç'}
+        </button>`).join('')}
+    </div>
+
+    <h4>Divan</h4>
+    ${v.divan && v.divan.length
+      ? '<table><tr><th>Görev</th><th>Oyuncu</th></tr>' + v.divan
+          .map(d => `<tr><td>${d.gorev}</td><td>${d.username}</td></tr>`).join('') + '</table>'
+      : '<p class="bos">Divan henüz kurulmadı. Tahta oturan kişi beyliği yönetir.</p>'}
+
+    <h4>Saygınlık geçmişi</h4>
+    ${v.sayginlikLog && v.sayginlikLog.length
+      ? '<table><tr><th>Değişim</th><th>Sebep</th><th>Yeni değer</th><th>Zaman</th></tr>' +
+        v.sayginlikLog.map(l => `<tr><td>${Number(l.degisim) > 0 ? '+' : ''}${Number(l.degisim).toFixed(0)}</td>
+          <td>${l.sebep}</td><td>%${Number(l.yeni_deger).toFixed(0)}</td>
+          <td>${new Date(l.at).toLocaleString('tr-TR')}</td></tr>`).join('') + '</table>'
+      : '<p class="bos">Henüz saygınlık değişimi yok.</p>'}
+  `;
+
+  $('#vergiKaydet').onclick = async () => {
+    try {
+      const oran = Number($('#vergiOran').value);
+      await api('/beylik2/vergi', { method: 'POST', body: JSON.stringify({ oran }) });
+      $('#hataBeylik').textContent = `Vergi oranı %${oran} olarak ayarlandı.`;
+      await beylikYukle();
+    } catch (e) { $('#hataBeylik').textContent = e.message; }
   };
-}
 
-// Saygınlığı değiştir ve geçmişe yaz
-async function sayginlikDegistir(c, beylikId, degisim, sebep) {
-  if (!degisim) return null;
-  const a = await ayarlar(c);
-  const { rows: [b] } = await c.query(
-    `SELECT sayginlik FROM beyliks WHERE id=$1 FOR UPDATE`, [beylikId]);
-  const yeni = Math.max(0, Math.min(a.ust, Number(b.sayginlik) + Number(degisim)));
-  const gercek = yeni - Number(b.sayginlik);
-  await c.query(`UPDATE beyliks SET sayginlik=$1 WHERE id=$2`, [yeni, beylikId]);
-  if (gercek !== 0) {
-    await c.query(
-      `INSERT INTO sayginlik_log (beylik_id, degisim, sebep, yeni_deger)
-       VALUES ($1,$2,$3,$4)`, [beylikId, gercek, sebep, yeni]);
-  }
-  return yeni;
-}
+  $('#tahtaOtur').onclick = async () => {
+    try {
+      await api('/beylik2/taht', { method: 'POST' });
+      $('#hataBeylik').textContent = 'Tahta oturdun.';
+      await beylikYukle();
+    } catch (e) { $('#hataBeylik').textContent = e.message; }
+  };
 
-// Beylik yönetim ekranı
-async function durum(pool, playerId) {
-  const c = await pool.connect();
-  try {
-    const { rows: [p] } = await c.query(
-      `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
-    const { rows: [b] } = await c.query(
-      `SELECT * FROM beyliks WHERE id=$1`, [p.beylik_id]);
-    const { rows: [taht] } = await c.query(
-      `SELECT t.player_id, pl.username FROM taht t
-        LEFT JOIN players pl ON pl.id = t.player_id
-        WHERE t.beylik_id=$1`, [p.beylik_id]);
-    const { rows: oyuncu } = await c.query(
-      `SELECT username, akce FROM players WHERE beylik_id=$1 ORDER BY akce DESC LIMIT 10`,
-      [p.beylik_id]);
-    const { rows: log } = await c.query(
-      `SELECT degisim, sebep, yeni_deger, at FROM sayginlik_log
-        WHERE beylik_id=$1 ORDER BY at DESC LIMIT 10`, [p.beylik_id]);
-    const { rows: [sayi2] } = await c.query(
-      `SELECT COUNT(*) AS n FROM players WHERE beylik_id=$1`, [p.beylik_id]);
-
-    return {
-      beylik: {
-        id: b.id, ad: b.ad, hazine: Number(b.hazine),
-        sayginlik: Number(b.sayginlik), vergi_oran: Number(b.vergi_oran),
-        kutluk: b.kutluk, hastalik: b.hastalik, savas: b.savas
-      },
-      taht: taht || null,
-      oyuncular: oyuncu,
-      oyuncuSayisi: Number(sayi2.n),
-      sayginlikLog,
-      ben: playerId
-    };
-  } finally { c.release(); }
-}
-
-// Vergi oranını ayarla (%0-100). Beyliğe kayıtlı her oyuncu değiştirebilir.
-async function vergiAyarla(pool, playerId, oran) {
-  oran = Number(oran);
-  if (!Number.isInteger(oran) || oran < 0 || oran > 100)
-    throw new Error('Vergi oranı 0-100 arasında olmalı');
-  return tx(pool, async c => {
-    const { rows: [p] } = await c.query(
-      `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
-    if (!p) throw new Error('Oyuncu bulunamadı');
-    await c.query(`UPDATE beyliks SET vergi_oran=$1 WHERE id=$2`, [oran, p.beylik_id]);
-    await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
-      baslik: 'Vergi oranı değişti', mesaj: `Yeni oran: %${oran}` });
-    return { vergi_oran: oran };
+  $$('[data-durum]').forEach(b2 => b2.onclick = async () => {
+    try {
+      await api('/beylik2/durum', { method: 'POST', body: JSON.stringify({
+        alan: b2.dataset.durum, deger: b2.dataset.deger }) });
+      await beylikYukle();
+    } catch (e) { $('#hataBeylik').textContent = e.message; }
   });
 }
-
-// Tahta otur: beyliğe kayıtlı herkes oturabilir, tek kişi oturur
-async function tahtaOtur(pool, playerId) {
-  return tx(pool, async c => {
-    const { rows: [p] } = await c.query(
-      `SELECT beylik_id, username FROM players WHERE id=$1`, [playerId]);
-    if (!p) throw new Error('Oyuncu bulunamadı');
-    await c.query(
-      `INSERT INTO taht (beylik_id, player_id) VALUES ($1,$2)
-       ON CONFLICT (beylik_id) DO UPDATE SET player_id=EXCLUDED.player_id, oturdu=now()`,
-      [p.beylik_id, playerId]);
-    await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
-      baslik: 'Tahta oturuldu', mesaj: `${p.username} beyliğin tahtına oturdu` });
-    return { taht: playerId };
-  });
-}
-
-// Kıtlık / hastalık / savaş durumunu işaretle
-async function durumAyarla(pool, playerId, alan, deger) {
-  if (!['kutluk', 'hastalik', 'savas'].includes(alan))
-    throw new Error('Geçersiz durum alanı');
-  return tx(pool, async c => {
-    const { rows: [p] } = await c.query(
-      `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
-    if (!p) throw new Error('Oyuncu bulunamadı');
-    const acik = deger === true || deger === 'true';
-    await c.query(`UPDATE beyliks SET ${alan}=$1 WHERE id=$2`, [acik, p.beylik_id]);
-    await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
-      baslik: acik ? `${alan} başladı` : `${alan} bitti`,
-      mesaj: `Beylik durumu güncellendi` });
-    return { alan, deger: acik };
-  });
-}
-
-// Gün sonu: vergi topla ve saygınlığı güncelle
-async function gunSonu(pool) {
-  const c = await pool.connect();
-  try {
-    const { rows: beylikler } = await c.query(`SELECT * FROM beyliks`);
-    const a = await ayarlar(c);
-    const rapor = [];
-    for (const b of beylikler) {
-      // 1) Vergi: beyliğe kayıtlı oyunculardan oran kadar kesilir
-      const oran = Number(b.vergi_oran) || 0;
-      let toplanan = 0;
-      if (oran > 0) {
-        const { rows: oyuncular } = await c.query(
-          `SELECT id, akce FROM players WHERE beylik_id=$1`, [b.id]);
-        for (const o of oyuncular) {
-          const kesinti = Math.floor(Number(o.akce) * oran / 100);
-          if (kesinti < 1) continue;
-          await c.query(`UPDATE players SET akce = akce - $1 WHERE id=$2`, [kesinti, o.id]);
-          toplanan += kesinti;
-        }
-        if (toplanan > 0)
-          await c.query(`UPDATE beyliks SET hazine = hazine + $1 WHERE id=$2`,
-            [toplanan, b.id]);
-      }
-
-      // 2) Saygınlık: kasa, kıtlık, hastalık, savaş
-      const { rows: [g] } = await c.query(
-        `SELECT hazine FROM beyliks WHERE id=$1`, [b.id]);
-      let degisim = 0;
-      const sebepParcalari = [];
-      if (Number(g.hazine) >= a.kasaDolu) { degisim += a.kasaAdim; sebepParcalari.push('kasa dolu'); }
-      else if (Number(g.hazine) < a.kasaBos) { degisim -= a.kasaAdim; sebepParcalari.push('kasa boş'); }
-      if (b.kutluk) { degisim -= a.kutlukAdim; sebepParcalari.push('kıtlık'); }
-      if (b.hastalik) { degisim -= a.hastalikAdim; sebepParcalari.push('hastalık'); }
-      if (b.savas) { degisim -= a.savasAdim; sebepParcalari.push('savaş'); }
-      const yeni = await sayginlikDegistir(c, b.id, degisim,
-        sebepParcalari.length ? sebepParcalari.join(', ') : 'olağan gün');
-      rapor.push({ beylik: b.ad, vergi: toplanan, sayginlik: yeni });
-    }
-    return { gunSonu: true, rapor };
-  } finally { c.release(); }
-}
-
-module.exports = { durum, vergiAyarla, tahtaOtur, durumAyarla, sayginlikDegistir,
-  gunSonu, ayarlar };
