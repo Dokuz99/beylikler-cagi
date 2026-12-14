@@ -100,6 +100,21 @@ async function hayvanAl(pool, playerId, tur) {
         WHERE a.player_id=$1 FOR UPDATE`, [playerId]);
     if (!a) throw new Error('Önce ağıl almalısın');
 
+    // TEK ÇEŞİT KURALI: ağılda yalnızca ilk alınan hayvan çeşidi beslenir
+    const tekCesit = duz(await ayar(c, 'tek_hayvan_cesidi', 'true')) === 'true';
+    if (tekCesit && a.hayvan_turu && a.hayvan_turu !== tur)
+      throw new Error(`Bu ağılda yalnızca ${TURLER[a.hayvan_turu].ad.toLowerCase()} beslenir. `
+        + 'Tek çeşit kuralı var; önce mevcut hayvanları kesmen gerekir.');
+    if (tekCesit && !a.hayvan_turu) {
+      // Ağılda hiç hayvan yoksa çeşit bu alımla belirlenir
+      const { rows: [varMi] } = await c.query(
+        `SELECT COUNT(*) AS n FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE`, [a.id]);
+      if (Number(varMi.n) === 0) {
+        await c.query(`UPDATE agillar SET hayvan_turu=$2 WHERE id=$1`, [a.id, tur]);
+        a.hayvan_turu = tur;
+      }
+    }
+
     const kapasite = sayi(duz(await ayar(c, TURLER[tur].kapasiteAnahtar, TURLER[tur].yedek)));
     const { rows: [mevcut] } = await c.query(
       `SELECT COUNT(*) AS n FROM hayvanlar WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`,

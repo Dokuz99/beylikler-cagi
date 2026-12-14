@@ -15,6 +15,7 @@ const karakter = require('./karakter');
 const tarim = require('./tarim');
 const agil = require('./agil');
 const merkez = require('./merkez');
+const isci = require('./isci');
 const depo = require('./depo');
 const envanterIslem = require('./envanter_islem');
 
@@ -177,6 +178,13 @@ app.post('/api/ilanlar/ac', wrap(async r => isler.ilanAc(pool, uid(r), r.body ||
 app.post('/api/ilanlar/gir', wrap(async r => isler.iseGir(pool, uid(r), Number(r.body.ilanId))));
 app.post('/api/ilanlar/bitir', wrap(async r => isler.bitir(pool, uid(r), Number(r.body.calismaId))));
 
+// Tarla/ağıl için işçi ilanı: aç, işe gir, bitir (ücret en fazla 50 akçe)
+app.post('/api/isci/ilan', wrap(async r => isci.tarlaAgilIlanAc(pool, uid(r), r.body || {})));
+app.post('/api/isci/gir', wrap(async r =>
+  isci.tarlaAgilIseGir(pool, uid(r), Number(r.body.ilanId))));
+app.post('/api/isci/bitir', wrap(async r =>
+  isci.tarlaAgilBitir(pool, uid(r), Number(r.body.calismaId))));
+
 // --- PAZAR ------------------------------------------------------------------
 app.get('/api/pazar', wrap(async r => pazar.liste(pool, uid(r))));
 app.post('/api/pazar/doldur', wrap(async r => pazardoldur.doldur(pool, uid(r))));
@@ -222,7 +230,7 @@ async function kur() {
                    'schema_v16.sql', 'schema_v17.sql', 'schema_v18.sql',
                    'schema_v19.sql', 'schema_v20.sql', 'schema_v21.sql',
                    'schema_v22.sql', 'schema_v23.sql', 'schema_v24.sql',
-                   'schema_v25.sql', 'schema_v26.sql']) {
+                   'schema_v25.sql', 'schema_v26.sql', 'schema_v27.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');

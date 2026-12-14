@@ -1,0 +1,112 @@
+-- BEYLİKLER ÇAĞI - Tarla ve ağıl için iş ilanı; tarla/ağıl kilidi
+const inv = require('./inventory');
+const { tx, ayar, sayi, duz } = inv;
+
+async function ucretSinir(c) {
+  return sayi(duz(await ayar(c, 'isci_ucret_ust_sinir', 50)));
+}
+
+// Oyuncunun kendi tarlası/ağılı için ilan açması
+async function tarlaAgilIlanAc(pool, playerId, body) {
+  const tip = String(body.tip || '');
+  const ucret = Number(body.ucret || 0);
+  if (!['tarla', 'agil'].includes(tip)) throw new Error('İlan tipi tarla ya da agil olmalı');
+  if (!Number.isInteger(ucret) || ucret < 0) throw new Error('Geçersiz ücret');
+
+  return tx(pool, async c => {
+    const ust = await ucretSinir(c);
+    if (ucret > ust) throw new Error(`Ücret en fazla ${ust} akçe olabilir`);
+
+    const { rows: [p] } = await c.query(
+      `SELECT id, beylik_id, akce FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    if (Number(p.akce) < ucret)
+      throw new Error(`Ücret için ${ucret} akçe gerekiyor, akçen ${p.akce}`);
+
+    let yerId, kilitli;
+    if (tip === 'tarla') {
+      const { rows: [t] } = await c.query(
+        `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`,
+        [Number(body.tarlaId), playerId]);
+      if (!t) throw new Error('Tarla bulunamadı');
+      if (t.kilitli) throw new Error('Bu tarla şu an başka bir iş için kilitli');
+      yerId = t.id; kilitli = 'tarlalar';
+    } else {
+      const { rows: [a] } = await c.query(
+        `SELECT * FROM agillar WHERE id=$1 AND player_id=$2 FOR UPDATE`,
+        [Number(body.agilId), playerId]);
+      if (!a) throw new Error('Ağıl bulunamadı');
+      if (a.kilitli) throw new Error('Bu ağıl şu an başka bir iş için kilitli');
+      yerId = a.id; kilitli = 'agillar';
+    }
+
+    const { rows: [i] } = await c.query(
+      `INSERT INTO ilanlar (beylik_id, tip, ucret, kontenjan, veren_id, ${tip === 'tarla' ? 'tarla_id' : 'agil_id'})
+       VALUES ($1,$2,$3,1,$4,$5) RETURNING id`,
+      [p.beylik_id, tip, ucret, playerId, yerId]);
+    await c.query(`UPDATE ${kilitli} SET kilitli=TRUE WHERE id=$1`, [yerId]);
+    return { ilanId: i.id, tip, ucret, yerId };
+  });
+}
+
+// İşçi tarla/ağıl ilanını alır: tarla/ağıl kilitli kalır, iş süresi işler
+async function tarlaAgilIseGir(pool, playerId, ilanId) {
+  return tx(pool, async c => {
+    const { rows: [i] } = await c.query(
+      `SELECT * FROM ilanlar WHERE id=$1 AND aktif=TRUE FOR UPDATE`, [ilanId]);
+    if (!i) throw new Error('İlan bulunamadı');
+    if (!['tarla', 'agil'].includes(i.tip)) throw new Error('Bu ilan tarla/ağıl ilanı değil');
+    if (i.dolu >= i.kontenjan) throw new Error('İlan kontenjanı doldu');
+    if (i.veren_id === playerId) throw new Error('Kendi ilanına giremezsin');
+
+    const { rows: [p] } = await c.query(`SELECT * FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
+    if (p.busy_until && new Date(p.busy_until) > new Date())
+      throw new Error('Şu an bir işle meşgulsün');
+
+    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
+    const bitis = new Date(Date.now() + saat * 60 * 60 * 1000);
+
+    const { rows: [cal] } = await c.query(
+      `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)
+       VALUES ($1,$2,$3,NULL,NULL,$4,$5) RETURNING id, bitis`,
+      [playerId, i.id, i.tip, i.ucret, bitis]);
+    await c.query(`UPDATE ilanlar SET dolu = dolu + 1, aktif = FALSE WHERE id=$1`, [i.id]);
+    await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
+      [playerId, bitis, 'İş: ' + i.tip]);
+    return { calismaId: cal.id, bitis, ucret: i.ucret, tip: i.tip };
+  });
+}
+
+// İş bitti: ücret verenin akçesinden ödenir, tarla/ağıl kilidi açılır
+async function tarlaAgilBitir(pool, playerId, calismaId) {
+  return tx(pool, async c => {
+    const { rows: [cal] } = await c.query(
+      `SELECT * FROM calismalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [calismaId, playerId]);
+    if (!cal) throw new Error('Çalışma bulunamadı');
+    if (cal.teslim) throw new Error('Bu iş zaten teslim edildi');
+    if (new Date(cal.bitis) > new Date()) throw new Error('İş süresi henüz dolmadı');
+
+    const { rows: [i] } = await c.query(
+      `SELECT * FROM ilanlar WHERE id=$1 FOR UPDATE`, [cal.ilan_id]);
+    if (!i) throw new Error('İlan bulunamadı');
+
+    const { rows: [veren] } = await c.query(
+      `SELECT akce FROM players WHERE id=$1 FOR UPDATE`, [i.veren_id]);
+    if (!veren || Number(veren.akce) < i.ucret)
+      throw new Error('İlanı veren oyuncunun akçesi yeterli değil');
+
+    await c.query(`UPDATE players SET akce = akce - $1 WHERE id=$2`, [i.ucret, i.veren_id]);
+    await c.query(`UPDATE players SET akce = akce + $1, busy_until=NULL, busy_reason=NULL
+                    WHERE id=$2`, [i.ucret, playerId]);
+    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+
+    // Kilidi aç
+    if (i.tarla_id) await c.query(`UPDATE tarlalar SET kilitli=FALSE WHERE id=$1`, [i.tarla_id]);
+    if (i.agil_id) await c.query(`UPDATE agillar SET kilitli=FALSE WHERE id=$1`, [i.agil_id]);
+    await c.query(`UPDATE ilanlar SET aktif=FALSE WHERE id=$1`, [i.id]);
+
+    return { ucret: i.ucret, tip: i.tip };
+  });
+}
+
+module.exports = { tarlaAgilIlanAc, tarlaAgilIseGir, tarlaAgilBitir, ucretSinir };
