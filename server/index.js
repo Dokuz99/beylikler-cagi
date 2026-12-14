@@ -165,6 +165,8 @@ app.post('/api/agil/al', wrap(async r => agil.agilAl(pool, uid(r))));
 app.post('/api/agil/hayvan', wrap(async r =>
   agil.hayvanAl(pool, uid(r), String(r.body.tur || ''))));
 // Süreli ağıl işleri: yumurta (10 dk), süt / kırpma / kesim (30 dk)
+// Hayvan çeşidini değiştir (ağıl boşken, 50 akçe)
+app.post('/api/agil/cesit', wrap(async r => agil.cesitDegistir(pool, uid(r))));
 app.post('/api/agil/is', wrap(async r =>
   agil.isBaslat(pool, uid(r), String(r.body.tip || ''), String(r.body.tur || ''))));
 app.post('/api/agil/bitir', wrap(async r => agil.isBitir(pool, uid(r))));
@@ -249,7 +251,7 @@ async function kur() {
                    'schema_v19.sql', 'schema_v20.sql', 'schema_v21.sql',
                    'schema_v22.sql', 'schema_v23.sql', 'schema_v24.sql',
                    'schema_v25.sql', 'schema_v26.sql', 'schema_v27.sql',
-                   'schema_v28.sql', 'schema_v29.sql']) {
+                   'schema_v28.sql', 'schema_v29.sql', 'schema_v30.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');

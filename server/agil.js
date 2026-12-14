@@ -35,16 +35,19 @@ async function durum(pool, playerId) {
     for (const [tur, t] of Object.entries(TURLER))
       kapasite[tur] = sayi(duz(await ayar(c, t.kapasiteAnahtar, t.yedek)));
 
+    // Yalnızca ağılda beslenen çeşit listelenir; diğerleri ekranda hiç çıkmaz.
     let hayvanlar = [];
     if (agillar.length) {
-      const { rows } = await c.query(
-        `SELECT tur, COUNT(*) AS adet FROM hayvanlar
-          WHERE agil_id=$1 AND kesildi=FALSE GROUP BY tur`, [agillar[0].id]);
-      hayvanlar = Object.entries(TURLER).map(([tur, t]) => {
-        const mevcut = rows.find(r => r.tur === tur);
-        return { tur, ad: t.ad, simge: t.simge, adet: mevcut ? Number(mevcut.adet) : 0,
-          kapasite: kapasite[tur] };
-      });
+      const tur = agillar[0].hayvan_turu;
+      if (tur && TURLER[tur]) {
+        const { rows: [mevcut] } = await c.query(
+          `SELECT COUNT(*) AS adet FROM hayvanlar
+            WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`, [agillar[0].id, tur]);
+        hayvanlar = [{
+          tur, ad: TURLER[tur].ad, simge: TURLER[tur].simge,
+          adet: Number(mevcut.adet), kapasite: kapasite[tur], secili: true
+        }];
+      }
     }
 
     const f = p.fiyatlar || {};
@@ -163,6 +166,30 @@ async function aralik(c, anahtar, yedek) {
 
 // --- SÜRELİ İŞLER ---------------------------------------------------------
 // tip: 'sut' | 'kesim' | 'kirpma' | 'yumurta'
+
+// Hayvan çeşidini değiştir: ağıl boşsa 50 akçe karşılığında çeşit sıfırlanır
+async function cesitDegistir(pool, playerId) {
+  return tx(pool, async c => {
+    const { rows: [a] } = await c.query(
+      `SELECT * FROM agillar WHERE player_id=$1 FOR UPDATE`, [playerId]);
+    if (!a) throw new Error('Önce ağıl almalısın');
+    if (a.kilitli) throw new Error('Ağıl şu an bir iş için kilitli');
+
+    const { rows: [mevcut] } = await c.query(
+      `SELECT COUNT(*) AS n FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE`, [a.id]);
+    if (Number(mevcut.n) > 0)
+      throw new Error('Ağılda hayvan var; çeşidi değiştirmek için önce hepsini kesmelisin');
+
+    const ucret = sayi(duz(await ayar(c, 'cesit_degistir_ucret', 50)));
+    const { rowCount } = await c.query(
+      `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [ucret, playerId]);
+    if (!rowCount) throw new Error(`Çeşit değiştirme ücreti ${ucret} akçe, akçen yetmiyor`);
+
+    await c.query(`UPDATE agillar SET hayvan_turu = NULL WHERE id=$1`, [a.id]);
+    return { degisti: true, ucret, onceki: a.hayvan_turu };
+  });
+}
+
 async function isBaslat(pool, playerId, tip, tur) {
   if (!['sut', 'kesim', 'kirpma', 'yumurta'].includes(tip)) throw new Error('Geçersiz iş');
   if (!TURLER[tur]) throw new Error('Geçersiz hayvan');
@@ -181,7 +208,6 @@ async function isBaslat(pool, playerId, tip, tur) {
     if (tip === 'kirpma' && tur !== 'koyun') throw new Error('Yün yalnızca koyundan kırpılır');
     if (tip === 'sut' && !['koyun', 'inek'].includes(tur))
       throw new Error('Süt yalnızca koyun ve inekten sağılır');
-    if (tip === 'kesim' && tur === 'tavuk') throw new Error('Tavuk kesilmez');
 
     const { rows: [adet] } = await c.query(
       `SELECT COUNT(*) AS n FROM hayvanlar
@@ -254,7 +280,12 @@ async function isBitir(pool, playerId) {
       await inv.ekle(c, playerId, 'yun', n); verilen.yun = n;
     } else if (tip === 'kesim') {
       let et = 0, deri = 0;
-      if (tur === 'koyun') deri = rast(await aralik(c, 'koyun_kesim_deri', '[1,2]'));
+      if (tur === 'tavuk') {
+        // Tavuk kesilince 500 gram but çıkar
+        const kg = sayi(duz(await ayar(c, 'tavuk_but_kg', 0.5)));
+        await inv.ekle(c, playerId, 'but', kg);
+        verilen.but = kg;
+      } else if (tur === 'koyun') deri = rast(await aralik(c, 'koyun_kesim_deri', '[1,2]'));
       else if (tur === 'inek') {
         et = sayi(duz(await ayar(c, 'inek_kesim_et', 1)));
         deri = rast(await aralik(c, 'inek_kesim_deri', '[1,2]'));
@@ -288,4 +319,4 @@ async function bekleyenIs(c, playerId) {
   return rows.length ? rows[0] : null;
 }
 
-module.exports = { durum, agilAl, hayvanAl, isBaslat, isBitir, bekleyenIs, gucOlcek, TURLER };
+module.exports = { durum, agilAl, hayvanAl, cesitDegistir, isBaslat, isBitir, bekleyenIs, gucOlcek, TURLER };
