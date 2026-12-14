@@ -73,6 +73,23 @@
     <h3>Envanter</h3>
     <div class="cubuk"><div id="envDoluluk"></div></div>
     <p class="etiket" id="envYazi"></p>
+    <h3>Karakterin</h3>
+    <div class="figurKutu">
+      <div id="karakterFigur"></div>
+      <div class="figurYan">
+        <label>Cinsiyet
+          <select id="cinsiyetSec">
+            <option value="erkek">Erkek</option>
+            <option value="kadin">Kadın</option>
+          </select>
+        </label>
+        <h4>Giyilenler</h4>
+        <div id="giyilenListe"></div>
+        <h4>Giyilebilir</h4>
+        <div id="giyilebilirListe"></div>
+      </div>
+    </div>
+
     <div id="envListe"></div>
     <p class="hata" id="hataIslem"></p>
     <p class="bos">Yalnızca üzerinde taşıdığın ürünler görünür; depoya bıraktıkların burada çıkmaz.
@@ -439,6 +456,52 @@ async function karakterYukle() {
   $('#envDoluluk').style.width = Math.min(100, (envAgirlik / envLimit) * 100) + '%';
   // Taşınan ağırlık / kapasite: örn. 2.0 / 200 birim
   $('#envYazi').textContent = `${envAgirlik.toFixed(1)} / ${envLimit} birim`;
+  // --- KARAKTER FİGÜRÜ VE GİYİLENLER ---
+  try {
+    const gv = await api('/giysi');
+    $('#karakterFigur').innerHTML = karakterFigur(gv.cinsiyet, gv.giyilen);
+    $('#cinsiyetSec').value = gv.cinsiyet;
+    $('#giyilenListe').innerHTML = gv.giyilen.length
+      ? '<table><tr><th>Giyilen</th><th>Karizma</th><th></th></tr>' +
+        gv.giyilen.map(g => `<tr><td>${g.simge} ${g.ad}</td><td>+${g.karizma}</td>
+          <td><button data-cikar="${g.item_id}" class="sil">Çıkar</button></td></tr>`).join('')
+        + '</table>'
+      : '<p class="bos">Üzerinde giysi ya da takı yok.</p>';
+    $('#giyilebilirListe').innerHTML = gv.cikarilabilir.length
+      ? '<table><tr><th>Eşya</th><th>Karizma</th><th></th></tr>' +
+        gv.cikarilabilir.map(g => `<tr><td>${g.simge} ${g.ad} (${adetYazi(g.qty)})</td>
+          <td>+${g.karizma}</td>
+          <td><button data-giy="${g.item_id}">Giy</button></td></tr>`).join('') + '</table>'
+      : '<p class="bos">Giyilebilecek eşyan yok. Terzi ya da sarraftan alabilirsin.</p>';
+
+    $$('[data-giy]').forEach(b => b.onclick = async () => {
+      try {
+        const out = await api('/giysi/giy', { method: 'POST',
+          body: JSON.stringify({ itemId: b.dataset.giy }) });
+        $('#hataIslem').textContent = `Giyildi (+${out.karizma} karizma).`;
+        await karakterYukle();
+      } catch (e) { $('#hataIslem').textContent = e.message; }
+    });
+    $$('[data-cikar]').forEach(b => b.onclick = async () => {
+      try {
+        await api('/giysi/cikar', { method: 'POST',
+          body: JSON.stringify({ itemId: b.dataset.cikar }) });
+        await karakterYukle();
+      } catch (e) { $('#hataIslem').textContent = e.message; }
+    });
+  } catch (e) {
+    // Giysi bölümü yoksa karakter sayfası yine açılsın
+  }
+
+  const csec = $('#cinsiyetSec');
+  if (csec) csec.onchange = async () => {
+    try {
+      await api('/giysi/cinsiyet', { method: 'POST',
+        body: JSON.stringify({ cinsiyet: csec.value }) });
+      await karakterYukle();
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  };
+
   $('#envListe').innerHTML = v.envanter.urunler.length
     ? '<table><tr><th>Ürün</th><th>Adet</th><th>Ağırlık</th><th>İşlem</th></tr>' +
       v.envanter.urunler.map(u => {
@@ -454,6 +517,8 @@ async function karakterYukle() {
           <select id="adet-${u.item_id}" class="adetKutu">${secenekler}</select>
           <button data-sat="${u.item_id}" data-adet="${u.qty}">Sat</button>
           ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}
+          ${v.giyilebilir && v.giyilebilir.includes(u.item_id)
+            ? `<button data-giykisa="${u.item_id}">Giy</button>` : ''}
         </td></tr>`;
       }).join('') + '</table>'
     : '<p class="bos">Üzerinde hiçbir şey yok.</p>';
@@ -866,6 +931,52 @@ function adetYazi(n) {
   const s = Number(n);
   if (!Number.isFinite(s) || s <= 0) return '0';
   return String(Number.isInteger(s) ? s : Math.max(1, Math.round(s)));
+}
+
+// Karakter figürü: kadın ve erkek için sade çizim.
+// Giyilen eşyalar figürün üzerinde etiket olarak görünür.
+function karakterFigur(cinsiyet, giyilen) {
+  const kadin = cinsiyet === 'kadin';
+  // Renkler: ten, saç ve giysi katmanları
+  const ten = '#e8c39e', sac = kadin ? '#5b3a1e' : '#3a2a1a';
+  const giysi = '#8d6e46';
+  const etiket = (slot) => {
+    const g = (giyilen || []).find(x => x.slot === slot);
+    return g ? g.simge : '';
+  };
+  // Boy: kadın figür daha ince ve etekli, erkek daha geniş omuzlu
+  return `
+  <svg viewBox="0 0 120 200" class="figur" role="img" aria-label="${kadin ? 'Kadın' : 'Erkek'} karakter">
+    <!-- baş -->
+    <circle cx="60" cy="30" r="16" fill="${ten}"/>
+    <!-- saç -->
+    ${kadin
+      ? `<path d="M44 30 Q44 10 60 10 Q76 10 76 30 Q76 44 72 48 L48 48 Q44 44 44 30 Z" fill="${sac}"/>
+         <path d="M44 30 Q40 60 46 74 L52 74 Q48 54 50 34 Z" fill="${sac}"/>
+         <path d="M76 30 Q80 60 74 74 L68 74 Q72 54 70 34 Z" fill="${sac}"/>`
+      : `<path d="M44 30 Q44 11 60 11 Q76 11 76 30 Q74 22 60 22 Q46 22 44 30 Z" fill="${sac}"/>`}
+    <!-- gövde: gömlek/kaftan -->
+    <path d="M60 46 L${kadin ? 48 : 44} 52 L${kadin ? 46 : 40} 96 L74 96 L${kadin ? 74 : 80} 52 Z"
+      fill="${giysi}" stroke="#4a3722" stroke-width="1"/>
+    ${kadin ? '<path d="M46 96 L74 96 L84 132 L36 132 Z" fill="#a5825a" stroke="#4a3722" stroke-width="1"/>'
+            : '<path d="M40 96 L80 96 L76 140 L44 140 Z" fill="#6b5638" stroke="#4a3722" stroke-width="1"/>'}
+    <!-- kollar -->
+    <path d="M46 54 L30 92" stroke="${giysi}" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M74 54 L90 92" stroke="${giysi}" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <!-- bacaklar -->
+    <path d="M50 140 L48 180" stroke="${ten}" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <path d="M70 140 L72 180" stroke="${ten}" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <!-- ayakkabı -->
+    <ellipse cx="48" cy="184" rx="9" ry="5" fill="#4a3722"/>
+    <ellipse cx="72" cy="184" rx="9" ry="5" fill="#4a3722"/>
+    <!-- giyilen eşyaların etiketleri: baş, gövde, bel, el, ayak, takı -->
+    <text x="60" y="8" text-anchor="middle" font-size="12">${etiket('baş')}</text>
+    <text x="96" y="60" font-size="12">${etiket('gövde')}</text>
+    <text x="24" y="110" font-size="12">${etiket('bel')}</text>
+    <text x="14" y="96" font-size="12">${etiket('el')}</text>
+    <text x="88" y="150" font-size="12">${etiket('ayak')}</text>
+    <text x="60" y="198" text-anchor="middle" font-size="12">${etiket('takı')}</text>
+  </svg>`;
 }
 
 function ilanVerenYazi(i) {

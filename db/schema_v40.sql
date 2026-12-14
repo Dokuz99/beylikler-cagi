@@ -49,16 +49,27 @@ INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
  ('taki_kemer', 'Taki Kemer',    '👑', 'taki',    0)
 ON CONFLICT (id) DO NOTHING;
 
--- Takıların karizma etkisi
-INSERT INTO yemek_etkileri (item_id, guc, zeka, karizma, karin)
-SELECT v.item_id, 0, 0, v.karizma, 0
-  FROM (VALUES ('yuzuk', 2), ('kolye', 4), ('kupe', 6), ('taki_kemer', 10),
-               ('eldiven', 1), ('kemer', 1), ('sapka', 1), ('gomlek', 1),
-               ('pantolon', 2), ('kaftan', 3))
-       AS v(item_id, karizma)
- WHERE EXISTS (SELECT 1 FROM items i WHERE i.id = v.item_id)
+-- Takı ve giysilerin karizma etkisi (YEMEK DEĞİL: giyilebilir eşya)
+CREATE TABLE IF NOT EXISTS giysi_etkileri (
+  item_id  TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+  karizma  INT NOT NULL DEFAULT 0,
+  cinsiyet TEXT NOT NULL DEFAULT 'her'    -- 'kadin' | 'erkek' | 'her'
+);
+INSERT INTO giysi_etkileri (item_id, karizma, cinsiyet) VALUES
+ ('yuzuk', 2, 'her'), ('kolye', 4, 'her'), ('kupe', 6, 'her'),
+ ('taki_kemer', 10, 'her'),
+ ('eldiven', 1, 'her'), ('kemer', 1, 'her'), ('sapka', 1, 'her'),
+ ('gomlek', 1, 'her'), ('pantolon', 2, 'her'), ('kaftan', 3, 'her'),
+ ('corap', 1, 'her'), ('salvar', 1, 'her'), ('ayakkabi', 1, 'her'),
+ ('bot', 2, 'her')
 ON CONFLICT (item_id) DO UPDATE
-  SET karizma = EXCLUDED.karizma;
+  SET karizma = EXCLUDED.karizma, cinsiyet = EXCLUDED.cinsiyet;
+
+-- Giysi ve takılar yemek listesinden çıkarılsın (yenilebilir görünmesin)
+DELETE FROM yemek_etkileri
+ WHERE item_id IN ('yuzuk','kolye','kupe','taki_kemer','eldiven','kemer',
+                   'sapka','gomlek','pantalon','kaftan','corap','salvar',
+                   'ayakkabi','bot');
 
 -- Üretim tarifleri: hangi meslek, hangi ürün, hangi malzeme, kaç iş günü
 CREATE TABLE IF NOT EXISTS uretim_tarifleri (

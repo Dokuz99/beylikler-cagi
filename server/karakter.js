@@ -19,6 +19,7 @@ async function durum(pool, playerId) {
   try {
     const { rows: [p] } = await c.query(
       `SELECT p.id, p.username, p.guc, p.zeka, p.karizma, p.karin, p.akce,
+              p.cinsiyet,
               p.aclik_gunu, p.busy_reason, p.busy_until,
               kb.ad AS beylik, kb.hazine, sb.ad AS bulundugu
          FROM players p

@@ -25,6 +25,7 @@ const secim = require('./secim');
 const otomatik = require('./otomatik');
 const admin = require('./admin');
 const meslek = require('./meslek');
+const giysi = require('./giysi');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -214,6 +215,15 @@ app.post('/api/meslek/uret', wrap(async r =>
   meslek.uret(pool, uid(r), String((r.body && r.body.urunId) || ''),
     Number((r.body && r.body.adet) || 1))));
 app.post('/api/meslek/bitir', wrap(async r => meslek.bitir(pool, uid(r))));
+
+// --- GİYSİ VE TAKI ----------------------------------------------------------
+app.get('/api/giysi', wrap(async r => giysi.durum(pool, uid(r))));
+app.post('/api/giysi/giy', wrap(async r =>
+  giysi.giy(pool, uid(r), String((r.body && r.body.itemId) || ''))));
+app.post('/api/giysi/cikar', wrap(async r =>
+  giysi.cikar(pool, uid(r), String((r.body && r.body.itemId) || ''))));
+app.post('/api/giysi/cinsiyet', wrap(async r =>
+  giysi.cinsiyetSec(pool, uid(r), String((r.body && r.body.cinsiyet) || ''))));
 
 // --- ADMIN PANELI -----------------------------------------------------------
 app.get('/api/admin', wrap(async r => admin.durum(pool, uid(r))));

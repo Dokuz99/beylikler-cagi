@@ -116,3 +116,11 @@ th { font-size: 12px; text-transform: uppercase; color: #7a6a52; }
 .miniDugmeler { display: flex; gap: 3px; }
 .miniDugmeler button { padding: 1px 6px; font-size: 10px; }
 .miniHata { min-height: 0; font-size: 10px; margin: 2px 0 0; }
+
+/* Karakter figürü ve giysi bölümü */
+.figurKutu { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; margin-bottom: 12px; }
+.figurKutu #karakterFigur { flex: 0 0 130px; }
+.figur { width: 130px; height: auto; }
+.figurYan { flex: 1 1 260px; min-width: 240px; }
+.figurYan label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.figurYan h4 { margin: 8px 0 3px; font-size: 13px; }
