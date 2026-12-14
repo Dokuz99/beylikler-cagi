@@ -531,14 +531,14 @@ async function karakterYukle() {
         return `<tr>
         <td>${u.simge} ${u.ad}</td><td>${adetYazi(u.qty)}</td><td>${u.toplam_agirlik}</td>
         <td class="islemHucresi">
+          ${u.cadir_esya && !v.cadirKurulu ? '<button data-kur="1">Çadırı kur</button>' : ''}
+          ${u.yenilebilir ? `<button data-ye2="${u.item_id}">Ye</button>` : ''}
           ${((v.giyilebilir && v.giyilebilir.includes(u.item_id))
              || ['giysi','taki','savas'].includes(String(u.kategori)))
-            ? `<button data-giykisa="${u.item_id}">Giy</button>`
-            : `${u.cadir_esya && !v.cadirKurulu ? '<button data-kur="1">Çadırı kur</button>' : ''}
-               ${u.yenilebilir ? `<button data-ye2="${u.item_id}">Ye</button>` : ''}
-               <select id="adet-${u.item_id}" class="adetKutu">${secenekler}</select>
-               <button data-sat="${u.item_id}" data-adet="${u.qty}">Sat</button>
-               ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}`}
+            ? `<button data-giykisa="${u.item_id}">Giy</button>` : ''}
+          <select id="adet-${u.item_id}" class="adetKutu">${secenekler}</select>
+          <button data-sat="${u.item_id}" data-adet="${u.qty}">Sat</button>
+          ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}
         </td></tr>`;
       }).join('') + '</table>'
     : '<p class="bos">Üzerinde hiçbir şey yok.</p>';
