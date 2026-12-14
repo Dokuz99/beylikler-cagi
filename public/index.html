@@ -1095,15 +1095,18 @@ async function agilYukle() {
 
   if (!v.agilVar) {
     const ucret = v.agilYenilemeHak ? v.agilYenilemeUcret : v.agilFiyat;
-    const baslik = v.agilYenilemeHak ? 'Yenileme ücreti' : 'Ağıl fiyatı';
+    const baslik = v.agilYenilemeHak ? 'Yenileme ücreti' : 'Ağıl / kümes fiyatı';
     const dugmeYazi = v.agilYenilemeHak
-      ? `Ağılı yenile (${ucret} akçe)` : `Ağıl al (${ucret} akçe)`;
+      ? `Yerini yenile (${ucret} akçe)` : `Ağıl ya da kümes kur (${ucret} akçe)`;
     $('#agilDurum').innerHTML = `<div class="kartlar">
         <div class="kart"><span class="etiket">${baslik}</span><strong>${ucret} akçe</strong></div>
       </div>
       ${v.agilYenilemeHak
         ? '<p class="bos">Ağılını yıktın; yeniden kurmak için yalnızca yenileme ücreti ödenir.</p>'
         : ''}
+      <p class="bos">Kurduğun yerin türünü ilk aldığın hayvan belirler:
+        tavuk alırsan <strong>kümes</strong>, koyun–inek–dana alırsan <strong>ağıl</strong> olur.
+        Kümesе yalnızca tavuk, ağıla yalnızca koyun–inek–dana alınır.</p>
       <button id="agilAl">${dugmeYazi}</button>`;
     $('#agilAl').onclick = async () => {
       try {
@@ -1121,8 +1124,8 @@ async function agilYukle() {
   const hayvanYok = Number(v.hayvanToplam || 0) === 0;
   const yikBolum = (v.agilVar && hayvanYok)
     ? `<div class="satir" style="margin-top:10px">
-         <button id="agilYik" class="sil">Ağılı yık</button>
-         <span class="bos">Ağılda hayvan yok. Yıkıp yenisini kurup istediğin hayvanı alabilirsin.</span>
+         <button id="agilYik" class="sil">${v.yerAd === 'Kümes' ? 'Kümesi yık' : 'Ağılı yık'}</button>
+         <span class="bos">${v.yerAd === 'Kümes' ? 'Kümeste' : 'Ağılda'} hayvan yok. Yıkıp yenisini kurup istediğin hayvanı alabilirsin.</span>
        </div>`
     : '';
 
@@ -1167,7 +1170,7 @@ async function agilYukle() {
 
   const bekleyen = v.bekleyen;
   $('#agilDurum').innerHTML = `<div class="kartlar">
-      <div class="kart"><span class="etiket">Ağılım</span><strong>Açık</strong></div>
+      <div class="kart"><span class="etiket">${v.yerAd || 'Ağıl'}</span><strong>Açık</strong></div>
       <div class="kart"><span class="etiket">Beylik</span><strong>${v.beylik}</strong></div>
       <div class="kart"><span class="etiket">Güç ölçeği</span><strong>×${v.olcek}</strong></div>
     </div>
@@ -1177,7 +1180,7 @@ async function agilYukle() {
       : '<p class="bos">Bekleyen ağıl işi yok.</p>'}
     ${satirlar
       ? `<table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>`
-      : '<p class="bos">Ağılda hayvan yok. Aşağıdan ağılı yıkıp yenisini kurabilirsin.</p>'}
+      : `<p class="bos">${v.yerAd === 'Kümes' ? 'Kümeste' : 'Ağılda'} hayvan yok. Aşağıdan yıkıp yenisini kurabilirsin.</p>`}
     ${yikBolum}
     <p class="bos">Süreler: yumurta 10 dk, süt–kırpma–kesim 30 dk. Çıkan miktar Güç ile ölçeklenir.
       Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>

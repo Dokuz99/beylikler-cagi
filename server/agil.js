@@ -32,12 +32,22 @@ async function yerKontrol(c, playerId) {
 }
 
 
+// Yer türü: tavuk KÜMESTE, koyun/inek/dana AĞILDA beslenir.
+// Kümesе yalnızca tavuk alınır; ağıla tavuk alınamaz.
 const TURLER = {
-  tavuk: { ad: 'Tavuk', simge: '🐔', kapasiteAnahtar: 'tavuk_kapasite', yedek: 6 },
-  koyun: { ad: 'Koyun', simge: '🐑', kapasiteAnahtar: 'koyun_kapasite', yedek: 4 },
-  inek:  { ad: 'İnek',  simge: '🐄', kapasiteAnahtar: 'inek_kapasite',  yedek: 4 },
-  dana:  { ad: 'Dana',  simge: '🐂', kapasiteAnahtar: 'dana_kapasite',  yedek: 4 }
+  tavuk: { ad: 'Tavuk', simge: '🐔', kapasiteAnahtar: 'tavuk_kapasite',
+           yedek: 6, yer: 'kumes' },
+  koyun: { ad: 'Koyun', simge: '🐑', kapasiteAnahtar: 'koyun_kapasite',
+           yedek: 4, yer: 'agil' },
+  inek:  { ad: 'İnek',  simge: '🐄', kapasiteAnahtar: 'inek_kapasite',
+           yedek: 4, yer: 'agil' },
+  dana:  { ad: 'Dana',  simge: '🐂', kapasiteAnahtar: 'dana_kapasite',
+           yedek: 4, yer: 'agil' }
 };
+
+// Ağılın türü: tavuk seçilmişse kümes, diğerlerinde ağıl
+const yerAd = (tur) => (tur === 'tavuk' ? 'kümes' : 'ağıl');
+const yerAdRumuz = (tur) => (tur === 'tavuk' ? 'kümese' : 'ağıla');
 
 async function fiyatlar(c) {
   const ham = duz(await ayar(c, 'beylik_fiyatlari_cache', '{}'));
@@ -112,6 +122,8 @@ async function durum(pool, playerId) {
 
     return {
       agilVar: agillar.length > 0,
+      yerAd: agillar.length && agillar[0].hayvan_turu === 'tavuk' ? 'Kümes' : 'Ağıl',
+      yerAdKucuk: agillar.length && agillar[0].hayvan_turu === 'tavuk' ? 'kümes' : 'ağıl',
       agilId: agillar.length ? agillar[0].id : null,
       hayvanToplam,
       agil: agillar[0] || null,
@@ -185,12 +197,18 @@ async function hayvanAl(pool, playerId, tur) {
       `SELECT a.*, b.fiyatlar, b.ad AS beylik_ad
          FROM agillar a JOIN beyliks b ON b.id=a.beylik_id
         WHERE a.player_id=$1 FOR UPDATE`, [playerId]);
-    if (!a) throw new Error('Önce ağıl almalısın');
+    if (!a) throw new Error('Önce ağıl ya da kümes almalısın');
+
+    // YER KURALI: kümesе yalnızca tavuk alınır; ağılda tavuk beslenmez.
+    if (tur === 'tavuk' && a.hayvan_turu && a.hayvan_turu !== 'tavuk')
+      throw new Error('Bu yer ağıl; kümeste tavuk beslenir. Tavuk için kümes kur.');
+    if (tur !== 'tavuk' && a.hayvan_turu === 'tavuk')
+      throw new Error(`Bu yer kümes; kümese yalnızca tavuk alınır. ${TURLER[tur].ad} için ağıl gerekir.`);
 
     // TEK ÇEŞİT KURALI: ağılda yalnızca ilk alınan hayvan çeşidi beslenir
     const tekCesit = duz(await ayar(c, 'tek_hayvan_cesidi', 'true')) === 'true';
     if (tekCesit && a.hayvan_turu && a.hayvan_turu !== tur)
-      throw new Error(`Bu ağılda yalnızca ${TURLER[a.hayvan_turu].ad.toLowerCase()} beslenir. `
+      throw new Error(`Bu ${yerAd(a.hayvan_turu)}de yalnızca ${TURLER[a.hayvan_turu].ad.toLowerCase()} beslenir. `
         + 'Tek çeşit kuralı var; önce mevcut hayvanları kesmen gerekir.');
     if (tekCesit && !a.hayvan_turu) {
       // Ağılda hiç hayvan yoksa çeşit bu alımla belirlenir
@@ -207,7 +225,8 @@ async function hayvanAl(pool, playerId, tur) {
       `SELECT COUNT(*) AS n FROM hayvanlar WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`,
       [a.id, tur]);
     if (Number(mevcut.n) >= kapasite)
-      throw new Error(`Ağılda en fazla ${kapasite} ${TURLER[tur].ad.toLowerCase()} beslenir`);
+      throw new Error(`${yerAd(tur) === 'kümes' ? 'Kümeste' : 'Ağılda'} en fazla ${kapasite
+        } ${TURLER[tur].ad.toLowerCase()} beslenir`);
 
     await merkez.adetKontrol(c, a.beylik_id, tur);
     const f = a.fiyatlar || {};
@@ -418,13 +437,14 @@ async function agilYik(pool, playerId) {
     await yerKontrol(c, playerId);
     const { rows: [a] } = await c.query(
       `SELECT * FROM agillar WHERE player_id=$1 FOR UPDATE`, [playerId]);
-    if (!a) throw new Error('Ağılın yok');
-    if (a.kilitli) throw new Error('Ağıl şu an bir iş için kilitli; önce işi bitir');
+    if (!a) throw new Error('Ağılın ya da kümesin yok');
+    const yer = a.hayvan_turu === 'tavuk' ? 'Kümes' : 'Ağıl';
+    if (a.kilitli) throw new Error(`${yer} şu an bir iş için kilitli; önce işi bitir`);
 
     const { rows: [mevcut] } = await c.query(
       `SELECT COUNT(*) AS n FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE`, [a.id]);
     if (Number(mevcut.n) > 0)
-      throw new Error(`Ağılda ${mevcut.n} hayvan var; yıkmak için önce hepsini kesmelisin`);
+      throw new Error(`${yer}de ${mevcut.n} hayvan var; yıkmak için önce hepsini kesmelisin`);
 
     // Açık iş ilanı varsa kapat, ağıl kilidi kalmasın
     await c.query(
@@ -441,9 +461,10 @@ async function agilYik(pool, playerId) {
        ON CONFLICT (key) DO UPDATE SET value = '1'`)
       .catch(e => { if (e.code !== '42P01') throw e; });
 
-    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Ağıl yıkıldı',
-      mesaj: 'Yeni ağıl kurup istediğin hayvanı alabilirsin' });
-    return { yikildi: true, agilId: a.id };
+    const yikilanYer = a.hayvan_turu === 'tavuk' ? 'Kümes' : 'Ağıl';
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: `${yikilanYer} yıkıldı`,
+      mesaj: `Yeni ${yikilanYer.toLowerCase()} kurup istediğin hayvanı alabilirsin` });
+    return { yikildi: true, agilId: a.id, yer: yikilanYer };
   });
 }
 
