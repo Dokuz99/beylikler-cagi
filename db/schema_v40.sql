@@ -33,7 +33,7 @@ INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
  ('olta',       'Olta',          '🎣', 'alet',    1),
  ('balta_basi', 'Balta Başı',    '🔨', 'parca',   2),
  ('kazma_basi', 'Kazma Başı',    '⛏️', 'parca',   2),
- ('sopa',       'Sopa',          '🪵', 'parca',   1),
+
  ('bicak',      'Bıçak',         '🔪', 'alet',    1),
  ('kova',       'Kova',          '🪣', 'alet',    1),
  ('eldiven',    'Eldiven',       '🧤', 'giysi',   0),
@@ -92,10 +92,9 @@ INSERT INTO uretim_tarifleri (meslek, urun_id, malzeme, sure_gun, gerek_guc, ger
  -- Balta başı ve kazma başı: 2 demir · Sopa: 1 kereste
  ('demirci', 'balta_basi', '{"demir": 2}',            1, 80, 40),
  ('demirci', 'kazma_basi', '{"demir": 2}',            1, 80, 40),
- ('demirci', 'sopa',       '{"kereste": 1}',          1, 40, 20),
- -- Balta ve kazma: baş + sopa
- ('demirci', 'balta',      '{"balta_basi": 1, "sopa": 1}', 1, 60, 30),
- ('demirci', 'kazma',      '{"kazma_basi": 1, "sopa": 1}', 1, 60, 30),
+ -- Balta ve kazma: baş + kereste (sap keresteden gelir)
+ ('demirci', 'balta',      '{"balta_basi": 1, "kereste": 1}', 1, 60, 30),
+ ('demirci', 'kazma',      '{"kazma_basi": 1, "kereste": 1}', 1, 60, 30),
  ('demirci', 'bicak',      '{"demir": 1}',            1, 80, 40),
  ('demirci', 'kova',       '{"demir": 1}',            1, 80, 40),
  -- Terzi: deri ve yünü giysiye çevirir
