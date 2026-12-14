@@ -985,15 +985,15 @@ async function agilYukle() {
     ${(() => {
       // Ağılda hangi hayvan besleniyorsa yalnızca onun işleri listelenir
       const isler = {
-        tavuk: [['yumurta', '🥚 Yumurta toplama (10 dk)']],
+        tavuk: [['yumurta', '🥚 Yumurta toplama (10 dk)'], ['kesim', '🥩 Kesim (30 dk)']],
         koyun: [['sut', '🥛 Süt sağma (30 dk)'], ['kirpma', '🧶 Kırpma (30 dk)'], ['kesim', '🥩 Kesim (30 dk)']],
         inek:  [['sut', '🥛 Süt sağma (30 dk)'], ['kesim', '🥩 Kesim (30 dk)']],
         dana:  [['kesim', '🥩 Kesim (30 dk)']]
       }[v.hayvanTuru] || [];
       if (!v.hayvanTuruAd || !isler.length) {
-        return '<p class="bos">Ağılda hayvan yok; işçi ilanı için önce hayvan almalısın.</p>';
+        return '<h4>İşçi ilanı aç</h4><p class="bos">Ağılda hayvan yok; ilan açmak için önce hayvan almalısın.</p>';
       }
-      return `<table><tr><th>Hayvan</th><th>Yapılacak iş</th><th>Ücret</th><th></th></tr>
+      return `<h4>İşçi ilanı aç</h4><table><tr><th>Hayvan</th><th>Yapılacak iş</th><th>Ücret</th><th></th></tr>
         <tr><td>${v.hayvanTuruAd}</td>
           <td><select id="agilIlanIs" class="adetKutu">
             ${isler.map(([k, ad]) => `<option value="${k}">${ad}</option>`).join('')}
