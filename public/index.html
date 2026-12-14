@@ -142,25 +142,6 @@
     <div id="calismaListe"></div>
     <div id="uzakIlanlar"></div>
 
-    <h3>Kendi beyliğim adına ilan aç</h3>
-    <p class="bos">İlan yalnızca kendi beyliğin için açılır ve o beyliğin içindeki oyunculara görünür.</p>
-    <form id="formIlan" class="satir">
-      <select name="tip" id="ilanTipi">
-        <option value="odun">Odun (kereste)</option>
-        <option value="maden">Maden</option>
-      </select>
-      <select name="urunId" id="ilanUrun">
-        <option value="kereste">Kereste</option>
-        <option value="altin">Altın</option>
-        <option value="zumrut">Zümrüt</option>
-        <option value="gumus">Gümüş</option>
-        <option value="tas">Taş</option>
-      </select>
-      <input name="ucret" type="number" min="0" value="100" placeholder="İş başı ücret (akçe)" required>
-      <input name="kontenjan" type="number" min="1" value="1" placeholder="Kaç kişi">
-      <button type="submit">İlanı aç</button>
-    </form>
-    <p class="hata" id="hataIlanAc"></p>
     <div id="beylikEnvanter"></div>
   </section>
 
@@ -172,14 +153,6 @@
     <p class="bos">Ürününü satmak için Karakter sekmesindeki envanter listesinden "Sat" düğmesini kullan.
       Birim fiyat 1-20 akçe arasıdır; aynı ürün ve aynı fiyattaki ilanlar tek satırda toplanır.</p>
 
-    <h3>Beylik adına satışa koy</h3>
-    <form id="formBeylikSat" class="satir">
-      <select name="itemId" id="beylikSatUrun" required></select>
-      <input name="adet" type="number" min="1" value="1" placeholder="Adet" required>
-      <input name="fiyat" type="number" min="1" value="10" placeholder="Birim fiyat" required>
-      <button type="submit">Beylik adına koy</button>
-    </form>
-    <p class="hata" id="hataBeylikSat"></p>
 
     <h3>Satılık ürünlerim</h3>
     <div id="pazarIlanlarim"></div>
@@ -191,6 +164,36 @@
     <div id="merkezFiyat"></div>
     <p class="hata" id="hataMerkez"></p>
     <div id="merkezSatin"></div>
+
+    <h3>Beylik Envanteri (kendi beyliğinin araçları)</h3>
+    <div id="merkezEnvanter"></div>
+    <h4>Beylik adına satışa koy</h4>
+    <form id="merkezBeylikSat" class="satir">
+      <select name="itemId" id="merkezSatUrun" required></select>
+      <input name="adet" type="number" min="1" value="1" placeholder="Adet" required>
+      <input name="fiyat" type="number" min="1" value="10" placeholder="Birim fiyat" required>
+      <button type="submit">Satışa koy</button>
+    </form>
+    <p class="hata" id="hataMerkezSat"></p>
+
+    <h4>Beylik adına ilan aç</h4>
+    <form id="merkezIlan" class="satir">
+      <select name="tip" id="merkezIlanTipi">
+        <option value="odun">Odun (kereste)</option>
+        <option value="maden">Maden</option>
+      </select>
+      <select name="urunId" id="merkezIlanUrun">
+        <option value="kereste">Kereste</option>
+        <option value="altin">Altın</option>
+        <option value="zumrut">Zümrüt</option>
+        <option value="gumus">Gümüş</option>
+        <option value="tas">Taş</option>
+      </select>
+      <input name="ucret" type="number" min="0" value="100" placeholder="İş başı ücret" required>
+      <input name="kontenjan" type="number" min="1" value="1" placeholder="Kaç kişi">
+      <button type="submit">İlanı aç</button>
+    </form>
+    <p class="hata" id="hataMerkezIlan"></p>
 
     <h3>Beylik Yönetimi</h3>
     <div id="beylikYonetim"></div>
@@ -321,7 +324,7 @@ async function karakterYukle() {
   $('#k-zeka').textContent = k.zeka;
   $('#k-karizma').textContent = k.karizma;
   $('#konumEtiket').textContent = k.bulundugu || k.beylik;
-  $('#beylikOzet').textContent = `Beylik kasası: ${k.hazine} akçe`;
+  $('#beylikOzet').textContent = '';   // kasa yalnızca Beylik Yönetimi'nde
   $('#seyahatBilgi').textContent = k.mesgul ? `Şu an: ${k.mesgul}` : '';
 
   // Karın çubuğu: 0-3 arası
