@@ -936,17 +936,32 @@ async function agilYukle() {
     return;
   }
 
-  // Her hayvan için süreli iş düğmeleri
+  // Her hayvan için süreli iş düğmeleri (tavuk dahil kesilebilir)
+  const isTanimi = {
+    yumurta: { ad: 'Yumurta topla', dk: 10, arac: '—' },
+    sut:     { ad: 'Süt sağ',       dk: 30, arac: 'kova' },
+    kirpma:  { ad: 'Kırp',          dk: 30, arac: 'bıçak' },
+    kesim:   { ad: 'Kes',           dk: 30, arac: 'bıçak' }
+  };
   const satirlar = v.hayvanlar.map(h => {
     const isler = [];
-    if (h.tur === 'tavuk' && h.adet > 0) isler.push(['yumurta', 'Yumurta topla (10 dk)']);
-    if ((h.tur === 'koyun' || h.tur === 'inek') && h.adet > 0) isler.push(['sut', 'Süt sağ (30 dk)']);
-    if (h.tur === 'koyun' && h.adet > 0) isler.push(['kirpma', 'Kırp (30 dk)']);
-    if (h.tur !== 'tavuk' && h.adet > 0) isler.push(['kesim', 'Kes (30 dk)']);
-    const dugmeler = isler
-      .map(([tip, ad]) => `<button data-is="${tip}" data-tur="${h.tur}">${ad}</button>`).join('');
+    if (h.adet > 0) {
+      if (h.tur === 'tavuk') isler.push('yumurta');
+      if (h.tur === 'koyun' || h.tur === 'inek') isler.push('sut');
+      if (h.tur === 'koyun') isler.push('kirpma');
+      isler.push('kesim');            // tavuk dahil her hayvan kesilebilir
+    }
+    const dugmeler = isler.map(tip => {
+      const t2 = isTanimi[tip];
+      return `<button data-is="${tip}" data-tur="${h.tur}">${t2.ad} (${t2.dk} dk)</button>`;
+    }).join('');
+    const bilgi = isler.map(tip => {
+      const t2 = isTanimi[tip];
+      return `${t2.ad} ${t2.dk} dk${t2.arac !== '—' ? ' (' + t2.arac + ')' : ''}`;
+    }).join(' · ');
     return `<tr>
       <td>${h.simge} ${h.ad}</td><td>${h.adet} / ${h.kapasite}</td>
+      <td>${bilgi || '—'}</td>
       <td>${v.fiyatlar[h.tur]} akçe</td>
       <td class="islemHucresi">
         <button data-hayvan="${h.tur}">Satın al</button>
@@ -964,7 +979,7 @@ async function agilYukle() {
        ${new Date(bekleyen.bitis).toLocaleTimeString('tr-TR')}</p>
        <button id="agilBitir">İşi bitir</button>`
       : '<p class="bos">Bekleyen ağıl işi yok.</p>'}
-    <table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>
+    <table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Yapılacak iş</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>
     <p class="bos">Süreler: yumurta 10 dk, süt–kırpma–kesim 30 dk. Çıkan miktar Güç ile ölçeklenir.
       Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>
     ${(() => {
