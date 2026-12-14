@@ -102,6 +102,8 @@ async function giy(pool, playerId, itemId) {
         `DELETE FROM giyilenler WHERE player_id=$1 AND item_id=$2`, [playerId, g.item_id]);
     }
 
+    // Eşya envanterden düşer: üzerine giyilir, stokta kalmaz
+    await inv.dus(c, playerId, itemId, 1);
     await c.query(
       `INSERT INTO giyilenler (player_id, item_id) VALUES ($1,$2)
        ON CONFLICT DO NOTHING`, [playerId, itemId]);
@@ -133,6 +135,8 @@ async function cikar(pool, playerId, itemId) {
     if (!g) throw new Error('Bu eşyayı giymiyorsun');
     await c.query(`DELETE FROM giyilenler WHERE player_id=$1 AND item_id=$2`,
       [playerId, itemId]);
+    // Çıkarılan eşya envantere geri döner
+    await inv.ekle(c, playerId, itemId, 1);
     const kayip = GIYSI[itemId] || 0;
     if (kayip) await c.query(
       `UPDATE players

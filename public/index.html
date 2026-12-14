@@ -87,8 +87,6 @@
         <p class="bos">Cinsiyet kayıtta seçilir ve oyun içinde değişmez.</p>
         <h4>Giyilenler</h4>
         <div id="giyilenListe"></div>
-        <h4>Giyilebilir</h4>
-        <div id="giyilebilirListe"></div>
       </div>
     </div>
 
@@ -503,15 +501,6 @@ async function karakterYukle() {
           <td><button data-cikar="${g.item_id}" class="sil">Çıkar</button></td></tr>`).join('')
         + '</table>'
       : '<p class="bos">Üzerinde giysi ya da takı yok.</p>';
-    const giyiliMi = (id) => (gv.giyilen || []).some(x => x.item_id === id);
-    $('#giyilebilirListe').innerHTML = gv.cikarilabilir.length
-      ? '<table><tr><th>Eşya</th><th>Karizma</th><th></th></tr>' +
-        gv.cikarilabilir.map(g => `<tr><td>${g.simge} ${g.ad} (${adetYazi(g.qty)})</td>
-          <td>+${g.karizma}</td>
-          <td>${giyiliMi(g.item_id)
-            ? `Üzerinde · <button data-cikar="${g.item_id}" class="sil">Çıkar</button>`
-            : `<button data-giy="${g.item_id}">Giy</button>`}</td></tr>`).join('') + '</table>'
-      : '<p class="bos">Giyilebilecek eşyan yok. Terzi ya da sarraftan alabilirsin.</p>';
 
     $$('[data-giy]').forEach(b => b.onclick = async () => {
       try {
@@ -542,13 +531,13 @@ async function karakterYukle() {
         return `<tr>
         <td>${u.simge} ${u.ad}</td><td>${adetYazi(u.qty)}</td><td>${u.toplam_agirlik}</td>
         <td class="islemHucresi">
-          ${u.cadir_esya && !v.cadirKurulu ? '<button data-kur="1">Çadırı kur</button>' : ''}
-          ${u.yenilebilir ? `<button data-ye2="${u.item_id}">Ye</button>` : ''}
-          <select id="adet-${u.item_id}" class="adetKutu">${secenekler}</select>
-          <button data-sat="${u.item_id}" data-adet="${u.qty}">Sat</button>
-          ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}
           ${v.giyilebilir && v.giyilebilir.includes(u.item_id)
-            ? `<button data-giykisa="${u.item_id}">Giy</button>` : ''}
+            ? `<button data-giykisa="${u.item_id}">Giy</button>`
+            : `${u.cadir_esya && !v.cadirKurulu ? '<button data-kur="1">Çadırı kur</button>' : ''}
+               ${u.yenilebilir ? `<button data-ye2="${u.item_id}">Ye</button>` : ''}
+               <select id="adet-${u.item_id}" class="adetKutu">${secenekler}</select>
+               <button data-sat="${u.item_id}" data-adet="${u.qty}">Sat</button>
+               ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}`}
         </td></tr>`;
       }).join('') + '</table>'
     : '<p class="bos">Üzerinde hiçbir şey yok.</p>';
