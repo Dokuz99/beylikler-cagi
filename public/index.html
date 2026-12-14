@@ -760,8 +760,9 @@ async function dogaYukle() {
 
   if (v.calisma) {
     const bitti = new Date(v.calisma.bitis) <= new Date();
-    $('#dogaCalisma').innerHTML = `<p>Devam eden iş: ${v.calisma.tip} — bitiş
-      ${new Date(v.calisma.bitis).toLocaleString('tr-TR')}</p>
+    geriSayimBaslat([['dogaGeri', v.calisma.bitis]]);
+    $('#dogaCalisma').innerHTML = `<p>Devam eden iş: <strong>${v.calisma.urun_id || v.calisma.tip}</strong>
+      <span class="bos">· kalan <span id="dogaGeri">${kalanSure(v.calisma.bitis)}</span></span></p>
       ${bitti ? '<button id="dogaTopla">Topla</button>' : '<p class="bos">Süre dolunca toplayabilirsin.</p>'}`;
     const b = $('#dogaTopla');
     if (b) b.onclick = async () => {
@@ -793,6 +794,48 @@ async function dogaBasla(tip, urunId) {
 // İlanı kim verdi? Beylik ilanı ayrı bir işaretle gösterilir.
 // Adet yazısı: tam sayı değilse en az 1 gösterilir (0.5 -> 1).
 // Böylece yarım birimlik ürünler listede boş görünmez.
+// Devam eden işlerin geri sayımını saniyede bir güncelle
+let geriZaman = null;
+function geriSayimBaslat(hedefler) {
+  if (geriZaman) clearInterval(geriZaman);
+  geriZaman = setInterval(() => {
+    let kaldi = false;
+    for (const [id, bitis] of hedefler) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      const yazi = kalanSure(bitis);
+      el.textContent = yazi;
+      if (yazi !== 'bitti') kaldi = true;
+    }
+    if (!kaldi) { clearInterval(geriZaman); geriZaman = null; }
+  }, 1000);
+}
+
+// İş adı: "yumurta_tavuk" gibi ham kod yerine okunur ad yazar
+function isAdi(tip) {
+  const t = { yumurta: 'Yumurta toplama', sut: 'Süt sağma', kirpma: 'Kırpma',
+              kesim: 'Kesim', toplam: 'Ağıl işi', ekim: 'Ekim', hasat: 'Hasat',
+              uretim: 'Üretim' };
+  const parca = String(tip || '').split('_');
+  const ad = t[parca[0]] || parca[0] || 'İş';
+  const hayvan = { tavuk: 'tavuk', koyun: 'koyun', inek: 'inek', dana: 'dana' };
+  const h = hayvan[parca[1]];
+  return h ? `${ad} (${h})` : ad;
+}
+
+// Geri sayım: kalan süreyi "12 dk 30 sn" biçiminde yazar
+function kalanSure(bitis) {
+  const ms = new Date(bitis) - new Date();
+  if (ms <= 0) return 'bitti';
+  const dk = Math.floor(ms / 60000);
+  const sn = Math.floor((ms % 60000) / 1000);
+  if (dk >= 60) {
+    const sa = Math.floor(dk / 60);
+    return `${sa} sa ${dk % 60} dk`;
+  }
+  return dk > 0 ? `${dk} dk ${sn} sn` : `${sn} sn`;
+}
+
 function adetYazi(n) {
   const s = Number(n);
   if (!Number.isFinite(s) || s <= 0) return '0';
@@ -1169,13 +1212,14 @@ async function agilYukle() {
   }).join('');
 
   const bekleyen = v.bekleyen;
+  if (bekleyen) geriSayimBaslat([['agilGeri', bekleyen.bitis]]);
   $('#agilDurum').innerHTML = `<div class="kartlar">
       <div class="kart"><span class="etiket">${v.yerAd === 'Kümes' ? 'Kümes' : 'Ağıl'}</span><strong>Açık</strong></div>
       <div class="kart"><span class="etiket">Beylik</span><strong>${v.beylik}</strong></div>
       <div class="kart"><span class="etiket">Güç ölçeği</span><strong>×${v.olcek}</strong></div>
     </div>
-    ${bekleyen ? `<p>Devam eden iş: <strong>${bekleyen.tip}</strong> — bitiş
-       ${new Date(bekleyen.bitis).toLocaleTimeString('tr-TR')}</p>
+    ${bekleyen ? `<p>Devam eden iş: <strong>${isAdi(bekleyen.tip)}</strong>
+       <span class="bos">· kalan <span id="agilGeri">${kalanSure(bekleyen.bitis)}</span></span></p>
        <button id="agilBitir">İşi bitir</button>`
       : '<p class="bos">Bekleyen ağıl işi yok.</p>'}
     ${satirlar
