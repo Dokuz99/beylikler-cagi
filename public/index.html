@@ -781,8 +781,11 @@ async function tarlaYukle() {
         } else {
           islem = '<span class="bos">Bekliyor</span>';
         }
-        // İşçi ilanı: en fazla 50 akçe
-        const ilanKutu = `<input type="number" min="1" max="${v.isciUcretUst || 50}"
+        // İşçi ilanı: ekim ve hasat için ayrı ayrı, en fazla 50 akçe
+        const ilanKutu = `<select id="ilantis-${t.id}" class="adetKutu">
+            <option value="ekim">Ekim</option>
+            <option value="hasat">Hasat</option></select>
+          <input type="number" min="1" max="${v.isciUcretUst || 50}"
             value="30" id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
           <button data-tilan="${t.id}">İşçi ilanı aç</button>`;
         return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
@@ -821,14 +824,15 @@ async function tarlaYukle() {
     } catch (e) { $('#hataTarla').textContent = e.message; }
   });
 
-  // Tarla için işçi ilanı aç (en fazla 50 akçe)
+  // Tarla için işçi ilanı aç: ekim ya da hasat (en fazla 50 akçe)
   $$('[data-tilan]').forEach(b => b.onclick = async () => {
     const tarlaId = Number(b.dataset.tilan);
     const ucret = Number($(`#ilanucret-${tarlaId}`).value);
+    const isTuru = $(`#ilantis-${tarlaId}`) ? $(`#ilantis-${tarlaId}`).value : 'ekim';
     try {
       const out = await api('/isci/ilan', { method: 'POST',
-        body: JSON.stringify({ tip: 'tarla', tarlaId, ucret }) });
-      alert(`İlan açıldı: tarla #${tarlaId}, ücret ${out.ucret} akçe. Tarla kilitlendi.`);
+        body: JSON.stringify({ tip: 'tarla', tarlaId, ucret, isTuru }) });
+      alert(`İlan açıldı: tarla #${tarlaId}, ${isTuru} işi, ücret ${out.ucret} akçe. Tarla kilitlendi.`);
       await tarlaYukle();
     } catch (e) { $('#hataTarla').textContent = e.message; }
   });
@@ -887,7 +891,19 @@ async function agilYukle() {
     <div class="satir">
       <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30" id="agilIlanUcret" class="adetKutu" style="width:60px">
       <button id="agilIlanAc">Ağıl için işçi ilanı aç</button>
-    </div>`;
+    </div>`; // eslint-disable-line
+
+  // Ağıl için işçi ilanı aç (en fazla 50 akçe)
+  const agilIlanAc = $('#agilIlanAc');
+  if (agilIlanAc) agilIlanAc.onclick = async () => {
+    const ucret = Number($('#agilIlanUcret').value);
+    try {
+      const out = await api('/isci/ilan', { method: 'POST',
+        body: JSON.stringify({ tip: 'agil', agilId: v.agil.id, ucret }) });
+      alert(`İlan açıldı: ağıl, ücret ${out.ucret} akçe. Ağıl kilitlendi.`);
+      await agilYukle();
+    } catch (e) { $('#hataAgil').textContent = e.message; }
+  };
 
   const bitirBtn = $('#agilBitir');
   if (bitirBtn) bitirBtn.onclick = async () => {
