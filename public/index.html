@@ -1101,7 +1101,8 @@ async function agilYukle() {
   }
 
   // Hayvan yoksa ağılı yıkma seçeneği çıkar; sonra yeni ağıl kurulabilir
-  const yikBolum = (v.hayvanToplam === 0)
+  const hayvanYok = Number(v.hayvanToplam || 0) === 0;
+  const yikBolum = (v.agilVar && hayvanYok)
     ? `<div class="satir" style="margin-top:10px">
          <button id="agilYik" class="sil">Ağılı yık</button>
          <span class="bos">Ağılda hayvan yok. Yıkıp yenisini kurup istediğin hayvanı alabilirsin.</span>
@@ -1157,7 +1158,10 @@ async function agilYukle() {
        ${new Date(bekleyen.bitis).toLocaleTimeString('tr-TR')}</p>
        <button id="agilBitir">İşi bitir</button>`
       : '<p class="bos">Bekleyen ağıl işi yok.</p>'}
-    <table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>
+    ${satirlar
+      ? `<table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>`
+      : '<p class="bos">Ağılda hayvan yok. Aşağıdan ağılı yıkıp yenisini kurabilirsin.</p>'}
+    ${yikBolum}
     <p class="bos">Süreler: yumurta 10 dk, süt–kırpma–kesim 30 dk. Çıkan miktar Güç ile ölçeklenir.
       Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>
     `;

@@ -95,10 +95,25 @@ async function durum(pool, playerId) {
     const maxO = sayi(duz(await ayar(c, 'guc_orani_max', 1.5)));
     const olcek = minO + (maxO - minO) * (Number(p2 ? p2.guc : 0) / 250);
 
+    // Ağılda kalan hayvan sayısı doğrudan veritabanından sayılır:
+    // seçili tür kaydı eski kalsa bile toplam doğru çıkar.
+    let hayvanToplam = 0;
+    if (agillar.length) {
+      const { rows: [top] } = await c.query(
+        `SELECT COUNT(*) AS n FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE`,
+        [agillar[0].id]);
+      hayvanToplam = Number(top.n);
+      // Tür kaydı boş kalmışsa temizle: hayvan yoksa çeşit de yok
+      if (hayvanToplam === 0 && agillar[0].hayvan_turu) {
+        await c.query(`UPDATE agillar SET hayvan_turu=NULL WHERE id=$1`, [agillar[0].id]);
+        agillar[0].hayvan_turu = null;
+      }
+    }
+
     return {
       agilVar: agillar.length > 0,
       agilId: agillar.length ? agillar[0].id : null,
-      hayvanToplam: hayvanlar.reduce((t, h) => t + Number(h.adet || 0), 0),
+      hayvanToplam,
       agil: agillar[0] || null,
       agilFiyat: Number(p.agil_fiyat),
       beylik: p.beylik_ad, beylik_id: p.beylik_id,
