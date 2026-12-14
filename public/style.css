@@ -105,14 +105,13 @@ th { font-size: 12px; text-transform: uppercase; color: #7a6a52; }
   border-radius: 4px; box-shadow: none;
   max-width: 190px;
 }
-.miniBaslik { font-weight: bold; margin-bottom: 3px; font-size: 11px; }
-.miniSatir { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 3px; }
+.miniSatir { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .miniSatir label { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; }
 .miniSatir select, .miniSatir input {
   padding: 1px 2px; font-size: 11px; margin: 0; height: 20px;
 }
-.miniSatir select { width: 48px; }
-.miniSatir input { width: 54px; }
+.miniSatir select { width: 46px; }
+.miniSatir input { width: 50px; }
 .miniDugmeler { display: flex; gap: 3px; }
 .miniDugmeler button { padding: 1px 6px; font-size: 10px; }
 .miniHata { min-height: 0; font-size: 10px; margin: 2px 0 0; }
