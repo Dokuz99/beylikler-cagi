@@ -191,6 +191,9 @@
     <div id="merkezFiyat"></div>
     <p class="hata" id="hataMerkez"></p>
     <div id="merkezSatin"></div>
+
+    <h3>Beylik Yönetimi</h3>
+    <div id="beylikYonetim"></div>
   </section>
 
   <section id="sayfaBeylikler" class="sayfa" hidden>
@@ -250,7 +253,7 @@ function sayfaAc(ad) {
   if (ad === 'doga') dogaYukle();
   if (ad === 'ilanlar') ilanYukle();
   if (ad === 'pazar') pazarYukle();
-  if (ad === 'merkez') merkezYukle();
+  if (ad === 'merkez') { merkezYukle(); beylikYukle(); }
   if (ad === 'beylikler') beylikleriYukle();
 }
 $$('#sekmeler button').forEach(b => b.onclick = () => sayfaAc(b.dataset.sayfa));
@@ -1167,5 +1170,6 @@ $('#formKayit').onsubmit = async (e) => {
   catch { setJeton(null); goster(false); }
 })();
 </script>
+<script src="/beylik.js"></script>
 </body>
 </html>

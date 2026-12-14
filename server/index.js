@@ -20,6 +20,8 @@ const notlar = require('./notlar');
 const bildirim = require('./bildirim');
 const depo = require('./depo');
 const envanterIslem = require('./envanter_islem');
+const beylik = require('./beylik');
+const tick = require('./tick');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -172,6 +174,25 @@ app.post('/api/agil/is', wrap(async r =>
 app.post('/api/agil/bitir', wrap(async r => agil.isBitir(pool, uid(r))));
 
 // --- BEYLİK MERKEZİ ---------------------------------------------------------
+// --- BEYLİK YÖNETİMİ: vergi, saygınlık, taht ---
+app.get('/api/beylik2', wrap(async r => {
+  const c = await pool.connect();
+  try {
+    const v = await beylik.durum(pool, uid(r));
+    const { rows: divan } = await c.query(
+      `SELECT o.gorev, p.username FROM offices o JOIN players p ON p.id=o.player_id
+        WHERE o.beylik_id=$1 AND o.aktif=TRUE ORDER BY o.id`, [v.beylik.id]);
+    return { ...v, divan };
+  } finally { c.release(); }
+}));
+app.post('/api/beylik2/vergi', wrap(async r =>
+  beylik.vergiAyarla(pool, uid(r), r.body.oran)));
+app.post('/api/beylik2/taht', wrap(async r => beylik.tahtaOtur(pool, uid(r))));
+app.post('/api/beylik2/durum', wrap(async r =>
+  beylik.durumAyarla(pool, uid(r), String(r.body.alan || ''), r.body.deger)));
+// Gün sonunu elle çalıştır (test için)
+app.post('/api/beylik2/gunsonu', wrap(async () => beylik.gunSonu(pool)));
+
 app.get('/api/merkez', wrap(async r => merkez.durum(pool, uid(r))));
 app.post('/api/merkez/fiyat', wrap(async r =>
   merkez.fiyatAyarla(pool, uid(r), String(r.body.alan || ''), r.body.deger)));
@@ -251,7 +272,8 @@ async function kur() {
                    'schema_v19.sql', 'schema_v20.sql', 'schema_v21.sql',
                    'schema_v22.sql', 'schema_v23.sql', 'schema_v24.sql',
                    'schema_v25.sql', 'schema_v26.sql', 'schema_v27.sql',
-                   'schema_v28.sql', 'schema_v29.sql', 'schema_v30.sql']) {
+                   'schema_v28.sql', 'schema_v29.sql', 'schema_v30.sql',
+                   'schema_v31.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');
@@ -276,7 +298,10 @@ async function kur() {
 
 const PORT = process.env.PORT || 3000;
 kur()
-  .then(() => app.listen(PORT, () => console.log('Beylikler Çağı :' + PORT)))
+  .then(() => {
+    app.listen(PORT, () => console.log('Beylikler Çağı :' + PORT));
+    tick.baslat(pool);
+  })
   .catch(e => {
     console.error('Veritabanı kurulamadı:', e.message || '(mesaj yok)');
     console.error('Hata kodu:', e.code || '-');
