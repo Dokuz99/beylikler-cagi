@@ -119,10 +119,21 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
     const bitis = new Date(Date.now() + saat * 60 * 60 * 1000);
 
+    // Çalışma kaydında urun_id zorunludur: hedef ürün (tarla) ya da hayvan (ağıl)
+    let urunId = i.hedef_urun || i.urun_id || null;
+    if (!urunId || typeof urunId !== 'string') {
+      if (i.tip === 'tarla') urunId = 'bugday';
+      else if (i.tip === 'agil') urunId = 'tavuk';
+      else urunId = 'kereste';
+    }
+    const { rows: [kontrol] } = await c.query(
+      `SELECT id FROM items WHERE id=$1`, [urunId]);
+    if (!kontrol) urunId = 'bugday';   // katalogda yoksa geçerli bir ürüne düş
+
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)
-       VALUES ($1,$2,$3,NULL,NULL,$4,$5) RETURNING id, bitis`,
-      [playerId, i.id, i.tip, i.ucret, bitis]);
+       VALUES ($1,$2,$3,$4,NULL,$5,$6) RETURNING id, bitis`,
+      [playerId, i.id, i.tip, urunId, i.ucret, bitis]);
     await c.query(`UPDATE ilanlar SET dolu = dolu + 1, aktif = FALSE WHERE id=$1`, [i.id]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, 'İş: ' + i.tip]);
