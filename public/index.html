@@ -908,13 +908,15 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
     }
 
     const kapat = (sonuc) => { kutu.remove(); coz(sonuc); };
-    kutu.querySelector('.miniIptal').onclick = () => kapat(null);
+    const iptal = kutu.querySelector('.miniIptal');
+    if (iptal) iptal.onclick = () => kapat(null);
     kutu.querySelector('.miniTamam').onclick = () => {
       const hata = kutu.querySelector('.miniHata');
-      // Adet, satırdaki açılır kutudan okunur (Sat satırının adedi)
-      const adetKutu = document.querySelector(`#adet-${val ? val.item_id : ''}`);
+      // Adet: satırdaki açılır kutudan okunur (Satır başındaki adet seçimi).
+      // Ürün kimliği islemPenceresi'ne verilen urun nesnesinden gelir.
+      const adetKutu = document.querySelector(`#adet-${urun.item_id}`);
       let adet = adetKutu ? Number(adetKutu.value) : elinde;
-      if (adetKutu && (!Number.isInteger(adet) || adet < 1 || adet > elinde)) {
+      if (!Number.isInteger(adet) || adet < 1 || adet > elinde) {
         hata.textContent = `Adet 1-${elinde} arasında olmalı`; return;
       }
       let fiyat = null;
