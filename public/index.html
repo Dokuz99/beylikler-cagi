@@ -722,7 +722,7 @@ async function dogaYukle() {
   // Her maden ayrı satırda: simge, ad, süre ve ücret
   $('#madenKutu').innerHTML = v.madenler.length
     ? '<h3>Bu beyliğin madenleri</h3>' +
-      '<table><tr><th>Maden</th><th>Süre</th><th>Ücret</th><th></th></tr>' +
+      '<table><tr><th>Maden</th><th>Süre</th><th>Kazanç</th><th></th></tr>' +
       v.madenler.map(m => `<tr>
         <td>${m.simge} ${m.ad}</td>
         <td>1 iş günü</td>
