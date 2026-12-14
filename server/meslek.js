@@ -10,9 +10,9 @@ const { tx, ayar, sayi, duz } = inv;
 const MESLEKLER = {
   kasap:   { ad: 'Kasap',   simge: '🥩', gerek: ['guc', 'zeka'],         aciklama: 'Et ve butu porsiyona çevirir' },
   terzi:   { ad: 'Terzi',   simge: '🧵', gerek: ['karizma', 'zeka'],     aciklama: 'Deri ve yünden giysi üretir' },
-  demirci: { ad: 'Demirci', simge: '🔨', gerek: ['guc', 'zeka'],         aciklama: 'Demirden alet üretir' },
+  demirci: { ad: 'Demirci', simge: '🔨', gerek: ['guc', 'zeka'],         aciklama: 'Alet, zırh, mızrak ve kılıç üretir' },
   sarraf:  { ad: 'Sarraf',  simge: '💍', gerek: ['zeka', 'karizma'],     aciklama: 'Madenlerden takı üretir' },
-  marangoz:{ ad: 'Marangoz', simge: '🪚', gerek: ['guc', 'zeka'],         aciklama: 'Keresteden sopa, sepet, kayık ve kürek yapar' },
+  marangoz:{ ad: 'Marangoz', simge: '🪚', gerek: ['guc', 'zeka'],         aciklama: 'Keresteden sopa, sepet, kayık, kürek ve kalkan yapar' },
   firinci: { ad: 'Fırıncı', simge: '🍞', gerek: ['guc', 'zeka'],          aciklama: 'Buğdaydan ekmek yapar' },
   doktor:  { ad: 'Doktor',  simge: '⚕️', gerek: ['zeka', 'karizma'],     aciklama: 'Hastalıkları iyileştirir' }
 };
