@@ -122,8 +122,16 @@ async function durum(pool, playerId) {
 
     return {
       agilVar: agillar.length > 0,
-      yerAd: agillar.length && agillar[0].hayvan_turu === 'tavuk' ? 'Kümes' : 'Ağıl',
-      yerAdKucuk: agillar.length && agillar[0].hayvan_turu === 'tavuk' ? 'kümes' : 'ağıl',
+      // Yer adı: içinde tavuk varsa KÜMES, diğer hayvanlarda AĞIL.
+      // Hiç hayvan yoksa tür henüz belirlenmediği için 'Ağıl / kümes' denir.
+      yerAd: !agillar.length ? null
+        : (agillar[0].hayvan_turu === 'tavuk' ? 'Kümes'
+          : agillar[0].hayvan_turu ? 'Ağıl' : 'Ağıl / kümes'),
+      yerAdKucuk: !agillar.length ? null
+        : (agillar[0].hayvan_turu === 'tavuk' ? 'kümes'
+          : agillar[0].hayvan_turu ? 'ağıl' : 'ağıl / kümes'),
+      tavukVar: agillar.length && Number(hayvanToplam) > 0
+        && agillar[0].hayvan_turu === 'tavuk',
       agilId: agillar.length ? agillar[0].id : null,
       hayvanToplam,
       agil: agillar[0] || null,

@@ -1095,9 +1095,9 @@ async function agilYukle() {
 
   if (!v.agilVar) {
     const ucret = v.agilYenilemeHak ? v.agilYenilemeUcret : v.agilFiyat;
-    const baslik = v.agilYenilemeHak ? 'Yenileme ücreti' : 'Ağıl / kümes fiyatı';
+    const baslik = v.agilYenilemeHak ? 'Yenileme ücreti' : 'Ağıl fiyatı';
     const dugmeYazi = v.agilYenilemeHak
-      ? `Yerini yenile (${ucret} akçe)` : `Ağıl ya da kümes kur (${ucret} akçe)`;
+      ? `Yerini yenile (${ucret} akçe)` : `Ağıl al (${ucret} akçe)`;
     $('#agilDurum').innerHTML = `<div class="kartlar">
         <div class="kart"><span class="etiket">${baslik}</span><strong>${ucret} akçe</strong></div>
       </div>
@@ -1124,8 +1124,8 @@ async function agilYukle() {
   const hayvanYok = Number(v.hayvanToplam || 0) === 0;
   const yikBolum = (v.agilVar && hayvanYok)
     ? `<div class="satir" style="margin-top:10px">
-         <button id="agilYik" class="sil">${v.yerAd === 'Kümes' ? 'Kümesi yık' : 'Ağılı yık'}</button>
-         <span class="bos">${v.yerAd === 'Kümes' ? 'Kümeste' : 'Ağılda'} hayvan yok. Yıkıp yenisini kurup istediğin hayvanı alabilirsin.</span>
+         <button id="agilYik" class="sil">${v.tavukVar ? 'Kümesi yık' : 'Ağılı yık'}</button>
+         <span class="bos">${v.tavukVar ? 'Kümeste' : 'Ağılda'} hayvan yok. Yıkıp yenisini kurup istediğin hayvanı alabilirsin.</span>
        </div>`
     : '';
 
@@ -1170,7 +1170,7 @@ async function agilYukle() {
 
   const bekleyen = v.bekleyen;
   $('#agilDurum').innerHTML = `<div class="kartlar">
-      <div class="kart"><span class="etiket">${v.yerAd || 'Ağıl'}</span><strong>Açık</strong></div>
+      <div class="kart"><span class="etiket">${v.yerAd === 'Kümes' ? 'Kümes' : 'Ağıl'}</span><strong>Açık</strong></div>
       <div class="kart"><span class="etiket">Beylik</span><strong>${v.beylik}</strong></div>
       <div class="kart"><span class="etiket">Güç ölçeği</span><strong>×${v.olcek}</strong></div>
     </div>
