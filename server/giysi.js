@@ -39,12 +39,12 @@ async function durum(pool, playerId) {
 
     // Envanterde giyilebilecek ama giyilmemiş eşyalar
     const { rows: envanter } = await c.query(
-      `SELECT i.item_id, i.ad, i.simge, inv.qty,
+      `SELECT inv.item_id, i.ad, i.simge, inv.qty,
               COALESCE(ge.karizma, 0) AS karizma, COALESCE(ge.cinsiyet,'her') AS cinsiyet
          FROM inventory inv JOIN items i ON i.id = inv.item_id
          LEFT JOIN giysi_etkileri ge ON ge.item_id = i.id
         WHERE inv.player_id=$1 AND inv.qty > 0
-          AND i.id = ANY($2::text[]) ORDER BY i.ad`,
+          AND inv.item_id = ANY($2::text[]) ORDER BY i.ad`,
       [playerId, GİYİLECEK]).catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
 
     const giyilenKarizma = giyilen.reduce((t, g) => t + Number(g.karizma || 0), 0);
