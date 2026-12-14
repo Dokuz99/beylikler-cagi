@@ -13,10 +13,9 @@ const KURALLAR = {
   dana:        { min: 1, max: 5000, ad: 'Dana fiyatı' }
 };
 
-// Beylik kaç adet satışa çıkarıyor? Kalan = ilan edilen - satılan
+// Yalnızca hayvanlar için satılık adet tutulur.
+// Tarla ve ağıl her seferinde 1 adet satılır; beylik yalnızca fiyat belirler.
 const ADETLER = {
-  tarla: { max: 200, ad: 'Tarla adedi' },
-  agil:  { max: 200, ad: 'Ağıl adedi' },
   tavuk: { max: 999, ad: 'Tavuk adedi' },
   koyun: { max: 999, ad: 'Koyun adedi' },
   inek:  { max: 999, ad: 'İnek adedi' },
@@ -78,9 +77,12 @@ async function durum(pool, playerId) {
     satilan.rows.forEach(s => { satilanMap[s.tur] = Number(s.n); });
     const adet = {};
     for (const tur of Object.keys(ADETLER)) {
-      const ilan = sayi(duz(await ayar(c, `adet_${tur}`, tur === 'agil' ? 50 : tur === 'tarla' ? 100 : 20)));
+      const ilan = sayi(duz(await ayar(c, `adet_${tur}`, 20)));
       adet[tur] = Math.max(0, ilan - (satilanMap[tur] || 0));
     }
+    // Tarla ve ağıl: adet yok, her seferinde 1 satılır
+    adet.tarla = 1;
+    adet.agil = 1;
 
     const yetkili = await yetkiliMi(c, b.id, playerId);
 

@@ -74,8 +74,6 @@ async function tarlaAl(pool, playerId) {
       `SELECT COUNT(*) AS n FROM tarlalar WHERE player_id=$1`, [playerId]);
     if (Number(mevcut.n) >= a.limit)
       throw new Error(`En fazla ${a.limit} tarla alabilirsin`);
-    // Beylik bu kadar tarla satışa çıkarmış mı?
-    await merkez.adetKontrol(c, p.beylik_id, 'tarla');
     const fiyat = Number(p.tarla_fiyat);
     const { rowCount } = await c.query(
       `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [fiyat, playerId]);

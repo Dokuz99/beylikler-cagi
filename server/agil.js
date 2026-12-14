@@ -105,7 +105,6 @@ async function agilAl(pool, playerId) {
     const { rows: [mevcut] } = await c.query(
       `SELECT COUNT(*) AS n FROM agillar WHERE player_id=$1`, [playerId]);
     if (Number(mevcut.n) >= limit) throw new Error(`En fazla ${limit} ağıl alabilirsin`);
-    await merkez.adetKontrol(c, p.beylik_id, 'agil');
     const fiyat = Number(p.agil_fiyat);
     const { rowCount } = await c.query(
       `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [fiyat, playerId]);
