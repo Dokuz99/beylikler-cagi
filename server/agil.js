@@ -118,89 +118,133 @@ async function hayvanAl(pool, playerId, tur) {
   });
 }
 
-// Hayvan ürünlerini topla (günü gelmişse)
-async function urunleriTopla(pool, playerId) {
-  return tx(pool, async c => {
-    const { rows: [a] } = await c.query(`SELECT * FROM agillar WHERE player_id=$1`, [playerId]);
-    if (!a) throw new Error('Önce ağıl almalısın');
-
-    const bugun = new Date().toISOString().slice(0, 10);
-    const { rows: hayvanlar } = await c.query(
-      `SELECT * FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE`, [a.id]);
-    const alinan = {};
-
-    for (const h of hayvanlar) {
-      const gecti = !h.urun_gunu || h.urun_gunu < bugun;
-      if (!gecti) continue;
-      let item = null, adet = 0;
-      if (h.tur === 'tavuk') { item = 'yumurta'; adet = 1; }
-      else if (h.tur === 'koyun') { item = 'sut'; adet = 1; }
-      else if (h.tur === 'inek') { item = 'sut'; adet = 1; }
-      else continue;   // dana ürün vermez
-      await inv.ekle(c, playerId, item, adet);
-      await c.query(`UPDATE hayvanlar SET urun_gunu=CURRENT_DATE WHERE id=$1`, [h.id]);
-      alinan[item] = (alinan[item] || 0) + adet;
-    }
-
-    // Koyun yünü: 3 günde bir
-    const yunGun = sayi(duz(await ayar(c, 'koyun_yun_gun', 3)));
-    for (const h of hayvanlar.filter(x => x.tur === 'koyun')) {
-      const { rows: [k] } = await c.query(
-        `SELECT 1 FROM calismalar WHERE player_id=$1 AND tip='yun_kesim'
-          AND bitis > now() - ($2 || ' days')::interval LIMIT 1`, [playerId, yunGun]);
-      if (k) break;
-      await inv.ekle(c, playerId, 'yun', 1);
-      await c.query(
-        `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis, bitti, teslim)
-         VALUES ($1,'yun_kesim','yun','el',0,now(),TRUE,TRUE)`, [playerId]);
-      alinan['yun'] = (alinan['yun'] || 0) + 1;
-    }
-
-    return { alinan, hayvanSayisi: hayvanlar.length };
-  });
+// Güç ölçeği: 0.5 - 1.5 arası, Güç 250'ye göre
+async function gucOlcek(c, playerId) {
+  const { rows: [p] } = await c.query(`SELECT guc FROM players WHERE id=$1`, [playerId]);
+  const min = sayi(duz(await ayar(c, 'guc_orani_min', 0.5)));
+  const max = sayi(duz(await ayar(c, 'guc_orani_max', 1.5)));
+  const guc = Number(p ? p.guc : 0);
+  return min + (max - min) * (guc / 250);
 }
 
-// Hayvan kes: et ve deri
-async function kes(pool, playerId, tur) {
+const rast = ([mn, mx]) => mn + Math.floor(Math.random() * (mx - mn + 1));
+async function aralik(c, anahtar, yedek) {
+  const ham = duz(await ayar(c, anahtar, yedek));
+  try { const v = JSON.parse(ham); return [Number(v[0]), Number(v[1])]; }
+  catch { return [Number(ham) || 1, Number(ham) || 1]; }
+}
+
+// --- SÜRELİ İŞLER ---------------------------------------------------------
+// tip: 'sut' | 'kesim' | 'kirpma' | 'yumurta'
+async function isBaslat(pool, playerId, tip, tur) {
+  if (!['sut', 'kesim', 'kirpma', 'yumurta'].includes(tip)) throw new Error('Geçersiz iş');
   if (!TURLER[tur]) throw new Error('Geçersiz hayvan');
-  if (tur === 'tavuk') throw new Error('Tavuk kesilmez');
   return tx(pool, async c => {
-    const { rows: [a] } = await c.query(`SELECT * FROM agillar WHERE player_id=$1`, [playerId]);
+    const { rows: [a] } = await c.query(
+      `SELECT * FROM agillar WHERE player_id=$1 FOR UPDATE`, [playerId]);
     if (!a) throw new Error('Önce ağıl almalısın');
-    const { rows: [h] } = await c.query(
-      `SELECT * FROM hayvanlar WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE
-        ORDER BY id LIMIT 1 FOR UPDATE`, [a.id, tur]);
-    if (!h) throw new Error(`Ağılda ${TURLER[tur].ad.toLowerCase()} yok`);
 
-    const aralik = async (anahtar, yedek) => {
-      const ham = duz(await ayar(c, anahtar, yedek));
-      try { const v = JSON.parse(ham); return [Number(v[0]), Number(v[1])]; }
-      catch { return [Number(ham) || 1, Number(ham) || 1]; }
-    };
-    const rast = ([mn, mx]) => mn + Math.floor(Math.random() * (mx - mn + 1));
+    const { rows: [p] } = await c.query(
+      `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId]);
+    if (p.busy_until && new Date(p.busy_until) > new Date())
+      throw new Error('Şu an bir işle meşgulsün');
 
-    const verilen = {};
-    if (tur === 'koyun') {
-      const deri = rast(await aralik('koyun_kesim_deri', '[1,2]'));
-      await inv.ekle(c, playerId, 'deri', deri);
-      verilen.deri = deri;
-    } else if (tur === 'inek') {
-      const et = sayi(duz(await ayar(c, 'inek_kesim_et', 1)));
-      const deri = rast(await aralik('inek_kesim_deri', '[1,2]'));
-      await inv.ekle(c, playerId, 'et', et);
-      await inv.ekle(c, playerId, 'deri', deri);
-      verilen.et = et; verilen.deri = deri;
-    } else if (tur === 'dana') {
-      const et = rast(await aralik('dana_kesim_et', '[1,3]'));
-      const deri = rast(await aralik('dana_kesim_deri', '[1,3]'));
-      await inv.ekle(c, playerId, 'et', et);
-      await inv.ekle(c, playerId, 'deri', deri);
-      verilen.et = et; verilen.deri = deri;
-    }
+    // İşle uyumlu hayvan var mı
+    if (tip === 'yumurta' && tur !== 'tavuk') throw new Error('Yumurta yalnızca tavuktan toplanır');
+    if (tip === 'kirpma' && tur !== 'koyun') throw new Error('Yün yalnızca koyundan kırpılır');
+    if (tip === 'sut' && !['koyun', 'inek'].includes(tur))
+      throw new Error('Süt yalnızca koyun ve inekten sağılır');
+    if (tip === 'kesim' && tur === 'tavuk') throw new Error('Tavuk kesilmez');
 
-    await c.query(`UPDATE hayvanlar SET kesildi=TRUE WHERE id=$1`, [h.id]);
-    return { tur, verilen };
+    const { rows: [adet] } = await c.query(
+      `SELECT COUNT(*) AS n FROM hayvanlar
+        WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`, [a.id, tur]);
+    if (Number(adet.n) < 1) throw new Error(`Ağılda ${TURLER[tur].ad.toLowerCase()} yok`);
+
+    const anahtar = tip === 'sut' ? 'sut_dk'
+                  : tip === 'kesim' ? 'kesim_dk'
+                  : tip === 'kirpma' ? 'kirpma_dk' : 'yumurta_dk';
+    const yedek = tip === 'yumurta' ? 10 : 30;
+    const dk = sayi(duz(await ayar(c, anahtar, yedek)));
+    const bitis = new Date(Date.now() + dk * 60 * 1000);
+
+    const { rows: [cal] } = await c.query(
+      `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis)
+       VALUES ($1,$2,$3,'el',0,$4) RETURNING id, bitis`,
+      [playerId, tip + '_' + tur, tur, bitis]);
+    await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
+      [playerId, bitis, `Ağıl işi: ${tip} (${tur}) → ${cal.id}`]);
+    return { calismaId: cal.id, tip, tur, dk, bitis };
   });
 }
 
-module.exports = { durum, agilAl, hayvanAl, urunleriTopla, kes, TURLER };
+// Bekleyen ağıl işini tamamla: çıkan ürünler Güç'e göre ölçeklenir
+async function isBitir(pool, playerId) {
+  return tx(pool, async c => {
+    const { rows: [cal] } = await c.query(
+      `SELECT * FROM calismalar WHERE player_id=$1 AND bitti=FALSE
+        AND tip LIKE '%\_%' ORDER BY basladi DESC LIMIT 1 FOR UPDATE`, [playerId]);
+    if (!cal) throw new Error('Bekleyen ağıl işi yok');
+    if (new Date(cal.bitis) > new Date()) throw new Error('İş süresi henüz dolmadı');
+
+    const [tip, tur] = cal.tip.split('_');
+    const olcek = await gucOlcek(c, playerId);
+    const kisi = sayi(duz(await ayar(c, tur === 'tavuk' ? 'yumurta_tavuk_miktar'
+      : tur === 'inek' ? 'sut_inek_miktar' : 'sut_koyun_miktar', 2)));
+    const verilen = {};
+
+    if (tip === 'yumurta') {
+      const n = Math.max(1, Math.round(kisi * olcek));
+      await inv.ekle(c, playerId, 'yumurta', n); verilen.yumurta = n;
+    } else if (tip === 'sut') {
+      const n = Math.max(1, Math.round(kisi * olcek));
+      await inv.ekle(c, playerId, 'sut', n); verilen.sut = n;
+    } else if (tip === 'kirpma') {
+      // 2 günde bir 5, 1 günde 2 — hangisi geçtiyse
+      const { rows: [son] } = await c.query(
+        `SELECT MAX(bitis) AS son FROM calismalar
+          WHERE player_id=$1 AND tip LIKE 'kirpma%' AND bitti=TRUE`, [playerId]);
+      const gunFarki = son && son.son
+        ? Math.floor((Date.now() - new Date(son.son)) / 86400000) : 2;
+      const taban = gunFarki >= 2
+        ? sayi(duz(await ayar(c, 'yun_2gun', 5)))
+        : sayi(duz(await ayar(c, 'yun_1gun', 2)));
+      const n = Math.max(1, Math.round(taban * olcek));
+      await inv.ekle(c, playerId, 'yun', n); verilen.yun = n;
+    } else if (tip === 'kesim') {
+      let et = 0, deri = 0;
+      if (tur === 'koyun') deri = rast(await aralik(c, 'koyun_kesim_deri', '[1,2]'));
+      else if (tur === 'inek') {
+        et = sayi(duz(await ayar(c, 'inek_kesim_et', 1)));
+        deri = rast(await aralik(c, 'inek_kesim_deri', '[1,2]'));
+      } else if (tur === 'dana') {
+        et = rast(await aralik(c, 'dana_kesim_et', '[1,3]'));
+        deri = rast(await aralik(c, 'dana_kesim_deri', '[1,3]'));
+      }
+      et = Math.max(0, Math.round(et * olcek));
+      deri = Math.max(1, Math.round(deri * olcek));
+      if (et) { await inv.ekle(c, playerId, 'et', et); verilen.et = et; }
+      await inv.ekle(c, playerId, 'deri', deri); verilen.deri = deri;
+
+      const { rows: [h] } = await c.query(
+        `SELECT h.id FROM hayvanlar h JOIN agillar a ON a.id=h.agil_id
+          WHERE a.player_id=$1 AND h.tur=$2 AND h.kesildi=FALSE
+          ORDER BY h.id LIMIT 1 FOR UPDATE`, [playerId, tur]);
+      if (h) await c.query(`UPDATE hayvanlar SET kesildi=TRUE WHERE id=$1`, [h.id]);
+    }
+
+    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+    await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [playerId]);
+    return { tip, tur, verilen, olcek: Number(olcek.toFixed(2)) };
+  });
+}
+
+// Bekleyen iş bilgisi (durum ekranı için)
+async function bekleyenIs(c, playerId) {
+  const { rows } = await c.query(
+    `SELECT id, tip, bitis FROM calismalar WHERE player_id=$1 AND bitti=FALSE
+      AND tip LIKE '%\_%' ORDER BY basladi DESC LIMIT 1`, [playerId]);
+  return rows.length ? rows[0] : null;
+}
+
+module.exports = { durum, agilAl, hayvanAl, isBaslat, isBitir, bekleyenIs, gucOlcek, TURLER };
