@@ -18,7 +18,8 @@ async function durum(pool, playerId) {
   const c = await pool.connect();
   try {
     const { rows: [p] } = await c.query(
-      `SELECT p.id, p.username, p.guc, p.zeka, p.karizma, p.karin, p.akce,
+      `SELECT p.id, p.username, p.guc, p.zeka, p.karizma,
+              COALESCE(p.giysi_karizma, 0) AS giysi_karizma, p.karin, p.akce,
               p.cinsiyet,
               p.aclik_gunu, p.busy_reason, p.busy_until,
               kb.ad AS beylik, kb.hazine, sb.ad AS bulundugu
@@ -58,7 +59,10 @@ async function durum(pool, playerId) {
     return {
       karakter: {
         username: p.username, beylik: p.beylik, bulundugu: p.bulundugu,
-        guc: p.guc, zeka: p.zeka, karizma: p.karizma,
+        guc: p.guc, zeka: p.zeka,
+        // Görünen karizma: taban + giyilen eşyaların toplamı
+        karizma: Number(p.karizma) + Number(p.giysi_karizma || 0),
+        giysiKarizma: Number(p.giysi_karizma || 0),
         karin: p.karin, karinLimiti: a.karinLimiti,
         doydu: p.karin >= a.karinLimiti,
         aclikGunu: p.aclik_gunu, akce: p.akce, hazine: p.hazine,

@@ -17,6 +17,9 @@ const GIYSI = {
   kilic: 0, mizrak: 0, zirh: 0, kalkan: 0
 };
 const GİYİLECEK = Object.keys(GIYSI);
+
+// Özellik üst sınırı: bu değere ulaşan oyuncuda giysi etkisi üzerine eklenir
+const UST_SINIR = 250;
 const SLOT = {
   sapka: 'baş', gomlek: 'gövde', kaftan: 'gövde', pantalon: 'bacak',
   salvar: 'bacak', ayakkabi: 'ayak', bot: 'ayak', corap: 'ayak',
@@ -103,11 +106,16 @@ async function giy(pool, playerId, itemId) {
       `INSERT INTO giyilenler (player_id, item_id) VALUES ($1,$2)
        ON CONFLICT DO NOTHING`, [playerId, itemId]);
 
-    // Karizma etkisi oyuncuya işlenir
+    // Karizma etkisi: özellik 250'ye (üst sınır) ulaşmışsa giysi etkisi
+    // üst sınırın üzerine eklenir; aksi halde normal eklenir ve 250'de durur.
     const kazanc = GIYSI[itemId] || 0;
     if (kazanc) await c.query(
-      `UPDATE players SET karizma = LEAST(250, karizma + $2) WHERE id=$1`,
-      [playerId, kazanc]);
+      `UPDATE players
+          SET giysi_karizma = LEAST(1000, COALESCE(giysi_karizma,0) + $2),
+              karizma = CASE WHEN karizma >= $3
+                             THEN karizma
+                             ELSE LEAST($3, karizma + $2) END
+        WHERE id=$1`, [playerId, kazanc, UST_SINIR]);
 
     const { rows: [it] } = await c.query(`SELECT ad, simge FROM items WHERE id=$1`, [itemId]);
     await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Eşya giyildi',
@@ -127,8 +135,12 @@ async function cikar(pool, playerId, itemId) {
       [playerId, itemId]);
     const kayip = GIYSI[itemId] || 0;
     if (kayip) await c.query(
-      `UPDATE players SET karizma = GREATEST(0, karizma - $2) WHERE id=$1`,
-      [playerId, kayip]);
+      `UPDATE players
+          SET giysi_karizma = GREATEST(0, COALESCE(giysi_karizma,0) - $2),
+              karizma = CASE WHEN giysi_karizma > 0 AND karizma >= $3
+                             THEN karizma
+                             ELSE GREATEST(0, karizma - $2) END
+        WHERE id=$1`, [playerId, kayip, UST_SINIR]);
     return { itemId, karizma: -kayip };
   });
 }

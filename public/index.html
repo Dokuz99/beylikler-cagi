@@ -71,7 +71,8 @@
       <div class="kart"><span class="etiket">Akçe</span><strong id="k-akce"></strong></div>
       <div class="kart"><span class="etiket">Güç</span><strong id="k-guc"></strong></div>
       <div class="kart"><span class="etiket">Zeka</span><strong id="k-zeka"></strong></div>
-      <div class="kart"><span class="etiket">Karizma</span><strong id="k-karizma"></strong></div>
+      <div class="kart"><span class="etiket">Karizma</span><strong id="k-karizma"></strong>
+        <span class="bos" id="k-giysikarizma"></span></div>
     </div>
     <p class="bos" id="beylikOzet"></p>
     <p class="hata" id="seyahatBilgi"></p>
@@ -462,6 +463,8 @@ async function karakterYukle() {
   $('#k-guc').textContent = k.guc;
   $('#k-zeka').textContent = k.zeka;
   $('#k-karizma').textContent = k.karizma;
+  { const gk = Number(k.giysiKarizma || 0);
+    $('#k-giysikarizma').textContent = gk ? `(+${gk} giysiden)` : ''; }
   $('#konumEtiket').textContent = k.bulundugu || k.beylik;
   $('#beylikOzet').textContent = '';   // kasa yalnızca Beylik Yönetimi'nde
   $('#seyahatBilgi').textContent = k.mesgul ? `Şu an: ${k.mesgul}` : '';
