@@ -2,7 +2,9 @@
 // Fiyatları beylik belirler. Şimdilik beyliğe kayıtlı her oyuncu
 // değiştirebilir; divan sistemi gelince bu yetki daraltılacak.
 const inv = require('./inventory');
-const { tx, ayar, sayi, duz } = inv;
+const { tx, sayi, duz } = inv;
+const ayar = inv.ayar;
+const ayarKur = inv.ayarKur;
 
 const KURALLAR = {
   tarla_fiyat: { min: 1, max: 5000, ad: 'Tarla fiyatı' },
@@ -148,13 +150,6 @@ async function adetAyarla(pool, playerId, alan, deger) {
     await ayarKur(c, `adet_${alan}`, String(v));
     return { alan, deger: v };
   });
-}
-
-// ayarKur: yoksa ekle, varsa güncelle
-async function ayarKur(c, anahtar, deger) {
-  await c.query(
-    `INSERT INTO ayarlar (anahtar, deger) VALUES ($1,$2)
-     ON CONFLICT (anahtar) DO UPDATE SET deger = $2`, [anahtar, deger]);
 }
 
 // Bir satın alma gerçekleşince beylik_satis'a kayıt düş (adet takibi için)
