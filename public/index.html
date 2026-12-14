@@ -736,7 +736,10 @@ async function ilanYukle() {
 
   $$('[data-gir]').forEach(b => b.onclick = async () => {
     try {
-      const out = await api('/ilanlar/gir', { method: 'POST',
+      const ilan = (v.ilanlar || []).find(x => String(x.id) === b.dataset.gir) || {};
+      const tarlaAgilMi = ilan.tip === 'tarla' || ilan.tip === 'agil';
+      const yol = tarlaAgilMi ? '/isci/gir' : '/ilanlar/gir';
+      const out = await api(yol, { method: 'POST',
         body: JSON.stringify({ ilanId: Number(b.dataset.gir) }) });
       alert(`İşe girdin. Ödünç ${out.arac} envanterinde. Bitiş: ${new Date(out.bitis).toLocaleString('tr-TR')}`);
       await ilanYukle(); await envanterYukle();

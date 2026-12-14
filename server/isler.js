@@ -95,6 +95,19 @@ async function ilanlar(pool, playerId) {
 }
 
 // İşe gir: BULUNDUĞUN beyliğin ilanıysa çalışabilirsin
+
+// Çalışma kaydında urun_id ZORUNLUDUR. Beylik ilanlarında ürün bellidir;
+// tarla/ağıl ilanlarında hedef ürün ya da tipin varsayılanı kullanılır.
+function calismaUrun(i) {
+  const aday = (typeof i.hedef_urun === 'string' && i.hedef_urun)
+             || (typeof i.urun_id === 'string' && i.urun_id);
+  if (aday) return aday;
+  if (i.tip === 'tarla') return 'bugday';
+  if (i.tip === 'agil')  return 'tavuk';
+  if (i.tip === 'odun')  return 'kereste';
+  return 'altin';
+}
+
 async function iseGir(pool, playerId, ilanId) {
   return tx(pool, async c => {
     const p0 = await bulunduguBeylik(c, playerId);
@@ -129,7 +142,7 @@ async function iseGir(pool, playerId, ilanId) {
     const { rows: [calisma] } = await c.query(
       `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, bitis`,
-      [playerId, i.id, i.tip, i.urun_id, beylikIlani ? i.arac_id : null, i.ucret, bitis]);
+      [playerId, i.id, i.tip, calismaUrun(i), beylikIlani ? i.arac_id : null, i.ucret, bitis]);
     await c.query(`UPDATE ilanlar SET dolu = dolu + 1 WHERE id=$1`, [i.id]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, 'İş: ' + i.tip]);
