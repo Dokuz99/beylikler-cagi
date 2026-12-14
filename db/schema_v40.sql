@@ -31,6 +31,9 @@ INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
  ('balta',      'Demir Balta',   '🪓', 'alet',    2),
  ('kazma',      'Kazma',         '⛏️', 'alet',    2),
  ('olta',       'Olta',          '🎣', 'alet',    1),
+ ('balta_basi', 'Balta Başı',    '🔨', 'parca',   2),
+ ('kazma_basi', 'Kazma Başı',    '⛏️', 'parca',   2),
+ ('sopa',       'Sopa',          '🪵', 'parca',   1),
  ('bicak',      'Bıçak',         '🔪', 'alet',    1),
  ('kova',       'Kova',          '🪣', 'alet',    1),
  ('eldiven',    'Eldiven',       '🧤', 'giysi',   0),
@@ -85,11 +88,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_tarif_meslek_urun
   ON uretim_tarifleri (meslek, urun_id);
 
 INSERT INTO uretim_tarifleri (meslek, urun_id, malzeme, sure_gun, gerek_guc, gerek_zeka) VALUES
- -- Demirci: alet üretir (demir + kereste kullanır)
- ('demirci', 'balta',  '{"demir": 2, "kereste": 1}', 2, 80, 40),
- ('demirci', 'kazma',  '{"demir": 2, "kereste": 1}', 2, 80, 40),
- ('demirci', 'bicak',  '{"demir": 1}',                1, 80, 40),
- ('demirci', 'kova',   '{"demir": 1}',                1, 80, 40),
+ -- Demirci: önce parça üretir, sonra aleti birleştirir
+ -- Balta başı ve kazma başı: 2 demir · Sopa: 1 kereste
+ ('demirci', 'balta_basi', '{"demir": 2}',            1, 80, 40),
+ ('demirci', 'kazma_basi', '{"demir": 2}',            1, 80, 40),
+ ('demirci', 'sopa',       '{"kereste": 1}',          1, 40, 20),
+ -- Balta ve kazma: baş + sopa
+ ('demirci', 'balta',      '{"balta_basi": 1, "sopa": 1}', 1, 60, 30),
+ ('demirci', 'kazma',      '{"kazma_basi": 1, "sopa": 1}', 1, 60, 30),
+ ('demirci', 'bicak',      '{"demir": 1}',            1, 80, 40),
+ ('demirci', 'kova',       '{"demir": 1}',            1, 80, 40),
  -- Terzi: deri ve yünü giysiye çevirir
  ('terzi', 'eldiven',  '{"deri": 1}',                 1, 0, 50),
  ('terzi', 'kemer',    '{"deri": 1}',                 1, 0, 50),
