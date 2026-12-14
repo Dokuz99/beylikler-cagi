@@ -817,6 +817,7 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
   return new Promise((coz) => {
     // Aynı anda tek pencere: varsa öncekini kapat
     document.querySelectorAll('.miniPencere').forEach(x => x.remove());
+    // Yeni kutu, tetik düğmesinin yanında açılır
     if (elinde < 1) return coz(null);
 
     const kutu = document.createElement('div');
@@ -834,9 +835,12 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
       </div>
       <div class="hata miniHata"></div>`;
 
-    // Düğmenin bulunduğu hücrenin altına yerleştir
-    const yer = tetik && tetik.parentElement ? tetik.parentElement : document.body;
-    yer.appendChild(kutu);
+    // Düğmenin hemen yanına yerleştir: kutu, tetik düğmesinden sonra gelsin
+    if (tetik && tetik.parentElement) {
+      tetik.insertAdjacentElement('afterend', kutu);
+    } else {
+      document.body.appendChild(kutu);
+    }
 
     const kapat = (sonuc) => { kutu.remove(); coz(sonuc); };
     kutu.querySelector('.miniIptal').onclick = () => kapat(null);

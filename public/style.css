@@ -99,11 +99,12 @@ th { font-size: 12px; text-transform: uppercase; color: #7a6a52; }
 
 /* Mini işlem penceresi: Sat / Eve bırak düğmesinin altında küçük kutu */
 .miniPencere {
-  display: inline-block; margin-top: 3px; padding: 4px 6px;
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin-left: 4px; padding: 3px 6px;
   font-size: 11px; line-height: 1.25;
   background: #fffdf7; border: 1px solid #d8c79b;
   border-radius: 4px; box-shadow: none;
-  max-width: 190px;
+  max-width: 260px; vertical-align: middle;
 }
 .miniSatir { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .miniSatir label { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; }
