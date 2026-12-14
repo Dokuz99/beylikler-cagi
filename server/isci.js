@@ -1,4 +1,4 @@
--- BEYLİKLER ÇAĞI - Tarla ve ağıl için iş ilanı; tarla/ağıl kilidi
+// BEYLİKLER ÇAĞI - Tarla ve ağıl için iş ilanı; tarla/ağıl kilidi
 const inv = require('./inventory');
 const { tx, ayar, sayi, duz } = inv;
 
