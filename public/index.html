@@ -764,6 +764,22 @@ async function dogaBasla(tip, urunId) {
 
 
 // İlan satırında ne yazacağını belirler: ürün, emoji ve iş türü
+// İlanı kim verdi? Beylik ilanı ayrı bir işaretle gösterilir.
+function ilanVerenYazi(i) {
+  const tarih = i.created_at
+    ? new Date(i.created_at).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' })
+    : '';
+  const zaman = i.created_at
+    ? new Date(i.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+    : '';
+  // veren_id boşsa ilanı beylik açmıştır
+  const beylikIlani = !i.veren;
+  const kim = beylikIlani
+    ? `<span class="beylikIlan">🏛️ Beylik</span>${i.acan ? `<br><span class="bos">açan: ${i.acan}</span>` : ''}`
+    : `${i.veren}`;
+  return `${kim}${tarih ? `<br><span class="bos">${tarih} · ${zaman}</span>` : ''}`;
+}
+
 function ilanUrunYazi(i) {
   const isAd = { ekim: 'ekim', hasat: 'hasat', sut: 'süt sağma', kirpma: 'kırpma',
                  kesim: 'kesim', yumurta: 'yumurta toplama', toplam: 'ağıl işi' };
@@ -784,20 +800,22 @@ async function ilanYukle() {
   const v = await api('/ilanlar');
   $('#ilanYer').textContent = v.yer ? v.yer.ad : '';
   $('#ilanListe').innerHTML = '<h3>Bu beyliğin ilanları</h3>' + (v.ilanlar.length
-    ? '<table><tr><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th></th></tr>' +
+    ? '<table><tr><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>' +
       v.ilanlar.map(i => `<tr>
         <td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
         <td>${i.ucret} akçe</td>
         <td>${i.dolu} / ${i.kontenjan}</td>
+        <td>${ilanVerenYazi(i)}</td>
         <td><button data-gir="${i.id}">İşe gir</button></td></tr>`).join('') + '</table>'
     : '<p class="bos">Bu beyliğin açık ilanı yok.</p>');
 
   // Kendi beyliğinin ilanları: bilgi olarak görünür, çalışmak için oraya gitmek gerekir
   $('#uzakIlanlar').innerHTML = (v.uzaktaki && v.uzaktaki.length)
     ? '<h3>Kendi beyliğinin ilanları (orada değilsin)</h3><p class="bos">Bu ilanlarda çalışmak için ' +
-      'kendi beyliğine seyahat etmelisin.</p><table><tr><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th></tr>' +
+      'kendi beyliğine seyahat etmelisin.</p><table><tr><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th></tr>' +
       v.uzaktaki.map(i => `<tr><td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
-        <td>${i.ucret} akçe</td><td>${i.dolu} / ${i.kontenjan}</td></tr>`).join('') + '</table>'
+        <td>${i.ucret} akçe</td><td>${i.dolu} / ${i.kontenjan}</td>
+        <td>${ilanVerenYazi(i)}</td></tr>`).join('') + '</table>'
     : '';
 
   $('#calismaListe').innerHTML = v.calismalar.length

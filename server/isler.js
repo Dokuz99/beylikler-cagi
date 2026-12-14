@@ -63,10 +63,13 @@ async function ilanAc(pool, playerId, body) {
     if (!arac || Number(arac.qty) < kontenjan)
       throw new Error(`Beyliğin elinde yeterli ${aracId} yok (gereken ${kontenjan})`);
 
+    // Beylik adına açılan ilanda veren_id boş bırakılır (beylik ilanı),
+    // açan kişi açan_id'ye yazılır. Böylece listede "Beylik" olarak görünür.
     const { rows: [i] } = await c.query(
-      `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-      [b.id, tip, urunId, aracId, ucret, kontenjan]);
+      `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan,
+                            veren_id, acan_id)
+       VALUES ($1,$2,$3,$4,$5,$6,NULL,$7) RETURNING id`,
+      [b.id, tip, urunId, aracId, ucret, kontenjan, playerId]);
     await bildirim.ekle(c, {
       beylikId: b.id, tur: 'beylik',
       baslik: 'Yeni iş ilanı', mesaj: `${b.ad}: ${tip} işi, ${ucret} akçe, ${kontenjan} kişi` });
@@ -83,16 +86,19 @@ async function ilanlar(pool, playerId) {
     // items tablolarına LEFT JOIN ile bağlanır.
     // Tarla/ağıl ilanlarında urun_id boş olabilir; iş türü ve hedef ürün ayrı alanlarda.
     const SORGU = `SELECT i.id, i.tip, i.urun_id, i.arac_id, i.ucret, i.kontenjan, i.dolu,
+              i.created_at,
               i.veren_id, i.tarla_id, i.agil_id, i.is_turu, i.hedef_urun,
               u.ad AS urun_ad, u.simge AS urun_simge,
               hu.ad AS hedef_ad, hu.simge AS hedef_simge,
               v.username AS veren,
+              ac.username AS acan,
               b.ad AS beylik_ad, b.id AS beylik_id
          FROM ilanlar i
          JOIN beyliks b ON b.id = i.beylik_id
          LEFT JOIN items u ON u.id = i.urun_id
          LEFT JOIN items hu ON hu.id = i.hedef_urun
          LEFT JOIN players v ON v.id = i.veren_id
+         LEFT JOIN players ac ON ac.id = i.acan_id
         WHERE i.aktif = TRUE AND i.beylik_id = $1
         ORDER BY i.created_at DESC`;
 
