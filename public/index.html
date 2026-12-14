@@ -1222,7 +1222,18 @@ async function secimYukle() {
     </div>
     <p class="bos">Adaylık durumun: ${
       v.uygun.ozellikTam ? 'özellikler tam' : `özellikler ${v.k.ozellikSinir} olmalı`}
-      · akçen ${v.uygun.akce} (${v.uygun.akceYeter ? 'yeterli' : 'yetersiz'})</p>`;
+      · akçen ${v.uygun.akce} (${v.uygun.akceYeter ? 'yeterli' : 'yetersiz'})</p>
+    <p class="hata" id="grupNeden"></p>`;
+
+  // Düğme kapalıysa nedenini yaz
+  {
+    const nedenler = [];
+    if (!v.uygun.ozellikTam) nedenler.push(`Güç, Zeka ve Karizma'nın üçü de ${v.k.ozellikSinir} olmalı (senin: ${v.benimOzellik.guc}/${v.benimOzellik.zeka}/${v.benimOzellik.karizma}).`);
+    if (!v.uygun.akceYeter) nedenler.push(`Katılım ücreti ${v.k.katilim} akçe, kasanda ${v.uygun.akce} var.`);
+    if (v.benimGrup) nedenler.push('Bu dönemde zaten bir gruptasın.');
+    if (v.secim.durum !== 'adaylik') nedenler.push('Adaylık süresi kapandı; oylama aşamasında grup kurulamaz.');
+    $('#grupNeden').textContent = nedenler.length ? 'Grup kuramazsın: ' + nedenler.join(' ') : '';
+  }
 
   // Gruplar
   $('#secimGruplar').innerHTML = v.gruplar.length

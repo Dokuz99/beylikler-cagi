@@ -91,6 +91,7 @@ async function durum(pool, playerId) {
       benimGrup: benimGrubum ? benimGrubum.grup_id : null,
       oyum: benimOym ? benimOym.grup_id : null,
       uygun: { ozellikTam, akce: Number(p.akce), akceYeter: Number(p.akce) >= k.katilim },
+      benimOzellik: { guc: Number(p.guc), zeka: Number(p.zeka), karizma: Number(p.karizma) },
       gorevler: GOREVLER.map(g2 => ({ kod: g2, ad: GOREV_AD[g2] }))
     };
   } finally { c.release(); }
