@@ -89,6 +89,10 @@ async function agilBitir(c, cal) {
     if (h) await c.query(`UPDATE hayvanlar SET kesildi=TRUE WHERE id=$1`, [h.id]);
   }
 
+  // Ağılın kilidi kalmasın: iş bitti, yeni hayvan alınabilir ya da yer yıkılabilir
+  await c.query(`UPDATE agillar SET kilitli=FALSE WHERE player_id=$1`, [cal.player_id])
+    .catch(e => { if (e.code !== '42703') throw e; });
+
   await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
   await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
   const ozet = Object.entries(verilen).map(([u, n]) => `${n} ${u}`).join(', ');
@@ -154,7 +158,8 @@ async function tarlaBitir(c, cal) {
   const n = Math.max(1, Math.round((min + Math.random() * (max - min)) * olcek));
   await inv.ekle(c, cal.player_id, t.urun, n);
   await c.query(
-    `UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now() WHERE id=$1`, [t.id]);
+    `UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now(), kilitli=FALSE WHERE id=$1`, [t.id])
+    .catch(e => { if (e.code !== '42703') throw e; });
   await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
   await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
   await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Tarla işi tamamlandı',
@@ -270,13 +275,22 @@ async function calistir(pool) {
 }
 
 function baslat(pool) {
-  const DAKIKA = 60 * 1000;
-  const dene = () => calistir(pool).then(r => {
-    if (r.islenen) console.log('Otomatik teslim: ' + r.rapor.map(x => `${x.tip} (${x.sonuc})`).join(' | '));
-  }).catch(e => console.error('Otomatik teslim hatası:', e.message));
-  setInterval(dene, DAKIKA);
+  const ARALIK = 3 * 1000;   // her 3 saniyede bir bak
+  let calisiyor = false;
+  const dene = async () => {
+    if (calisiyor) return;   // üst üste binmesin
+    calisiyor = true;
+    try {
+      const r = await calistir(pool);
+      if (r.islenen)
+        console.log('Otomatik teslim: ' + r.rapor.map(x => `${x.tip} (${x.sonuc})`).join(' | '));
+    } catch (e) {
+      console.error('Otomatik teslim hatası:', e.message);
+    } finally { calisiyor = false; }
+  };
+  setInterval(dene, ARALIK);
   dene();
-  console.log('Otomatik teslim döngüsü kuruldu (dakikada bir).');
+  console.log('Otomatik teslim döngüsü kuruldu (3 saniyede bir).');
 }
 
 module.exports = { baslat, calistir };
