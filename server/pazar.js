@@ -107,17 +107,40 @@ async function oyuncuSat(pool, playerId, itemId, fiyat, adet) {
   });
 }
 
-async function al(pool, playerId, itemId, fiyat, adet) {
+// Kaynak: 'kendi' = oyuncunun akçesinden, 'beylik' = beylik kasasından
+// 'kendi'  -> ürün oyuncunun çadırına (depo) eklenir
+// 'beylik' -> ürün beylik envanterine eklenir
+async function al(pool, playerId, itemId, fiyat, adet, kaynak = 'kendi') {
   fiyat = Number(fiyat); adet = Number(adet);
   if (!Number.isInteger(fiyat) || fiyat < 1) throw new Error('Geçersiz fiyat');
   if (!Number.isInteger(adet) || adet < 1) throw new Error('Geçersiz adet');
+  if (!['kendi', 'beylik'].includes(kaynak)) throw new Error('Geçersiz alım türü');
+
   return tx(pool, async c => {
     const { rows: [p] } = await c.query(
       `SELECT akce, beylik_id FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
     const tutar = fiyat * adet;
-    const { rowCount } = await c.query(
-      `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [tutar, playerId]);
-    if (!rowCount) throw new Error('Yeterli akçen yok');
+
+    let beylikYetkili = false;
+    if (kaynak === 'beylik') {
+      const { rows: [t] } = await c.query(
+        `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id])
+        .catch(e => { if (e.code === '42P01') return { rows: [null] }; throw e; });
+      beylikYetkili = !!t && Number(t.player_id) === Number(playerId);
+      if (!beylikYetkili) throw new Error('Beylik adına alımı yalnızca taht sahibi yapar');
+    }
+
+    // PARA: beylik için kasasından, kendi için oyuncunun akçesinden
+    if (kaynak === 'beylik') {
+      const { rowCount } = await c.query(
+        `UPDATE beyliks SET hazine = hazine - $1 WHERE id=$2 AND hazine >= $1`,
+        [tutar, p.beylik_id]);
+      if (!rowCount) throw new Error('Beylik kasasında yeterli akçe yok');
+    } else {
+      const { rowCount } = await c.query(
+        `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [tutar, playerId]);
+      if (!rowCount) throw new Error('Yeterli akçen yok');
+    }
 
     // Yalnızca bulunduğun beyliğin ilanlarından alınabilir
     const { rows: [yer] } = await c.query(
@@ -137,7 +160,6 @@ async function al(pool, playerId, itemId, fiyat, adet) {
         : 'Stok kalmadı. Başka beyliğin malı ancak ticaret yolu açılırsa alınabilir.');
 
     // Satın alma sırası karışıktır: ideal satıcı rastgele seçilir.
-    // Satır sıfıra düşecekse silinir (miktar kuralı sıfıra izin vermez).
     let kalan = adet;
     for (const r of rows) {
       if (!kalan) break;
@@ -155,10 +177,36 @@ async function al(pool, playerId, itemId, fiyat, adet) {
           [alinan * fiyat, r.player_id]);
       kalan -= alinan;
     }
-    await inv.ekle(c, playerId, itemId, adet);
+
+    // ÜRÜN: beylik için beylik envanterine, kendi için çadıra
+    let nereye;
+    if (kaynak === 'beylik') {
+      await inv.beylikEkle(c, p.beylik_id, itemId, adet);
+      nereye = 'beylik';
+    } else {
+      const { rows: cadir } = await c.query(
+        `SELECT 1 FROM cadirlar WHERE player_id=$1`, [playerId]);
+      if (!cadir.length) throw new Error('Önce çadırını kurmalısın; ürün çadıra bırakılır');
+      const { rows: [it] } = await c.query(`SELECT agirlik FROM items WHERE id=$1`, [itemId]);
+      const { rows: [kap] } = await c.query(`SELECT cadir_depo_kapasite FROM ayarlar LIMIT 1`)
+        .catch(() => ({ rows: [{ cadir_depo_kapasite: 5000 }] }));
+      const { rows: [w] } = await c.query(
+        `SELECT COALESCE(SUM(d.adet * i.agirlik),0) AS w
+           FROM depo d JOIN items i ON i.id = d.item_id WHERE d.player_id=$1`, [playerId]);
+      const kapasite = Number((kap && kap.cadir_depo_kapasite) || 5000);
+      if (Number(w.w) + Number(it.agirlik) * adet > kapasite)
+        throw new Error(`Çadırın dolu (${Number(w.w).toFixed(0)}/${kapasite} birim)`);
+      await c.query(
+        `INSERT INTO depo (player_id, beylik_id, item_id, adet)
+         SELECT $1, beylik_id, $2, $3 FROM players WHERE id=$1
+         ON CONFLICT (player_id, item_id) DO UPDATE SET adet = depo.adet + EXCLUDED.adet`,
+        [playerId, itemId, adet]);
+      nereye = 'cadir';
+    }
+
     await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Satın aldın',
       mesaj: `${adet} adet · ${tutar} akçe ödendi` });
-    return { itemId, adet, tutar };
+    return { itemId, adet, tutar, kaynak, nereye };
   });
 }
 

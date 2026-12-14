@@ -248,7 +248,8 @@ app.post('/api/pazar/oyuncu-sat', wrap(async r => {
 }));
 app.post('/api/pazar/al', wrap(async r => {
   const { itemId, fiyat, adet } = r.body;
-  return pazar.al(pool, uid(r), String(itemId || ''), fiyat, adet);
+  return pazar.al(pool, uid(r), String(itemId || ''), fiyat, adet,
+    String((r.body && r.body.kaynak) || 'kendi'));
 }));
 app.post('/api/pazar/geri', wrap(async r => pazar.geriCek(pool, uid(r), Number(r.body.ilanId))));
 

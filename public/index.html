@@ -782,11 +782,12 @@ async function pazarYukle() {
   $('#pazarYer').textContent = player.bulundugu || player.beylik;
   // Satıcı bilgisi yok; aynı ürün + aynı fiyat tek satırda
   $('#pazarListe').innerHTML = v.satirlar.length
-    ? '<table><tr><th>Ürün</th><th>Birim fiyat</th><th>Toplam</th><th>Al</th></tr>' +
+    ? '<table><tr><th>Ürün</th><th>Birim fiyat</th><th>Toplam</th><th>Al</th><th></th></tr>' +
       v.satirlar.map(s => `<tr><td>${s.simge} ${s.ad}</td><td>${s.fiyat} akçe</td>
         <td>${s.toplam}</td>
         <td><input type="number" min="1" value="1" id="al-${s.item_id}-${s.fiyat}" style="width:70px">
-            <button data-al="${s.item_id}" data-fiyat="${s.fiyat}" data-toplam="${s.toplam}">Al</button></td></tr>`).join('') + '</table>'
+            <button data-al="${s.item_id}" data-fiyat="${s.fiyat}" data-toplam="${s.toplam}">Al</button></td>
+        <td><span id="secim-${s.item_id}-${s.fiyat}" class="satir" hidden></span></td></tr>`).join('') + '</table>'
     : '<p class="bos">Pazarda ilan yok.</p>';
 
   $('#pazarIlanlarim').innerHTML = v.ilanlarim.length
@@ -795,17 +796,38 @@ async function pazarYukle() {
         <td><button data-geri="${i.id}">İptal et</button></td></tr>`).join('') + '</table>'
     : '<p class="bos">Satışta ürünün yok.</p>';
 
+  // Taht sahibiyse alımda iki seçenek: kendin için / beylik için
+  const t = await api('/beylik2').catch(() => null);
+  const tahtSahibi = !!(t && t.yetkili);
+
+  const alYap = async (itemId, fiyat, adet, kaynak) => {
+    try {
+      const out = await api('/pazar/al', { method: 'POST', body: JSON.stringify({
+        itemId, fiyat, adet, kaynak }) });
+      alert(kaynak === 'beylik'
+        ? `${out.adet} adet beylik adına alındı, ${out.tutar} akçe beylik kasasından ödendi.`
+        : `${out.adet} adet alındı, ${out.tutar} akçe ödendi. Ürünler çadırına bırakıldı.`);
+      await pazarYukle(); await karakterYukle();
+    } catch (e) { alert(e.message); }
+  };
+
   $$('[data-al]').forEach(b => b.onclick = async () => {
     const adet = Number($(`#al-${b.dataset.al}-${b.dataset.fiyat}`).value);
     const stok = Number(b.dataset.toplam);
     if (!Number.isInteger(adet) || adet < 1) { alert('Geçersiz adet'); return; }
     if (adet > stok) { alert(`Bu fiyattan sadece ${stok} adet var`); return; }
-    try {
-      const out = await api('/pazar/al', { method: 'POST', body: JSON.stringify({
-        itemId: b.dataset.al, fiyat: Number(b.dataset.fiyat), adet }) });
-      alert(`${out.adet} adet alındı, ${out.tutar} akçe ödendi.`);
-      await pazarYukle(); await karakterYukle();
-    } catch (e) { alert(e.message); }
+    const itemId = b.dataset.al, fiyat = Number(b.dataset.fiyat);
+    if (!tahtSahibi) return alYap(itemId, fiyat, adet, 'kendi');
+
+    // Taht sahibi: hangi hesaptan alacağını seçer
+    const kutu = $(`#secim-${itemId}-${fiyat}`);
+    kutu.innerHTML = `<button data-kaynak="kendi">Kendim için</button>
+      <button data-kaynak="beylik">Beylik için</button>`;
+    kutu.hidden = false;
+    $$(`#secim-${itemId}-${fiyat} [data-kaynak]`).forEach(x => x.onclick = async () => {
+      kutu.hidden = true;
+      await alYap(itemId, fiyat, adet, x.dataset.kaynak);
+    });
   });
 
   // İptal: ürün envantere geri döner
