@@ -77,8 +77,9 @@ app.get('/api/ayarlar', wrap(async () => ({
 
 // --- GİRİŞ / KAYIT ----------------------------------------------------------
 app.post('/api/kayit', wrap(async r => {
-  const { username, password, beylikId } = r.body;
-  return auth.register(pool, String(username || ''), String(password || ''), Number(beylikId));
+  const { username, password, beylikId, cinsiyet } = r.body;
+  return auth.register(pool, String(username || ''), String(password || ''),
+    Number(beylikId), String(cinsiyet || 'erkek'));
 }));
 app.post('/api/giris', wrap(async r => {
   const { username, password } = r.body;

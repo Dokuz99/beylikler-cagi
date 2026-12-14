@@ -51,6 +51,12 @@
           <option value="">Beylikler yükleniyor...</option>
         </select>
       </label>
+      <label>Karakter
+        <select name="cinsiyet" id="kayitCinsiyet" required>
+          <option value="erkek">Erkek</option>
+          <option value="kadin">Kadın</option>
+        </select>
+      </label>
       <button type="submit">Kayıt ol</button>
     </form>
     <p class="hata" id="hataKayit"></p>
@@ -457,8 +463,14 @@ async function karakterYukle() {
   // Taşınan ağırlık / kapasite: örn. 2.0 / 200 birim
   $('#envYazi').textContent = `${envAgirlik.toFixed(1)} / ${envLimit} birim`;
   // --- KARAKTER FİGÜRÜ VE GİYİLENLER ---
+  // Figür her durumda çizilir: giysi verisi gelmezse yalnızca cinsiyetle.
+  let gv = { cinsiyet: v.cinsiyet || 'erkek', giyilen: [], cikarilabilir: [] };
   try {
-    const gv = await api('/giysi');
+    gv = await api('/giysi');
+  } catch (e) {
+    gv.cinsiyet = v.cinsiyet || 'erkek';
+  }
+  try {
     $('#karakterFigur').innerHTML = karakterFigur(gv.cinsiyet, gv.giyilen);
     $('#cinsiyetSec').value = gv.cinsiyet;
     $('#giyilenListe').innerHTML = gv.giyilen.length

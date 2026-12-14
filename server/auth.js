@@ -31,7 +31,7 @@ async function withLock(pool, key, fn) {
   }
 }
 
-async function register(pool, username, password, beylikId) {
+async function register(pool, username, password, beylikId, cinsiyet = 'erkek') {
   if (!/^[a-zA-Z0-9_]{3,20}$/.test(username))
     throw new Error('Kullanıcı adı 3-20 karakter olmalı; sadece harf, rakam ve _ kullan');
   if (!password || password.length < 6)
@@ -53,13 +53,16 @@ async function register(pool, username, password, beylikId) {
       if (a.length) akce = Number(String(a[0].value).replace(/^"|"$/g, '')) || 50;
     } catch { akce = 50; }
 
+    // Cinsiyet: kayıt sırasında seçilir; karakter figürü buna göre çizilir
+    const cin = ['erkek', 'kadin'].includes(String(cinsiyet)) ? String(cinsiyet) : 'erkek';
+
     // Özellikler sıfırdan başlar (guc, zeka, karizma = 0)
     const { rows: yeni } = await c.query(
       `INSERT INTO players (username, password_hash, beylik_id, bulundugu_beylik, akce,
-                            guc, zeka, karizma, karin)
-       VALUES ($1,$2,$3,$3,$4,0,0,0,0)
-       RETURNING id, username, beylik_id, akce, guc, zeka, karizma, karin`,
-      [username, hash, beylikId, akce]);
+                            guc, zeka, karizma, karin, cinsiyet)
+       VALUES ($1,$2,$3,$3,$4,0,0,0,0,$5)
+       RETURNING id, username, beylik_id, akce, guc, zeka, karizma, karin, cinsiyet`,
+      [username, hash, beylikId, akce, cin]);
     const p = yeni[0];
 
     // --- Başlangıç paketi: 2 ekmek ve çadır. Başka bir şey verilmez. ---
