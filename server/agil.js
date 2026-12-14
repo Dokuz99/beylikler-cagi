@@ -72,8 +72,9 @@ async function durum(pool, playerId) {
     for (const [tur, t] of Object.entries(TURLER))
       kapasite[tur] = sayi(duz(await ayar(c, t.kapasiteAnahtar, t.yedek)));
 
-    // Yalnızca ağılda beslenen çeşit listelenir; diğerleri ekranda hiç çıkmaz.
-    // Ağıl türü boşsa (eski kayıtlar) hayvanlardan otomatik belirlenir.
+    // Yerin türü: hayvan varsa ondan, yoksa kayıtlı türden belirlenir.
+    // Hayvan sıfırlansa bile tür kaydı korunur ki liste "0 / kapasite" olarak
+    // görünmeye devam etsin; yer kendiliğinden kaybolmasın.
     let hayvanlar = [];
     if (agillar.length) {
       let tur = agillar[0].hayvan_turu;
@@ -113,11 +114,8 @@ async function durum(pool, playerId) {
         `SELECT COUNT(*) AS n FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE`,
         [agillar[0].id]);
       hayvanToplam = Number(top.n);
-      // Tür kaydı boş kalmışsa temizle: hayvan yoksa çeşit de yok
-      if (hayvanToplam === 0 && agillar[0].hayvan_turu) {
-        await c.query(`UPDATE agillar SET hayvan_turu=NULL WHERE id=$1`, [agillar[0].id]);
-        agillar[0].hayvan_turu = null;
-      }
+      // Tür kaydı KORUNUR: hayvanlar kesilse bile yer kaybolmaz,
+      // "0 / kapasite" olarak görünür ve yıkma seçeneği çıkar.
     }
 
     return {
