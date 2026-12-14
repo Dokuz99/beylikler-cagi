@@ -114,8 +114,13 @@ async function iseGir(pool, playerId, ilanId) {
       `SELECT 1 FROM calismalar WHERE player_id=$1 AND bitti=FALSE`, [playerId]);
     if (mevcut) throw new Error('Bitmemiş bir çalışman var');
 
-    await inv.beylikDus(c, i.beylik_id, i.arac_id, 1);
-    await inv.ekle(c, playerId, i.arac_id, 1);
+    // Araç yalnızca beylik ilanlarında (odun/maden) beylik envanterinden ödünç verilir.
+    // Tarla/ağıl ilanlarında araç işlemi yapılmaz; malzeme ilan verenin çadırından kullanılır.
+    const beylikIlani = i.tip === 'odun' || i.tip === 'maden';
+    if (beylikIlani) {
+      await inv.beylikDus(c, i.beylik_id, i.arac_id, 1);
+      await inv.ekle(c, playerId, i.arac_id, 1);
+    }
 
     const gun = sayi(duz(await ayar(c, 'is_sure_gun', 1)));
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
@@ -124,7 +129,7 @@ async function iseGir(pool, playerId, ilanId) {
     const { rows: [calisma] } = await c.query(
       `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, bitis`,
-      [playerId, i.id, i.tip, i.urun_id, i.arac_id, i.ucret, bitis]);
+      [playerId, i.id, i.tip, i.urun_id, beylikIlani ? i.arac_id : null, i.ucret, bitis]);
     await c.query(`UPDATE ilanlar SET dolu = dolu + 1 WHERE id=$1`, [i.id]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, 'İş: ' + i.tip]);
