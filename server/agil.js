@@ -384,9 +384,10 @@ async function isBitir(pool, playerId) {
         deri = rast(await aralik(c, 'dana_kesim_deri', '[1,3]'));
       }
       et = Math.max(0, Math.round(et * olcek));
-      deri = Math.max(1, Math.round(deri * olcek));
+      // Deri yalnızca koyun, inek ve danadan çıkar; tavukta deri yoktur.
+      deri = deri > 0 ? Math.max(1, Math.round(deri * olcek)) : 0;
       if (et) { await inv.ekle(c, playerId, 'et', et); verilen.et = et; }
-      await inv.ekle(c, playerId, 'deri', deri); verilen.deri = deri;
+      if (deri) { await inv.ekle(c, playerId, 'deri', deri); verilen.deri = deri; }
 
       const { rows: [h] } = await c.query(
         `SELECT h.id FROM hayvanlar h JOIN agillar a ON a.id=h.agil_id
