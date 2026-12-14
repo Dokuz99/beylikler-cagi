@@ -910,7 +910,9 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
     const kapat = (sonuc) => { kutu.remove(); coz(sonuc); };
     const iptal = kutu.querySelector('.miniIptal');
     if (iptal) iptal.onclick = () => kapat(null);
-    kutu.querySelector('.miniTamam').onclick = () => {
+    const tamam = kutu.querySelector('.miniTamam');
+    if (!tamam) { kapat(null); return; }
+    tamam.onclick = () => {
       const hata = kutu.querySelector('.miniHata');
       // Adet: satırdaki açılır kutudan okunur (Satır başındaki adet seçimi).
       // Ürün kimliği islemPenceresi'ne verilen urun nesnesinden gelir.
