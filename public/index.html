@@ -1086,14 +1086,23 @@ async function agilYukle() {
   const v = await api('/agil');
 
   if (!v.agilVar) {
+    const ucret = v.agilYenilemeHak ? v.agilYenilemeUcret : v.agilFiyat;
+    const baslik = v.agilYenilemeHak ? 'Yenileme ücreti' : 'Ağıl fiyatı';
+    const dugmeYazi = v.agilYenilemeHak
+      ? `Ağılı yenile (${ucret} akçe)` : `Ağıl al (${ucret} akçe)`;
     $('#agilDurum').innerHTML = `<div class="kartlar">
-        <div class="kart"><span class="etiket">Ağıl fiyatı</span><strong>${v.agilFiyat} akçe</strong></div>
+        <div class="kart"><span class="etiket">${baslik}</span><strong>${ucret} akçe</strong></div>
       </div>
-      <button id="agilAl">Ağıl al (beylikten)</button>`;
+      ${v.agilYenilemeHak
+        ? '<p class="bos">Ağılını yıktın; yeniden kurmak için yalnızca yenileme ücreti ödenir.</p>'
+        : ''}
+      <button id="agilAl">${dugmeYazi}</button>`;
     $('#agilAl').onclick = async () => {
       try {
         const out = await api('/agil/al', { method: 'POST' });
-        alert(`Ağıl alındı. Ödenen: ${out.fiyat} akçe.`);
+        alert(out.yenilendi
+          ? `Ağıl yenilendi. Ödenen: ${out.fiyat} akçe.`
+          : `Ağıl alındı. Ödenen: ${out.fiyat} akçe.`);
         await agilYukle(); await karakterYukle();
       } catch (e) { $('#hataAgil').textContent = e.message; }
     };

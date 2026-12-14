@@ -116,6 +116,8 @@ async function durum(pool, playerId) {
       hayvanToplam,
       agil: agillar[0] || null,
       agilFiyat: Number(p.agil_fiyat),
+      agilYenilemeUcret: sayi(duz(await ayar(c, 'agil_yenileme_ucret', 50))),
+      agilYenilemeHak: duz(await ayar(c, 'agil_yenileme_hak', '0')) === '1',
       beylik: p.beylik_ad, beylik_id: p.beylik_id,
       hayvanlar: hayvanlar.map(h => ({ ...h, secili: agillar.length && agillar[0].hayvan_turu === h.tur })),
       hayvanTuruAd: agillar.length && agillar[0].hayvan_turu
@@ -149,7 +151,11 @@ async function agilAl(pool, playerId) {
     const { rows: [mevcut] } = await c.query(
       `SELECT COUNT(*) AS n FROM agillar WHERE player_id=$1`, [playerId]);
     if (Number(mevcut.n) >= limit) throw new Error(`En fazla ${limit} ağıl alabilirsin`);
-    const fiyat = Number(p.agil_fiyat);
+
+    // Ağıl daha önce yıkıldıysa yenileme ücreti alınır; ilk kurulumda tam fiyat
+    const yenilemeHak = duz(await ayar(c, 'agil_yenileme_hak', '0')) === '1';
+    const yenilemeUcret = sayi(duz(await ayar(c, 'agil_yenileme_ucret', 50)));
+    const fiyat = yenilemeHak ? yenilemeUcret : Number(p.agil_fiyat);
     const { rowCount } = await c.query(
       `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [fiyat, playerId]);
     if (!rowCount) throw new Error(`Ağıl fiyatı ${fiyat} akçe, kasanda ${p.akce} var`);
@@ -158,7 +164,15 @@ async function agilAl(pool, playerId) {
       `INSERT INTO agillar (player_id, beylik_id) VALUES ($1,$2) RETURNING id`,
       [playerId, p.beylik_id]);
     await merkez.satisKaydet(c, p.beylik_id, 'agil');
-    return { agilId: a.id, fiyat, beylik: p.beylik_ad };
+
+    // Yenileme hakkı kullanıldı; bir sonraki kurulum yine tam fiyattır
+    if (yenilemeHak) {
+      await c.query(
+        `INSERT INTO game_config (key, value) VALUES ('agil_yenileme_hak', '0')
+         ON CONFLICT (key) DO UPDATE SET value = '0'`)
+        .catch(e => { if (e.code !== '42P01') throw e; });
+    }
+    return { agilId: a.id, fiyat, beylik: p.beylik_ad, yenilendi: yenilemeHak };
   });
 }
 
@@ -419,6 +433,12 @@ async function agilYik(pool, playerId) {
     // Hayvan kayıtları kesilmişse silinir, ağıl kaldırılır
     await c.query(`DELETE FROM hayvanlar WHERE agil_id=$1`, [a.id]);
     await c.query(`DELETE FROM agillar WHERE id=$1`, [a.id]);
+
+    // Yenileme hakkı: ağıl yıkıldı, bir sonraki kurulum indirimli olur
+    await c.query(
+      `INSERT INTO game_config (key, value) VALUES ('agil_yenileme_hak', '1')
+       ON CONFLICT (key) DO UPDATE SET value = '1'`)
+      .catch(e => { if (e.code !== '42P01') throw e; });
 
     await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Ağıl yıkıldı',
       mesaj: 'Yeni ağıl kurup istediğin hayvanı alabilirsin' });
