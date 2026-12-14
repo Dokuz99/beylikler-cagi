@@ -1689,7 +1689,7 @@ async function adminYukle() {
     secim_katilim_akce: 'Seçim katılım ücreti', secim_ozellik_sinir: 'Aday özellik şartı',
     pazar_ortak: 'Pazar ortak mı'
   };
-  const goster = (x) => (typeof x === 'object' && x !== null)
+  const ayarYazi = (x) => (typeof x === 'object' && x !== null)
     ? JSON.stringify(x) : String(x);
 
   $('#adminOzet').innerHTML = `<p class="bos">Ayarlar: ${v.ayarlar.length} ·
@@ -1703,7 +1703,7 @@ async function adminYukle() {
   $('#adminAyarlar').innerHTML = '<table><tr><th>Ayar</th><th>Değer</th><th>Ne işe yarar</th><th></th></tr>' +
     v.ayarlar.map(a => `<tr>
       <td>${alanAd[a.key] || a.key}<br><span class="bos">${a.key}</span></td>
-      <td><input id="ayar-${a.key}" value="${goster(a.value)}" style="width:110px"></td>
+      <td><input id="ayar-${a.key}" value="${ayarYazi(a.value)}" style="width:110px"></td>
       <td class="bos">${a.note || ''}</td>
       <td><button data-ayar="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>';
 
@@ -1790,11 +1790,11 @@ async function adminYukle() {
     meslek_doktor_ucret: 'Doktor · Ücret',
     meslek_doktor_kontenjan: 'Doktor · Kontenjan'
   };
-  const goster = (x) => (typeof x === 'object' && x !== null) ? JSON.stringify(x) : String(x);
+  const meslekYazi = (x) => (typeof x === 'object' && x !== null) ? JSON.stringify(x) : String(x);
   $('#adminMeslekler').innerHTML = '<table><tr><th>Ayar</th><th>Değer</th><th></th></tr>' +
     v.meslekAyarlar.map(a => `<tr>
       <td>${mAd[a.key] || a.key}</td>
-      <td><input id="may-${a.key}" value="${goster(a.value)}" style="width:90px"></td>
+      <td><input id="may-${a.key}" value="${meslekYazi(a.value)}" style="width:90px"></td>
       <td><button data-may="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>';
 
   $$('[data-may]').forEach(b => b.onclick = async () => {
