@@ -24,6 +24,90 @@ async function bulunduguBeylik(c, playerId) {
   return p;
 }
 
+
+// İlanı veren oyuncu ya da admin, ilanı kaldırabilir.
+// Tarla/ağıl ilanı kaldırılırsa o yerin kilidi açılır; araç teslim edilmişse
+// beyliğe geri döner, ücret ödenmemişse kimseye borç kalmaz.
+async function ilanKaldir(pool, playerId, ilanId) {
+  return tx(pool, async c => {
+    const { rows: [i] } = await c.query(
+      `SELECT * FROM ilanlar WHERE id=$1 FOR UPDATE`, [ilanId]);
+    if (!i) throw new Error('İlan bulunamadı');
+    if (!i.aktif) throw new Error('Bu ilan zaten kapalı');
+
+    const { rows: [p] } = await c.query(
+      `SELECT id, username, beylik_id, admin FROM players WHERE id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+
+    // Yetki: ilanı veren kişi ya da admin
+    const sahibi = i.veren_id && Number(i.veren_id) === Number(playerId);
+    if (!sahibi && !p.admin)
+      throw new Error('Bu ilanı yalnızca veren kişi ya da yönetici kaldırabilir');
+
+    // Bitmemiş çalışma varsa önce onu kapat
+    const { rows: calismalar } = await c.query(
+      `SELECT * FROM calismalar WHERE ilan_id=$1 AND bitti=FALSE`, [ilanId]);
+    for (const cal of calismalar) {
+      // Ödünç verilen aracı beyliğe geri al
+      if (cal.arac_id) {
+        await inv.dus(c, cal.player_id, cal.arac_id, 1).catch(() => {});
+        await inv.beylikEkle(c, i.beylik_id, cal.arac_id, 1);
+      }
+      await c.query(
+        `UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+    }
+
+    // Tarla/ağıl kilidini aç
+    if (i.tarla_id) await c.query(`UPDATE tarlalar SET kilitli=FALSE WHERE id=$1`, [i.tarla_id])
+      .catch(e => { if (e.code !== '42703') throw e; });
+    if (i.agil_id) await c.query(`UPDATE agillar SET kilitli=FALSE WHERE id=$1`, [i.agil_id])
+      .catch(e => { if (e.code !== '42703') throw e; });
+
+    await c.query(`UPDATE ilanlar SET aktif=FALSE WHERE id=$1`, [ilanId]);
+    if (i.veren_id && Number(i.veren_id) !== Number(playerId)) {
+      await bildirim.ekle(c, { playerId: i.veren_id, tur: 'islem',
+        baslik: 'İlanın kaldırıldı', mesaj: `Yönetici ${i.tip} ilanını kaldırdı` });
+    }
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'İlan kaldırıldı',
+      mesaj: `${i.tip} ilanı kapatıldı` });
+    return { ilanId: Number(ilanId), kaldirilan: calismalar.length };
+  });
+}
+
+// Bulunduğun beyliğin tüm açık ilanlarını kaldır (yalnızca admin)
+async function ilanlariSifirla(pool, playerId) {
+  return tx(pool, async c => {
+    const { rows: [p] } = await c.query(
+      `SELECT id, beylik_id, admin FROM players WHERE id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    if (!p.admin) throw new Error('Bu işlem yalnızca yöneticilere açık');
+
+    const { rows: acik } = await c.query(
+      `SELECT id FROM ilanlar WHERE beylik_id=$1 AND aktif=TRUE`, [p.beylik_id]);
+    for (const r of acik) {
+      const { rows: cal } = await c.query(
+        `SELECT * FROM calismalar WHERE ilan_id=$1 AND bitti=FALSE`, [r.id]);
+      for (const x of cal) {
+        if (x.arac_id) {
+          await inv.dus(c, x.player_id, x.arac_id, 1).catch(() => {});
+          await inv.beylikEkle(c, p.beylik_id, x.arac_id, 1);
+        }
+        await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [x.id]);
+      }
+      await c.query(`UPDATE ilanlar SET aktif=FALSE WHERE id=$1`, [r.id]);
+    }
+    await c.query(`UPDATE tarlalar SET kilitli=FALSE WHERE beylik_id=$1`, [p.beylik_id])
+      .catch(e => { if (e.code !== '42703') throw e; });
+    await c.query(`UPDATE agillar SET kilitli=FALSE WHERE beylik_id=$1`, [p.beylik_id])
+      .catch(e => { if (e.code !== '42703') throw e; });
+
+    await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
+      baslik: 'İş ilanları sıfırlandı',
+      mesaj: `${acik.length} ilan yönetici tarafından kaldırıldı` });
+    return { kaldirilan: acik.length };
+  });
+}
+
 // Beylik adına ilan aç: maden ilanı için yalnızca beyliğin kendi madeni seçilir
 async function ilanAc(pool, playerId, body) {
   const urunId = String(body.urunId || '');
@@ -233,4 +317,4 @@ async function bitir(pool, playerId, calismaId) {
   });
 }
 
-module.exports = { ilanAc, ilanlar, iseGir, bitir, bulunduguBeylik };
+module.exports = { ilanAc, ilanlar, ilanKaldir, ilanlariSifirla, iseGir, bitir, bulunduguBeylik };

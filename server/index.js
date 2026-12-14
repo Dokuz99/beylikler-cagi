@@ -237,6 +237,10 @@ app.get('/api/ilanlar', wrap(async r => isler.ilanlar(pool, uid(r))));
 app.post('/api/ilanlar/ac', wrap(async r => isler.ilanAc(pool, uid(r), r.body || {})));
 app.post('/api/ilanlar/gir', wrap(async r => isler.iseGir(pool, uid(r), Number(r.body.ilanId))));
 app.post('/api/ilanlar/bitir', wrap(async r => isler.bitir(pool, uid(r), Number(r.body.calismaId))));
+// İlanı kaldır: veren kişi ya da yönetici. Tümünü kaldır: yalnızca yönetici.
+app.post('/api/ilanlar/kaldir', wrap(async r =>
+  isler.ilanKaldir(pool, uid(r), Number(r.body.ilanId))));
+app.post('/api/ilanlar/sifirla', wrap(async r => isler.ilanlariSifirla(pool, uid(r))));
 
 // Tarla/ağıl için işçi ilanı: aç, işe gir, bitir (ücret en fazla 50 akçe)
 app.post('/api/isci/ilan', wrap(async r => isci.tarlaAgilIlanAc(pool, uid(r), r.body || {})));

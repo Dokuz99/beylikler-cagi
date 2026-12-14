@@ -264,7 +264,9 @@
 
     <div class="satir">
       <button id="gunSonuTikla">Gün sonunu elle çalıştır (test)</button>
+      <button id="ilanSifirla" class="sil">Beyliğin iş ilanlarını sıfırla</button>
     </div>
+    <p class="hata" id="hataIlanSifirla"></p>
   </section>
 
 </main>
@@ -806,16 +808,18 @@ async function ilanYukle() {
         <td>${i.ucret} akçe</td>
         <td>${i.dolu} / ${i.kontenjan}</td>
         <td>${ilanVerenYazi(i)}</td>
-        <td><button data-gir="${i.id}">İşe gir</button></td></tr>`).join('') + '</table>'
+        <td><button data-gir="${i.id}">İşe gir</button>
+            <button data-kaldir="${i.id}" class="sil">İlanı kaldır</button></td></tr>`).join('') + '</table>'
     : '<p class="bos">Bu beyliğin açık ilanı yok.</p>');
 
   // Kendi beyliğinin ilanları: bilgi olarak görünür, çalışmak için oraya gitmek gerekir
   $('#uzakIlanlar').innerHTML = (v.uzaktaki && v.uzaktaki.length)
     ? '<h3>Kendi beyliğinin ilanları (orada değilsin)</h3><p class="bos">Bu ilanlarda çalışmak için ' +
-      'kendi beyliğine seyahat etmelisin.</p><table><tr><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th></tr>' +
+      'kendi beyliğine seyahat etmelisin.</p><table><tr><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>' +
       v.uzaktaki.map(i => `<tr><td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
         <td>${i.ucret} akçe</td><td>${i.dolu} / ${i.kontenjan}</td>
-        <td>${ilanVerenYazi(i)}</td></tr>`).join('') + '</table>'
+        <td>${ilanVerenYazi(i)}</td>
+        <td><button data-kaldir="${i.id}" class="sil">Kaldır</button></td></tr>`).join('') + '</table>'
     : '';
 
   $('#calismaListe').innerHTML = v.calismalar.length
@@ -837,6 +841,16 @@ async function ilanYukle() {
         body: JSON.stringify({ ilanId: Number(b.dataset.gir) }) });
       alert(`İşe girdin. Ödünç ${out.arac} envanterinde. Bitiş: ${new Date(out.bitis).toLocaleString('tr-TR')}`);
       await ilanYukle(); await envanterYukle();
+    } catch (e) { $('#hataIlan').textContent = e.message; }
+  });
+  $$('[data-kaldir]').forEach(b => b.onclick = async () => {
+    if (!confirm('Bu ilanı kaldırmak istediğine emin misin?')) return;
+    try {
+      const out = await api('/ilanlar/kaldir', { method: 'POST',
+        body: JSON.stringify({ ilanId: Number(b.dataset.kaldir) }) });
+      $('#hataIlan').textContent = `İlan kaldırıldı.`
+        + (out.kaldirilan ? ` ${out.kaldirilan} çalışma kapatıldı.` : '');
+      await ilanYukle();
     } catch (e) { $('#hataIlan').textContent = e.message; }
   });
   $$('[data-bitir]').forEach(b => b.onclick = async () => {
@@ -1493,6 +1507,14 @@ async function adminYukle() {
         <td class="bos">${l.ayrinti ? JSON.stringify(l.ayrinti) : '-'}</td>
         <td>${new Date(l.at).toLocaleString('tr-TR')}</td></tr>`).join('') + '</table>'
     : '<p class="bos">Kayıt yok.</p>';
+
+  $('#ilanSifirla').onclick = async () => {
+    if (!confirm('Beyliğinin tüm açık iş ilanları kaldırılacak. Emin misin?')) return;
+    try {
+      const out = await api('/ilanlar/sifirla', { method: 'POST' });
+      $('#hataIlanSifirla').textContent = `${out.kaldirilan} ilan kaldırıldı.`;
+    } catch (e) { $('#hataIlanSifirla').textContent = e.message; }
+  };
 
   $('#gunSonuTikla').onclick = async () => {
     try {
