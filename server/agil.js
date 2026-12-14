@@ -261,14 +261,17 @@ async function isBaslat(pool, playerId, tip, tur) {
         WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`, [a.id, tur]);
     if (Number(adet.n) < 1) throw new Error(`Ağılda ${TURLER[tur].ad.toLowerCase()} yok`);
 
-    // Araç kontrolü: kesim/kırpma bıçak, süt kova ister; yumurta araç istemez
+    // Araç: kesim ve kırpma BIÇAK, süt sağma KOVA ister.
+    // Yumurta toplamada araç gerekmez; el yeterlidir.
     let arac = null;
     if (tip === 'kesim' || tip === 'kirpma') arac = 'bicak';
     else if (tip === 'sut') arac = 'kova';
     if (arac) {
       const var_ = await notlar.malzemeVarMi(c, playerId, arac, 1);
       if (!var_) {
-        const mesaj = `Çadırda ${notlar.MALZEME_AD[arac] || arac} yok; ${tip} yapılamadı.`;
+        const aracAd = arac === 'bicak' ? 'bıçak' : 'kova';
+        const mesaj = `Elinde ${aracAd} yok; ${tip === 'sut' ? 'süt sağma'
+          : tip === 'kesim' ? 'kesim' : 'kırpma'} için ${aracAd} gerekir.`;
         await notlar.not(c, playerId, 'agil', mesaj);
         throw new Error(mesaj);
       }
@@ -284,11 +287,17 @@ async function isBaslat(pool, playerId, tip, tur) {
       ? new Date(Date.now() + 1000)
       : new Date(Date.now() + dk * 60 * 1000);
 
-    // Araç katalogdaysa yazılır; araçsız işlerde alan boş kalır
+    // Araç yalnızca katalogda varsa yazılır; yumurta gibi araçsız işlerde
+    // alan boş kalır (calismalar.arac_id NULL kabul eder).
+    let aracKayit = null;
+    if (arac) {
+      const { rows: [it] } = await c.query(`SELECT id FROM items WHERE id=$1`, [arac]);
+      aracKayit = it ? arac : null;
+    }
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,$4,0,$5) RETURNING id, bitis`,
-      [playerId, tip + '_' + tur, tur, arac, bitis]);
+      [playerId, tip + '_' + tur, tur, aracKayit, bitis]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, `Ağıl işi: ${tip} (${tur}) → ${cal.id}`]);
     return { calismaId: cal.id, tip, tur, dk, bitis };
