@@ -45,13 +45,13 @@ async function register(pool, username, password, beylikId) {
     const b = await c.query('SELECT id, ad FROM beyliks WHERE id=$1', [beylikId]);
     if (!b.rowCount) throw new Error('Beylik bulunamadı');
 
-    // Başlangıç akçesi ayarlardan okunur (varsayılan 20)
-    let akce = 20;
+    // Başlangıç akçesi ayarlardan okunur (varsayılan 50)
+    let akce = 50;
     try {
       const { rows: a } = await c.query(
         `SELECT value FROM game_config WHERE key = 'baslangic_akce'`);
-      if (a.length) akce = Number(String(a[0].value).replace(/^"|"$/g, '')) || 20;
-    } catch { akce = 20; }
+      if (a.length) akce = Number(String(a[0].value).replace(/^"|"$/g, '')) || 50;
+    } catch { akce = 50; }
 
     // Özellikler sıfırdan başlar (guc, zeka, karizma = 0)
     const { rows: yeni } = await c.query(
@@ -62,15 +62,12 @@ async function register(pool, username, password, beylikId) {
       [username, hash, beylikId, akce]);
     const p = yeni[0];
 
-    // --- Başlangıç paketi: her yeni oyuncuya verilir ---
+    // --- Başlangıç paketi: 2 ekmek ve çadır. Başka bir şey verilmez. ---
     // Ürünler katalogda yoksa ekle
     await c.query(
       `INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
-         ('ekmek',  'Ekmek',       '🍞', 'yiyecek',  1),
-         ('balta',  'Demir Balta', '🪓', 'alet',     2),
-         ('kazma',  'Kazma',       '⛏️', 'alet',     2),
-         ('olta',   'Olta',        '🎣', 'alet',     1),
-         ('cadir_esya','Çadır',    '⛺', 'konut',  100)
+         ('ekmek',  'Ekmek', '🍞', 'yiyecek', 1),
+         ('cadir_esya','Çadır', '⛺', 'konut', 100)
        ON CONFLICT (id) DO NOTHING`);
 
     // Aletler envantere verilmez: kazma ve balta yalnızca beylik envanterinde
