@@ -161,9 +161,10 @@ app.get('/api/agil', wrap(async r => agil.durum(pool, uid(r))));
 app.post('/api/agil/al', wrap(async r => agil.agilAl(pool, uid(r))));
 app.post('/api/agil/hayvan', wrap(async r =>
   agil.hayvanAl(pool, uid(r), String(r.body.tur || ''))));
-app.post('/api/agil/urun', wrap(async r => agil.urunleriTopla(pool, uid(r))));
-app.post('/api/agil/kes', wrap(async r =>
-  agil.kes(pool, uid(r), String(r.body.tur || ''))));
+// Süreli ağıl işleri: yumurta (10 dk), süt / kırpma / kesim (30 dk)
+app.post('/api/agil/is', wrap(async r =>
+  agil.isBaslat(pool, uid(r), String(r.body.tip || ''), String(r.body.tur || ''))));
+app.post('/api/agil/bitir', wrap(async r => agil.isBitir(pool, uid(r))));
 
 // --- BEYLİK MERKEZİ ---------------------------------------------------------
 app.get('/api/merkez', wrap(async r => merkez.durum(pool, uid(r))));
