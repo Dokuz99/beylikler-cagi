@@ -437,6 +437,7 @@ async function karakterYukle() {
   const envAgirlik = Number(v.envanter.agirlik) || 0;
   const envLimit = Number(v.envanter.limit) || 200;
   $('#envDoluluk').style.width = Math.min(100, (envAgirlik / envLimit) * 100) + '%';
+  // Taşınan ağırlık / kapasite: örn. 2.0 / 200 birim
   $('#envYazi').textContent = `${envAgirlik.toFixed(1)} / ${envLimit} birim`;
   $('#envListe').innerHTML = v.envanter.urunler.length
     ? '<table><tr><th>Ürün</th><th>Adet</th><th>Ağırlık</th><th>İşlem</th></tr>' +
