@@ -3,6 +3,7 @@
 // Kesim: koyun 1-2 deri, inek 1 kg et + 1-2 deri, dana 1-3 kg et + 1-3 deri.
 const inv = require('./inventory');
 const notlar = require('./notlar');
+const merkez = require('./merkez');
 const { tx, ayar, sayi, duz } = inv;
 
 const TURLER = {
@@ -104,6 +105,7 @@ async function agilAl(pool, playerId) {
     const { rows: [mevcut] } = await c.query(
       `SELECT COUNT(*) AS n FROM agillar WHERE player_id=$1`, [playerId]);
     if (Number(mevcut.n) >= limit) throw new Error(`En fazla ${limit} ağıl alabilirsin`);
+    await merkez.adetKontrol(c, p.beylik_id, 'agil');
     const fiyat = Number(p.agil_fiyat);
     const { rowCount } = await c.query(
       `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [fiyat, playerId]);
@@ -112,6 +114,7 @@ async function agilAl(pool, playerId) {
     const { rows: [a] } = await c.query(
       `INSERT INTO agillar (player_id, beylik_id) VALUES ($1,$2) RETURNING id`,
       [playerId, p.beylik_id]);
+    await merkez.satisKaydet(c, p.beylik_id, 'agil');
     return { agilId: a.id, fiyat, beylik: p.beylik_ad };
   });
 }
@@ -148,6 +151,7 @@ async function hayvanAl(pool, playerId, tur) {
     if (Number(mevcut.n) >= kapasite)
       throw new Error(`Ağılda en fazla ${kapasite} ${TURLER[tur].ad.toLowerCase()} beslenir`);
 
+    await merkez.adetKontrol(c, a.beylik_id, tur);
     const f = a.fiyatlar || {};
     const fiyat = Number(f[tur] || 0);
     const { rowCount } = await c.query(
@@ -155,6 +159,7 @@ async function hayvanAl(pool, playerId, tur) {
     if (!rowCount) throw new Error(`Fiyat ${fiyat} akçe, akçen yetmiyor`);
 
     await c.query(`INSERT INTO hayvanlar (agil_id, tur) VALUES ($1,$2)`, [a.id, tur]);
+    await merkez.satisKaydet(c, a.beylik_id, tur);
     return { tur, fiyat, adet: Number(mevcut.n) + 1, kapasite };
   });
 }

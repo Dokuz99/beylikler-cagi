@@ -13,6 +13,32 @@ const KURALLAR = {
   dana:        { min: 1, max: 5000, ad: 'Dana fiyatı' }
 };
 
+// Beylik kaç adet satışa çıkarıyor? Kalan = ilan edilen - satılan
+const ADETLER = {
+  tarla: { max: 200, ad: 'Tarla adedi' },
+  agil:  { max: 200, ad: 'Ağıl adedi' },
+  tavuk: { max: 999, ad: 'Tavuk adedi' },
+  koyun: { max: 999, ad: 'Koyun adedi' },
+  inek:  { max: 999, ad: 'İnek adedi' },
+  dana:  { max: 999, ad: 'Dana adedi' }
+};
+
+// Yetkili mi? Tahtta oturan kişi ya da divandaki görevliler
+async function yetkiliMi(c, beylikId, playerId) {
+  try {
+    const { rows: [t] } = await c.query(
+      `SELECT player_id FROM taht WHERE beylik_id=$1`, [beylikId]);
+    if (t && Number(t.player_id) === Number(playerId)) return true;
+  } catch (e) { if (e.code !== '42P01') throw e; }
+  try {
+    const { rows: [o] } = await c.query(
+      `SELECT 1 FROM offices WHERE beylik_id=$1 AND player_id=$2 AND aktif=TRUE`,
+      [beylikId, playerId]);
+    return !!o;
+  } catch (e) { if (e.code !== '42P01') throw e; }
+  return false;
+}
+
 async function durum(pool, playerId) {
   const c = await pool.connect();
   try {
@@ -34,15 +60,29 @@ async function durum(pool, playerId) {
     // Beylik deposundaki ürünler (merkezde görünür)
     const beylikEnvanter = await inv.beylikListele(c, b.id);
 
-    // Tahtta oturan kişi mi? (taht tablosu yoksa false)
-    let yetkili = false;
+    // Beyliğin sahip olduğu madenler (kaynaklar tablosu)
+    let madenler = [];
     try {
-      const { rows: [t] } = await c.query(
-        `SELECT player_id FROM taht WHERE beylik_id=$1`, [b.id]);
-      yetkili = !!t && Number(t.player_id) === Number(playerId);
-    } catch (e) {
-      if (e.code !== '42P01') throw e;
+      const { rows } = await c.query(
+        `SELECT i.id AS kod, i.ad, i.simge FROM kaynaklar k
+           JOIN items i ON i.id = k.urun_id
+          WHERE k.beylik_id=$1 AND k.tip='maden' ORDER BY i.ad`, [b.id]);
+      madenler = rows;
+    } catch (e) { if (e.code !== '42P01') throw e; }
+
+    // Satılık adetler: ilan edilen - şimdiye kadar satılan
+    const satilan = await c.query(
+      `SELECT tur, COUNT(*) AS n FROM beylik_satis WHERE beylik_id=$1 GROUP BY tur`, [b.id])
+      .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
+    const satilanMap = {};
+    satilan.rows.forEach(s => { satilanMap[s.tur] = Number(s.n); });
+    const adet = {};
+    for (const tur of Object.keys(ADETLER)) {
+      const ilan = sayi(duz(await ayar(c, `adet_${tur}`, tur === 'agil' ? 50 : tur === 'tarla' ? 100 : 20)));
+      adet[tur] = Math.max(0, ilan - (satilanMap[tur] || 0));
     }
+
+    const yetkili = await yetkiliMi(c, b.id, playerId);
 
     return {
       yetkili,
@@ -55,6 +95,8 @@ async function durum(pool, playerId) {
         inek: Number(f.inek || 300),
         dana: Number(f.dana || 250)
       },
+      adet,
+      madenler,
       benim: { tarla: Number(tarlaSayi[0].n), agil: Number(agilSayi[0].n) },
       limit,
       beylikEnvanter,
@@ -87,4 +129,48 @@ async function fiyatAyarla(pool, playerId, alan, deger) {
   });
 }
 
-module.exports = { durum, fiyatAyarla, KURALLAR };
+// Satılacak adedi ayarla (yalnızca yetkili)
+async function adetAyarla(pool, playerId, alan, deger) {
+  const kural = ADETLER[alan];
+  if (!kural) throw new Error('Geçersiz adet alanı');
+  const v = Number(deger);
+  if (!Number.isInteger(v) || v < 0 || v > kural.max)
+    throw new Error(`${kural.ad} 0-${kural.max} arasında olmalı`);
+
+  return tx(pool, async c => {
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    if (!(await yetkiliMi(c, p.beylik_id, playerId)))
+      throw new Error('Bu ayarı yalnızca beylik yönetimi değiştirebilir');
+    await ayarKur(c, `adet_${alan}`, String(v));
+    return { alan, deger: v };
+  });
+}
+
+// ayarKur: yoksa ekle, varsa güncelle
+async function ayarKur(c, anahtar, deger) {
+  await c.query(
+    `INSERT INTO ayarlar (anahtar, deger) VALUES ($1,$2)
+     ON CONFLICT (anahtar) DO UPDATE SET deger = $2`, [anahtar, deger]);
+}
+
+// Bir satın alma gerçekleşince beylik_satis'a kayıt düş (adet takibi için)
+async function satisKaydet(c, beylikId, tur) {
+  try {
+    await c.query(`INSERT INTO beylik_satis (beylik_id, tur) VALUES ($1,$2)`, [beylikId, tur]);
+  } catch (e) { if (e.code !== '42P01') throw e; }
+}
+
+// Kalan adet yeterli mi?
+async function adetKontrol(c, beylikId, tur) {
+  const { rows: [s] } = await c.query(
+    `SELECT COUNT(*) AS n FROM beylik_satis WHERE beylik_id=$1 AND tur=$2`, [beylikId, tur])
+    .catch(e => { if (e.code === '42P01') return { rows: [{ n: 0 }] }; throw e; });
+  const ilan = sayi(duz(await ayar(c, `adet_${tur}`, 20)));
+  const kalan = ilan - Number(s.n);
+  if (kalan <= 0) throw new Error(`Beylikte satılık ${tur} kalmadı`);
+  return kalan;
+}
+
+module.exports = { durum, fiyatAyarla, adetAyarla, adetKontrol, satisKaydet, yetkiliMi, KURALLAR, ADETLER };

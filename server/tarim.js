@@ -2,6 +2,7 @@
 // Ekme 1 gün, olgunlaşma (mısır 5 / buğday 6), biçme 1 gün.
 const inv = require('./inventory');
 const notlar = require('./notlar');
+const merkez = require('./merkez');
 const bildirim = require('./bildirim');
 const { tx, ayar, sayi, duz } = inv;
 
@@ -73,6 +74,8 @@ async function tarlaAl(pool, playerId) {
       `SELECT COUNT(*) AS n FROM tarlalar WHERE player_id=$1`, [playerId]);
     if (Number(mevcut.n) >= a.limit)
       throw new Error(`En fazla ${a.limit} tarla alabilirsin`);
+    // Beylik bu kadar tarla satışa çıkarmış mı?
+    await merkez.adetKontrol(c, p.beylik_id, 'tarla');
     const fiyat = Number(p.tarla_fiyat);
     const { rowCount } = await c.query(
       `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [fiyat, playerId]);
@@ -81,6 +84,7 @@ async function tarlaAl(pool, playerId) {
     const { rows: [t] } = await c.query(
       `INSERT INTO tarlalar (player_id, beylik_id, verim) VALUES ($1,$2,$3) RETURNING id`,
       [playerId, p.beylik_id, 0.5 + Math.random() * 0.3]);
+    await merkez.satisKaydet(c, p.beylik_id, 'tarla');
     return { tarlaId: t.id, fiyat, beylik: p.beylik_ad };
   });
 }

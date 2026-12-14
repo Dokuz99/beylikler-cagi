@@ -203,6 +203,8 @@ app.post('/api/beylik2/gunsonu', wrap(async () => beylik.gunSonu(pool)));
 app.get('/api/merkez', wrap(async r => merkez.durum(pool, uid(r))));
 app.post('/api/merkez/fiyat', wrap(async r =>
   merkez.fiyatAyarla(pool, uid(r), String(r.body.alan || ''), r.body.deger)));
+app.post('/api/merkez/adet', wrap(async r =>
+  merkez.adetAyarla(pool, uid(r), String(r.body.alan || ''), r.body.deger)));
 
 // --- BEYLİK İŞ İLANLARI -----------------------------------------------------
 app.get('/api/ilanlar', wrap(async r => isler.ilanlar(pool, uid(r))));
