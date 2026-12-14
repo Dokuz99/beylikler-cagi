@@ -22,6 +22,7 @@ const depo = require('./depo');
 const envanterIslem = require('./envanter_islem');
 const beylik = require('./beylik');
 const tick = require('./tick');
+const secim = require('./secim');
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const app = express();
@@ -200,6 +201,16 @@ app.post('/api/beylik2/durum', wrap(async r =>
 // Gün sonunu elle çalıştır (test için)
 app.post('/api/beylik2/gunsonu', wrap(async () => beylik.gunSonu(pool)));
 
+// --- SECIM: adaylik, oy, divan ----------------------------------------------
+app.get('/api/secim', wrap(async r => secim.durum(pool, uid(r))));
+app.post('/api/secim/grup', wrap(async r =>
+  secim.grupKur(pool, uid(r), String((r.body && r.body.ad) || ''))));
+app.post('/api/secim/katil', wrap(async r =>
+  secim.grubaKatil(pool, uid(r), Number(r.body.grupId), String((r.body && r.body.gorev) || ''))));
+app.post('/api/secim/oy', wrap(async r =>
+  secim.oyVer(pool, uid(r), Number(r.body.grupId))));
+app.post('/api/secim/oylama', wrap(async r => secim.oylamayaGec(pool, uid(r))));
+
 app.get('/api/merkez', wrap(async r => merkez.durum(pool, uid(r))));
 app.post('/api/merkez/fiyat', wrap(async r =>
   merkez.fiyatAyarla(pool, uid(r), String(r.body.alan || ''), r.body.deger)));
@@ -283,7 +294,7 @@ async function kur() {
                    'schema_v22.sql', 'schema_v23.sql', 'schema_v24.sql',
                    'schema_v25.sql', 'schema_v26.sql', 'schema_v27.sql',
                    'schema_v28.sql', 'schema_v29.sql', 'schema_v30.sql',
-                   'schema_v31.sql', 'schema_v32.sql']) {
+                   'schema_v31.sql', 'schema_v32.sql', 'schema_v33.sql']) {
     try {
       await pool.query(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
       console.log(f + ' uygulandı.');

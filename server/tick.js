@@ -7,6 +7,7 @@ const beylik = require('./beylik');
 const karakter = require('./karakter');
 const agil = require('./agil');
 const tarim = require('./tarim');
+const secim = require('./secim');
 
 const SAAT_MS = 60 * 60 * 1000;
 
@@ -22,6 +23,13 @@ async function dongu(pool) {
     const k = await karakter.gunSonu(pool);
     console.log(`Gün sonu — karakter: ${k.oyuncu} oyuncu işlendi`);
   } catch (e) { console.error('Karakter gün sonu hatası:', e.message); }
+
+  try {
+    const s = await secim.secimGunSonu(pool);
+    if (s.rapor.length)
+      console.log('Gün sonu — seçim: ' +
+        s.rapor.map(r => `${r.beylik} (${r.sonuc || r.kazanan || '-'})`).join(' | '));
+  } catch (e) { console.error('Seçim gün sonu hatası:', e.message); }
 
   console.log('İş günü tamamlandı (' + ((Date.now() - basladi) / 1000).toFixed(1) + ' sn)');
 }

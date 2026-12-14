@@ -18,6 +18,7 @@
     <button data-sayfa="pazar">Pazar</button>
     <button data-sayfa="merkez">Beylik Merkezi</button>
     <button data-sayfa="beylikler">Beylikler</button>
+    <button data-sayfa="secim">Seçim</button>
   </nav>
   <div id="sagUst">
     <span id="konumEtiket"></span>
@@ -204,6 +205,29 @@
     <h2>Beylikler ve Doğa Yapısı</h2>
     <div id="beylikListe"></div>
   </section>
+
+  <section id="sayfaSecim" class="sayfa" hidden>
+    <h2>Seçim — <span id="secimBeylik"></span></h2>
+    <div id="secimOzet"></div>
+
+    <h3>Aday grubu kur</h3>
+    <form id="formGrupKur" class="satir">
+      <input name="ad" placeholder="Grup adı" maxlength="40" required>
+      <button type="submit">Grup kur (500 akçe)</button>
+    </form>
+    <p class="hata" id="hataGrup"></p>
+
+    <h3>Gruplar</h3>
+    <div id="secimGruplar"></div>
+    <p class="hata" id="hataOy"></p>
+
+    <h3>Divan</h3>
+    <div id="secimDivan"></div>
+
+    <div class="satir">
+      <button id="oylamaBaslat">Adaylığı bitir, oylamayı başlat</button>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -259,6 +283,7 @@ function sayfaAc(ad) {
   if (ad === 'pazar') pazarYukle();
   if (ad === 'merkez') { merkezYukle(); beylikYukle(); }
   if (ad === 'beylikler') beylikleriYukle();
+  if (ad === 'secim') secimYukle();
 }
 $$('#sekmeler button').forEach(b => b.onclick = () => sayfaAc(b.dataset.sayfa));
 
@@ -1178,6 +1203,92 @@ async function merkezYukle() {
     : '<option value="">beyliğin madeni yok</option>';
   await beylikYukle();
 }
+
+// --- SEÇİM ------------------------------------------------------------------
+async function secimYukle() {
+  const v = await api('/secim');
+  const { player } = await api('/ben');
+  $('#secimBeylik').textContent = player.beylik;
+  $('#hataGrup').textContent = ''; $('#hataOy').textContent = '';
+  const durumAd = { adaylik: 'Adaylık süresi', oylama: 'Oylama açık', bitti: 'Bitti', iptal: 'İptal' };
+
+  $('#secimOzet').innerHTML = `<div class="kartlar">
+      <div class="kart"><span class="etiket">Dönem</span><strong>${v.secim.donem}</strong></div>
+      <div class="kart"><span class="etiket">Durum</span><strong>${durumAd[v.secim.durum] || v.secim.durum}</strong></div>
+      <div class="kart"><span class="etiket">Bitiş</span><strong>${new Date(v.secim.bitis).toLocaleString('tr-TR')}</strong></div>
+      <div class="kart"><span class="etiket">Katılım ücreti</span><strong>${v.k.katilim} akçe</strong></div>
+      <div class="kart"><span class="etiket">Grup büyüklüğü</span><strong>${v.k.grupBuyukluk} kişi</strong></div>
+      <div class="kart"><span class="etiket">Özellik şartı</span><strong>${v.k.ozellikSinir}</strong></div>
+    </div>
+    <p class="bos">Adaylık durumun: ${
+      v.uygun.ozellikTam ? 'özellikler tam' : `özellikler ${v.k.ozellikSinir} olmalı`}
+      · akçen ${v.uygun.akce} (${v.uygun.akceYeter ? 'yeterli' : 'yetersiz'})</p>`;
+
+  // Gruplar
+  $('#secimGruplar').innerHTML = v.gruplar.length
+    ? '<table><tr><th>Grup</th><th>Kurucu</th><th>Üye</th><th>Oy</th><th>Görevler</th><th></th></tr>' +
+      v.gruplar.map(g => {
+        const gorevler = (g.uyeler || []).map(u => `${u.gorev}: ${u.username}`).join(', ');
+        const dolu = (g.uyeler || []).length >= v.k.grupBuyukluk;
+        const katilDugme = (v.secim.durum === 'adaylik' && !v.benimGrup && !dolu)
+          ? `<button data-katil="${g.id}">Katıl</button>` : '';
+        const oyDugme = (v.secim.durum === 'oylama' && !v.benimGrup)
+          ? `<button data-oy="${g.id}">${v.oyum === g.id ? 'Oyun (değiştir)' : 'Oy ver'}</button>` : '';
+        return `<tr><td>${g.ad}</td><td>${g.kurucu}</td><td>${g.uye}/${v.k.grupBuyukluk}</td>
+          <td>${g.oy}</td><td>${gorevler || '-'}</td><td>${katilDugme} ${oyDugme}</td></tr>`;
+      }).join('') + '</table>'
+    : '<p class="bos">Bu dönemde henüz grup kurulmadı. İlk grubu sen kur.</p>';
+
+  // Divan
+  $('#secimDivan').innerHTML = v.divan.length
+    ? '<table><tr><th>Görev</th><th>Oyuncu</th></tr>' +
+      v.divan.map(d => `<tr><td>${d.gorev}</td><td>${d.username}</td></tr>`).join('') + '</table>'
+    : '<p class="bos">Divan henüz kurulmadı. Seçim bitince görevliler buraya gelir.</p>';
+
+  // Grup kurma: şartlar tutmuyorsa düğmeyi kapat
+  $('#formGrupKur').querySelector('button').disabled =
+    !v.uygun.ozellikTam || !v.uygun.akceYeter || !!v.benimGrup || v.secim.durum !== 'adaylik';
+
+  $$('[data-katil]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/secim/katil', { method: 'POST',
+        body: JSON.stringify({ grupId: Number(b.dataset.katil) }) });
+      alert(`Gruba katıldın. Görevin: ${out.gorevAd}. Ödenen: ${out.odenen} akçe.`);
+      await secimYukle(); await karakterYukle();
+    } catch (e) { $('#hataOy').textContent = e.message; }
+  });
+
+  $$('[data-oy]').forEach(b => b.onclick = async () => {
+    try {
+      await api('/secim/oy', { method: 'POST',
+        body: JSON.stringify({ grupId: Number(b.dataset.oy) }) });
+      $('#hataOy').textContent = 'Oyun kaydedildi.';
+      await secimYukle();
+    } catch (e) { $('#hataOy').textContent = e.message; }
+  });
+
+  $('#oylamaBaslat').onclick = async () => {
+    try {
+      const out = await api('/secim/oylama', { method: 'POST' });
+      $('#hataOy').textContent = out.durum === 'oylama'
+        ? 'Oylama başladı.' : `Seçim durumu: ${out.durum}`;
+      await secimYukle();
+    } catch (e) { $('#hataOy').textContent = e.message; }
+  };
+}
+
+$('#formGrupKur').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#hataGrup').textContent = '';
+  const f = Object.fromEntries(new FormData(e.target));
+  try {
+    const out = await api('/secim/grup', { method: 'POST',
+      body: JSON.stringify({ ad: f.ad }) });
+    alert(`Grup kuruldu: ${out.ad}. Ödenen: ${out.odenen} akçe. Sen Bey'sin.`);
+    e.target.reset();
+    await secimYukle(); await karakterYukle();
+  } catch (err) { $('#hataGrup').textContent = err.message; }
+};
 
 async function beylikleriYukle(deneme = 1) {
   const kutu = $('#beylikSecim');
