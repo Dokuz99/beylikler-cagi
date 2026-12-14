@@ -963,18 +963,27 @@ async function agilYukle() {
     <table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>
     <p class="bos">Süreler: yumurta 10 dk, süt–kırpma–kesim 30 dk. Çıkan miktar Güç ile ölçeklenir.
       Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>
-    <table><tr><th>İş</th><th>Ürün</th><th>Ücret kutusu</th><th></th></tr>
-      <tr><td>Ağıl</td>
-        <td>${v.hayvanTuruAd ? v.hayvanTuruAd + ' işleri' : 'hayvan seçilmedi'}</td>
-        <td><input type="number" min="1" max="${v.isciUcretUst || 50}" value="30" id="agilIlanUcret" class="adetKutu" style="width:60px"></td>
-        <td><select id="agilIlanIs" class="adetKutu">
-            <option value="yumurta">Yumurta toplama</option>
-            <option value="sut">Süt sağma</option>
-            <option value="kirpma">Kırpma</option>
-            <option value="kesim">Kesim</option>
-          </select>
-          <button id="agilIlanAc">İşçi ilanı aç</button></td></tr>
-    </table>`;
+    ${(() => {
+      // Ağılda hangi hayvan besleniyorsa yalnızca onun işleri listelenir
+      const isler = {
+        tavuk: [['yumurta', '🥚 Yumurta toplama (10 dk)']],
+        koyun: [['sut', '🥛 Süt sağma (30 dk)'], ['kirpma', '🧶 Kırpma (30 dk)'], ['kesim', '🥩 Kesim (30 dk)']],
+        inek:  [['sut', '🥛 Süt sağma (30 dk)'], ['kesim', '🥩 Kesim (30 dk)']],
+        dana:  [['kesim', '🥩 Kesim (30 dk)']]
+      }[v.hayvanTuru] || [];
+      if (!v.hayvanTuruAd || !isler.length) {
+        return '<p class="bos">Ağılda hayvan yok; işçi ilanı için önce hayvan almalısın.</p>';
+      }
+      return `<table><tr><th>Hayvan</th><th>Yapılacak iş</th><th>Ücret</th><th></th></tr>
+        <tr><td>${v.hayvanTuruAd}</td>
+          <td><select id="agilIlanIs" class="adetKutu">
+            ${isler.map(([k, ad]) => `<option value="${k}">${ad}</option>`).join('')}
+          </select></td>
+          <td><input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
+            id="agilIlanUcret" class="adetKutu" style="width:60px"> akçe</td>
+          <td><button id="agilIlanAc">İşçi ilanı aç</button></td></tr>
+      </table>`;
+    })()}`;
 
   // Ağıl için işçi ilanı aç (en fazla 50 akçe)
   const agilIlanAc = $('#agilIlanAc');
