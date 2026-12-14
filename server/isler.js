@@ -54,28 +54,27 @@ async function ilanlar(pool, playerId) {
   const c = await pool.connect();
   try {
     const p = await bulunduguBeylik(c, playerId);
-    const { rows } = await c.query(
-      `SELECT i.id, i.tip, i.urun_id, i.arac_id, i.ucret, i.kontenjan, i.dolu,
+    // Tarla/ağıl ilanlarında urun_id ve arac_id boş olabilir; bu yüzden
+    // items tablolarına LEFT JOIN ile bağlanır.
+    const SORGU = `SELECT i.id, i.tip, i.urun_id, i.arac_id, i.ucret, i.kontenjan, i.dolu,
+              i.veren_id, i.tarla_id, i.agil_id,
               u.ad AS urun_ad, u.simge AS urun_simge, a.ad AS arac_ad, a.simge AS arac_simge,
+              v.username AS veren,
               b.ad AS beylik_ad, b.id AS beylik_id
          FROM ilanlar i
-         JOIN items u ON u.id = i.urun_id
-         JOIN items a ON a.id = i.arac_id
          JOIN beyliks b ON b.id = i.beylik_id
+         LEFT JOIN items u ON u.id = i.urun_id
+         LEFT JOIN items a ON a.id = i.arac_id
+         LEFT JOIN players v ON v.id = i.veren_id
         WHERE i.aktif = TRUE AND i.beylik_id = $1
-        ORDER BY i.created_at DESC`, [p.yer_id]);
+        ORDER BY i.created_at DESC`;
 
-    // Kendi beyliğinin ilanlarını da göster (bilgi olarak), çalışmak için orada olmak gerekir
+    const { rows } = await c.query(SORGU, [p.yer_id]);
+
+    // Kendi beyliğinin ilanları (orada değilken bilgi olarak görünür)
     const { rows: benimBeylik } = await c.query(
-      `SELECT i.id, i.tip, i.urun_id, i.arac_id, i.ucret, i.kontenjan, i.dolu,
-              u.ad AS urun_ad, u.simge AS urun_simge, a.ad AS arac_ad, a.simge AS arac_simge,
-              b.ad AS beylik_ad, b.id AS beylik_id
-         FROM ilanlar i
-         JOIN items u ON u.id = i.urun_id
-         JOIN items a ON a.id = i.arac_id
-         JOIN beyliks b ON b.id = i.beylik_id
-        WHERE i.aktif = TRUE AND i.beylik_id = $1 AND i.beylik_id <> $2
-        ORDER BY i.created_at DESC`, [p.beylik_id, p.yer_id]);
+      SORGU.replace('i.beylik_id = $1', 'i.beylik_id = $1 AND i.beylik_id <> $2'),
+      [p.beylik_id, p.yer_id]);
 
     const { rows: [yer] } = await c.query(
       `SELECT id, ad, hazine FROM beyliks WHERE id=$1`, [p.yer_id]);

@@ -47,12 +47,23 @@ async function durum(pool, playerId) {
     }
 
     const f = p.fiyatlar || {};
+    const { rows: [p2] } = await c.query(`SELECT guc FROM players WHERE id=$1`, [playerId]);
+    const ustSinir = sayi(duz(await ayar(c, 'isci_ucret_ust_sinir', 50)));
+    const minO = sayi(duz(await ayar(c, 'guc_orani_min', 0.5)));
+    const maxO = sayi(duz(await ayar(c, 'guc_orani_max', 1.5)));
+    const olcek = minO + (maxO - minO) * (Number(p2 ? p2.guc : 0) / 250);
+
     return {
       agilVar: agillar.length > 0,
       agil: agillar[0] || null,
       agilFiyat: Number(p.agil_fiyat),
       beylik: p.beylik_ad, beylik_id: p.beylik_id,
-      hayvanlar,
+      hayvanlar: hayvanlar.map(h => ({ ...h, secili: agillar.length && agillar[0].hayvan_turu === h.tur })),
+      hayvanTuruAd: agillar.length && agillar[0].hayvan_turu
+        ? TURLER[agillar[0].hayvan_turu].ad : null,
+      bekleyen: await bekleyenIs(c, playerId),
+      olcek: Number(olcek.toFixed(2)),
+      isciUcretUst: ustSinir,
       fiyatlar: {
         tavuk: Number(f.tavuk || 30), koyun: Number(f.koyun || 120),
         inek: Number(f.inek || 300), dana: Number(f.dana || 250)
@@ -60,9 +71,9 @@ async function durum(pool, playerId) {
       kapasite,
       kurallar: {
         tavuk: 'Her gün yumurta verir',
-        koyun: 'Her gün süt, 3 günde bir yün verir',
+        koyun: 'Her gün süt, 2 günde 5 yün verir',
         inek: 'Her gün süt verir',
-        dana: 'Kesilince 1-3 kg et ve 1-3 deri verir'
+        dana: 'Kesilince et ve deri verir'
       }
     };
   } finally { c.release(); }

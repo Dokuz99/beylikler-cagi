@@ -44,11 +44,13 @@ async function durum(pool, playerId) {
       };
     });
 
+    const isciUcretUst = sayi(duz(await ayar(c, 'isci_ucret_ust_sinir', 50)));
     return {
       tarlalar: liste,
       adet: tarlalar.length,
       limit: a.limit,
       fiyat: p.tarla_fiyat,
+      isciUcretUst,
       beylik: p.beylik_ad,
       urunler: Object.entries(URUN).map(([id, u]) => ({ id, ad: u.ad, simge: u.simge })),
       sureler: { ekme: a.ekme, bicme: a.bicme,

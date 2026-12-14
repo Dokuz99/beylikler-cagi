@@ -781,11 +781,15 @@ async function tarlaYukle() {
         } else {
           islem = '<span class="bos">Bekliyor</span>';
         }
+        // İşçi ilanı: en fazla 50 akçe
+        const ilanKutu = `<input type="number" min="1" max="${v.isciUcretUst || 50}"
+            value="30" id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
+          <button data-tilan="${t.id}">İşçi ilanı aç</button>`;
         return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
           <td>${t.bilgi ? t.bilgi.simge + ' ' + t.bilgi.ad : '—'}</td>
           <td>${asamaAd[t.asama] || t.asama}</td>
           <td>${t.kalanGun} iş günü</td>
-          <td class="islemHucresi">${islem}</td></tr>`;
+          <td class="islemHucresi">${islem}${ilanKutu}</td></tr>`;
       }).join('') + '</table>' : '<p class="bos">Henüz tarlan yok.</p>'}`;
 
   const alBtn = $('#tarlaAl');
@@ -814,6 +818,18 @@ async function tarlaYukle() {
         body: JSON.stringify({ tarlaId: Number(b.dataset.bic) }) });
       alert(`${out.miktar} adet ${out.urun} envanterine eklendi.`);
       await tarlaYukle(); await karakterYukle();
+    } catch (e) { $('#hataTarla').textContent = e.message; }
+  });
+
+  // Tarla için işçi ilanı aç (en fazla 50 akçe)
+  $$('[data-tilan]').forEach(b => b.onclick = async () => {
+    const tarlaId = Number(b.dataset.tilan);
+    const ucret = Number($(`#ilanucret-${tarlaId}`).value);
+    try {
+      const out = await api('/isci/ilan', { method: 'POST',
+        body: JSON.stringify({ tip: 'tarla', tarlaId, ucret }) });
+      alert(`İlan açıldı: tarla #${tarlaId}, ücret ${out.ucret} akçe. Tarla kilitlendi.`);
+      await tarlaYukle();
     } catch (e) { $('#hataTarla').textContent = e.message; }
   });
 }
@@ -867,7 +883,11 @@ async function agilYukle() {
       : '<p class="bos">Bekleyen ağıl işi yok.</p>'}
     <table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>
     <p class="bos">Süreler: yumurta 10 dk, süt–kırpma–kesim 30 dk. Çıkan miktar Güç ile ölçeklenir.
-      Yün: 2 günde bir 5, 1 günde 2.</p>`;
+      Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>
+    <div class="satir">
+      <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30" id="agilIlanUcret" class="adetKutu" style="width:60px">
+      <button id="agilIlanAc">Ağıl için işçi ilanı aç</button>
+    </div>`;
 
   const bitirBtn = $('#agilBitir');
   if (bitirBtn) bitirBtn.onclick = async () => {
