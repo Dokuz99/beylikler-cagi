@@ -36,9 +36,20 @@ async function durum(pool, playerId) {
       kapasite[tur] = sayi(duz(await ayar(c, t.kapasiteAnahtar, t.yedek)));
 
     // Yalnızca ağılda beslenen çeşit listelenir; diğerleri ekranda hiç çıkmaz.
+    // Ağıl türü boşsa (eski kayıtlar) hayvanlardan otomatik belirlenir.
     let hayvanlar = [];
     if (agillar.length) {
-      const tur = agillar[0].hayvan_turu;
+      let tur = agillar[0].hayvan_turu;
+      if (!tur) {
+        const { rows: [bulunan] } = await c.query(
+          `SELECT tur FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE
+            GROUP BY tur ORDER BY COUNT(*) DESC LIMIT 1`, [agillar[0].id]);
+        if (bulunan) {
+          tur = bulunan.tur;
+          await c.query(`UPDATE agillar SET hayvan_turu=$2 WHERE id=$1`, [agillar[0].id, tur]);
+          agillar[0].hayvan_turu = tur;
+        }
+      }
       if (tur && TURLER[tur]) {
         const { rows: [mevcut] } = await c.query(
           `SELECT COUNT(*) AS adet FROM hayvanlar
