@@ -300,8 +300,44 @@ async function bitir(pool, playerId, calismaId) {
     await inv.beylikEkle(c, beylikId, cal.arac_id, 1);
 
     const anahtar = cal.tip === 'odun' ? 'odun_cikti' : 'maden_cikti';
-    const cikti = sayi(duz(await ayar(c, anahtar, cal.tip === 'odun' ? 5 : 2)));
+    let cikti = sayi(duz(await ayar(c, anahtar, cal.tip === 'odun' ? 5 : 2)));
+    let yan = null, yanAdet = 0, yanAd = null;
+
+    if (cal.tip === 'maden') {
+      // Madencilikte çıktı ve rezerv, doğa işindeki kuralla aynıdır
+      const { rows: [m] } = await c.query(
+        `SELECT id, rezerv, rezerv_max, yan_urun, yan_oran FROM kaynaklar
+          WHERE beylik_id=$1 AND tip='maden' AND urun_id=$2 FOR UPDATE`,
+        [beylikId, cal.urun_id]);
+      if (m) {
+        const enAz = sayi(duz(await ayar(c, 'maden_verim_min', 3)));
+        const enCok = sayi(duz(await ayar(c, 'maden_verim_max', 12)));
+        const oran = Math.max(0, Math.min(100,
+          (Number(m.rezerv) / (Number(m.rezerv_max) || 1)) * 100));
+        const alt = Math.round(enAz + (enCok - enAz) * (oran / 100) * 0.4);
+        const ust = Math.round(enAz + (enCok - enAz) * (oran / 100));
+        cikti = Math.max(enAz, alt + Math.floor(Math.random() * Math.max(1, ust - alt + 1)));
+
+        const cekimOran = sayi(duz(await ayar(c, 'maden_tukenme_orani', 15)));
+        const cekim = Math.min(Number(m.rezerv),
+          Math.max(1, Math.round(Number(m.rezerv_max) * cekimOran / 100)));
+        await c.query(`UPDATE kaynaklar SET rezerv = GREATEST(0, rezerv - $2),
+                              tukendi = (rezerv - $2 <= 0) WHERE id=$1`, [m.id, cekim]);
+
+        // Yan ürün: altın kazılırken 3 işte 1 kez gümüş çıkar
+        const yanOran = Number(m.yan_oran || 0)
+          || sayi(duz(await ayar(c, 'maden_yan_urun_oran', 3)));
+        if (m.yan_urun && yanOran > 0 && Math.floor(Math.random() * yanOran) === 0) {
+          yan = m.yan_urun;
+          yanAdet = Math.max(1, Math.round(cikti / 3));
+          const { rows: [yi] } = await c.query(`SELECT ad FROM items WHERE id=$1`, [yan]);
+          yanAd = yi ? yi.ad : yan;
+        }
+      }
+    }
+
     await inv.beylikEkle(c, beylikId, cal.urun_id, cikti);
+    if (yan && yanAdet) await inv.beylikEkle(c, beylikId, yan, yanAdet);
 
     const { rows: [b] } = await c.query(
       `SELECT hazine FROM beyliks WHERE id=$1 FOR UPDATE`, [beylikId]);
@@ -313,7 +349,8 @@ async function bitir(pool, playerId, calismaId) {
     await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
     await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'İş bitti, ücret ödendi',
       mesaj: `${cal.tip} · ${cal.ucret} akçe hesabına geçti` });
-    return { urun: cal.urun_id, cikti, ucret: cal.ucret, arac: cal.arac_id };
+    return { urun: cal.urun_id, cikti, ucret: cal.ucret, arac: cal.arac_id,
+      yan, yanAdet, yanAd };
   });
 }
 
