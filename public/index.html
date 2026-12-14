@@ -731,12 +731,12 @@ async function ilanYukle() {
       }).join('') + '</table>'
     : '';
 
-  $('#beylikEnvanter').innerHTML = '<h3>Kendi beyliğinin araçları</h3>' + (v.beylikEnvanter.length
+  $('#merkezEnvanter').innerHTML = '<h3>Beylik envanteri</h3>' + (v.beylikEnvanter.length
     ? '<table><tr><th>Araç/Ürün</th><th>Adet</th></tr>' +
       v.beylikEnvanter.map(a => `<tr><td>${a.simge} ${a.ad}</td><td>${a.qty}</td></tr>`).join('') + '</table>'
     : '<p class="bos">Beylik envanteri boş.</p>');
 
-  $('#beylikSatUrun').innerHTML = v.beylikEnvanter
+  $('#merkezSatUrun').innerHTML = v.beylikEnvanter
     .filter(a => a.kategori !== 'alet')
     .map(a => `<option value="${a.item_id}">${a.simge} ${a.ad} (${a.qty})</option>`).join('');
 
@@ -761,16 +761,17 @@ async function ilanYukle() {
   });
 }
 
-$('#formIlan').onsubmit = async (e) => {
+// Beylik adına ilan açma: Beylik Merkezi'ndeki form
+$('#merkezIlan').onsubmit = async (e) => {
   e.preventDefault();
-  $('#hataIlanAc').textContent = '';
+  $('#hataMerkezIlan').textContent = '';
   const f = Object.fromEntries(new FormData(e.target));
   try {
     const out = await api('/ilanlar/ac', { method: 'POST', body: JSON.stringify({
       tip: f.tip, urunId: f.urunId, ucret: Number(f.ucret), kontenjan: Number(f.kontenjan) }) });
     alert(`İlan açıldı: ${out.beylik}, ${out.tip}, ücret ${out.ucret} akçe, ${out.kontenjan} kişi.`);
     await ilanYukle();
-  } catch (err) { $('#hataIlanAc').textContent = err.message; }
+  } catch (err) { $('#hataMerkezIlan').textContent = err.message; }
 };
 
 // --- PAZAR ------------------------------------------------------------------
@@ -820,15 +821,16 @@ async function pazarYukle() {
 // Satış artık Karakter sekmesindeki envanter listesinden yapılır;
 // pazar sekmesindeki eski "Satışa koy" formu kaldırıldı.
 
-$('#formBeylikSat').onsubmit = async (e) => {
+// Beylik adına satış: Beylik Merkezi'ndeki form
+$('#merkezBeylikSat').onsubmit = async (e) => {
   e.preventDefault();
-  $('#hataBeylikSat').textContent = '';
+  $('#hataMerkezSat').textContent = '';
   const f = Object.fromEntries(new FormData(e.target));
   try {
     await api('/pazar/beylik-sat', { method: 'POST', body: JSON.stringify({
       itemId: f.itemId, fiyat: Number(f.fiyat), adet: Number(f.adet) }) });
-    await pazarYukle(); await ilanYukle();
-  } catch (err) { $('#hataBeylikSat').textContent = err.message; }
+    await merkezYukle(); await ilanYukle();
+  } catch (err) { $('#hataMerkezSat').textContent = err.message; }
 };
 
 // --- BEYLİKLER --------------------------------------------------------------
