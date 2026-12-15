@@ -51,63 +51,59 @@ async function durum(pool, playerId) {
     const { rows: [b] } = await c.query(
       `SELECT b.id, b.ad, b.hazine, b.tarla_fiyat, b.agil_fiyat, b.fiyatlar
          FROM players p JOIN beyliks b ON b.id = p.beylik_id WHERE p.id=$1`, [playerId]);
+    if (!b) throw new Error('Oyuncunun beyliği bulunamadı');
     const f = b.fiyatlar || {};
 
-    const { rows: tarlaSayi } = await c.query(
-      `SELECT COUNT(*) AS n FROM tarlalar WHERE player_id=$1`, [playerId]);
-    const { rows: agilSayi } = await c.query(
-      `SELECT COUNT(*) AS n FROM agillar WHERE player_id=$1`, [playerId]);
+    const tarlaSayi = await c.query(
+      `SELECT COUNT(*) AS n FROM tarlalar WHERE player_id=$1`, [playerId])
+      .catch(() => ({ rows: [{ n: 0 }] }));
+    const agilSayi = await c.query(
+      `SELECT COUNT(*) AS n FROM agillar WHERE player_id=$1`, [playerId])
+      .catch(() => ({ rows: [{ n: 0 }] }));
 
     const limit = {
       tarla: sayi(duz(await ayar(c, 'tarla_limit', 2))),
       agil: sayi(duz(await ayar(c, 'agil_limit', 1)))
     };
 
-    // Beylik deposundaki ürünler (merkezde görünür)
-    const beylikEnvanter = await inv.beylikListele(c, b.id);
+    const beylikEnvanter = await inv.beylikListele(c, b.id).catch(() => []);
 
-    // Beyliğin sahip olduğu madenler (kaynaklar tablosu)
     let madenler = [];
-    try {
-      const { rows } = await c.query(
-        `SELECT i.id AS kod, i.ad, i.simge FROM kaynaklar k
-           JOIN items i ON i.id = k.urun_id
-          WHERE k.beylik_id=$1 AND k.tip='maden' ORDER BY i.ad`, [b.id]);
-      madenler = rows;
-    } catch (e) { if (e.code !== '42P01') throw e; }
+    await c.query(
+      `SELECT i.id AS kod, i.ad, i.simge FROM kaynaklar k
+         JOIN items i ON i.id = k.urun_id
+        WHERE k.beylik_id=$1 AND k.tip='maden' ORDER BY i.ad`, [b.id])
+      .then(r => { madenler = r.rows; })
+      .catch(() => {});
 
-    // Satılık adetler: ilan edilen - şimdiye kadar satılan
     const satilan = await c.query(
       `SELECT tur, COUNT(*) AS n FROM beylik_satis WHERE beylik_id=$1 GROUP BY tur`, [b.id])
-      .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
+      .catch(() => ({ rows: [] }));
     const satilanMap = {};
-    satilan.rows.forEach(s => { satilanMap[s.tur] = Number(s.n); });
+    satilan.rows.forEach(x => { satilanMap[x.tur] = Number(x.n); });
     const adet = {};
     for (const tur of Object.keys(ADETLER)) {
       const ilan = sayi(duz(await ayar(c, `adet_${tur}`, 20)));
       adet[tur] = Math.max(0, ilan - (satilanMap[tur] || 0));
     }
-    // Tarla ve ağıl: adet yok, her seferinde 1 satılır
     adet.tarla = 1;
     adet.agil = 1;
 
     const yetkili = await yetkiliMi(c, b.id, playerId);
 
     // Gorev merkezi: taht sahibi 'bey', divan uyesi kendi gorevi.
-    // Gorevi olmayan oyuncuya merkez kapali; askerler cikarir.
     let gorev = null, gorevAd = null, yetkiler = [];
     try {
-      const { rows: [t] } = await c.query(
-        `SELECT player_id FROM taht WHERE beylik_id=$1`, [b.id]);
-      if (t && Number(t.player_id) === Number(playerId)) gorev = 'bey';
+      const t = await c.query(`SELECT player_id FROM taht WHERE beylik_id=$1`, [b.id]);
+      if (t.rows[0] && Number(t.rows[0].player_id) === Number(playerId)) gorev = 'bey';
       if (!gorev) {
-        const { rows: [o] } = await c.query(
+        const o = await c.query(
           `SELECT gorev FROM offices
             WHERE beylik_id=$1 AND player_id=$2 AND aktif=TRUE
             ORDER BY id DESC LIMIT 1`, [b.id, playerId]);
-        if (o) gorev = o.gorev;
+        if (o.rows[0]) gorev = o.rows[0].gorev;
       }
-    } catch (e) { if (e.code !== '42P01') throw e; }
+    } catch (e) { /* taht/offices yoksa gorev bos kalir */ }
 
     const onay = require('./onay');
     if (gorev) {
@@ -132,7 +128,7 @@ async function durum(pool, playerId) {
       },
       adet,
       madenler,
-      benim: { tarla: Number(tarlaSayi[0].n), agil: Number(agilSayi[0].n) },
+      benim: { tarla: Number(tarlaSayi.rows[0].n), agil: Number(agilSayi.rows[0].n) },
       limit,
       beylikEnvanter,
       kurallar: KURALLAR
