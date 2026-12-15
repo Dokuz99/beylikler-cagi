@@ -1558,21 +1558,15 @@ async function merkezYukle() {
   if (!$('#merkezSatin')) return;
   // Her ürün için adet ve fiyat ayrı ayrı seçilir.
   // Adet/fiyat kutuları küçük bir açılır pencere içinde durur.
-  // Adet ve fiyat kutulari, karakter sekmesindeki envanterle ayni bicimde:
-  // adet bir secim kutusu, fiyat kucuk bir kutu. Ikisi de "Al" altinda acilir.
-  const satir = (simge, ad, anahtar, fiyat, stok, tur) => {
-    const enCok = stok === null ? 10 : Math.max(1, Number(stok) || 1);
-    const adetler = Array.from({ length: enCok }, (_, i) => i + 1)
-      .map(n => `<option value="${n}">${n}</option>`).join('');
-    return `
+  const satir = (simge, ad, anahtar, fiyat, stok, tur) => `
       <tr>
         <td>${simge} ${ad}</td>
-        <td class="islemHucresi">
+        <td>
           <button data-satin="${anahtar}" data-tur="${tur || ''}">Al</button>
           <span class="miniPencere" id="sp-${anahtar}" hidden>
             <span class="miniSatir">
-              <label>Adet <select id="sd-${anahtar}" class="adetKutu">${adetler}</select></label>
-              <label>Fiyat <input id="sf-${anahtar}" class="adetKutu" type="number" min="1" value="${fiyat}"></label>
+              <label>Adet <input type="number" min="1" value="1" id="sd-${anahtar}"></label>
+              <label>Fiyat <input type="number" min="1" value="${fiyat}" id="sf-${anahtar}"></label>
               <span class="miniDugmeler">
                 <button type="button" data-ver="${anahtar}" data-tur="${tur || ''}">Al</button>
                 <button type="button" data-vazgec="${anahtar}">Vazgeç</button>
@@ -1581,9 +1575,8 @@ async function merkezYukle() {
             <p class="hata miniHata" id="sh-${anahtar}"></p>
           </span>
         </td>
-        <td class="bos">${stok === null ? '' : stok + ' adet'}</td>
+        <td class="bos">${stok === null ? '' : 'stok ' + stok}</td>
       </tr>`;
-  };
 
   $('#merkezSatin').innerHTML = `<table>
       <tr><th>Ürün</th><th></th><th>Fiyat</th></tr>
