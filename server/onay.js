@@ -348,19 +348,58 @@ async function uygula(c, beylikId, islem, veri) {
   }
 
   if (islem === 'savas') {
-    // Sancakbeyi savaş başlatır ya da asker toplama çağrısı yapar
+    // Sancakbeyi savas acar, bitirir ya da asker toplama cagrisi yapar.
+    // Savas yalnizca KENDI BEYLIGI DISINDAKI bir beylige acilir.
     const tur = String(veri.tur || 'toplama');
-    if (tur === 'baslat') {
-      await c.query(`UPDATE beyliks SET savas=TRUE WHERE id=$1`, [beylikId]);
-      await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Savaş başladı',
-        mesaj: 'Sancakbeyi savaş ilan etti' });
-      return { ozet: 'savaş açıldı' };
+
+    if (tur === 'baslat' || tur === 'bitir') {
+      const hedefId = Number(veri.hedefId || 0);
+      if (!hedefId) throw new Error('Hedef beylik seçilmedi');
+      if (hedefId === Number(beylikId))
+        throw new Error('Kendi beyliğine savaş açamazsın');
+
+      const { rows: [h] } = await c.query(
+        `SELECT id, ad FROM beyliks WHERE id=$1`, [hedefId]);
+      if (!h) throw new Error('Hedef beylik bulunamadı');
+
+      const { rows: [biz] } = await c.query(
+        `SELECT ad FROM beyliks WHERE id=$1`, [beylikId]);
+
+      if (tur === 'baslat') {
+        const { rows: [varMi] } = await c.query(
+          `SELECT id FROM savaslar WHERE acan_id=$1 AND hedef_id=$2 AND durum='acik'`,
+          [beylikId, hedefId]).catch(e => { if (e.code === '42P01') return { rows: [null] }; throw e; });
+        if (varMi) throw new Error(`${h.ad} beyliğine zaten açık bir savaşın var`);
+
+        await c.query(
+          `INSERT INTO savaslar (acan_id, hedef_id) VALUES ($1,$2)`,
+          [beylikId, hedefId])
+          .catch(e => { if (e.code !== '42P01') throw e; });
+
+        // Iki beylige de duyuru: savas karsilikli bildirilir
+        await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Savaş ilan edildi',
+          mesaj: `${biz.ad}, ${h.ad} beyliğine savaş açtı` });
+        await bildirim.ekle(c, { beylikId: hedefId, tur: 'beylik', baslik: 'Savaş ilanı',
+          mesaj: `${biz.ad} beyliği sana savaş açtı` });
+        return { ozet: `${h.ad} beyliğine savaş açıldı` };
+      }
+
+      // bitir
+      const { rowCount } = await c.query(
+        `UPDATE savaslar SET durum='bitti', bitis_at=now()
+          WHERE acan_id=$1 AND hedef_id=$2 AND durum='acik'`,
+        [beylikId, hedefId])
+        .catch(e => { if (e.code === '42P01') return { rowCount: 0 }; throw e; });
+      if (!rowCount) throw new Error(`${h.ad} beyliğine açık savaşın yok`);
+
+      await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Savaş bitti',
+        mesaj: `${h.ad} beyliğiyle savaş sona erdi` });
+      await bildirim.ekle(c, { beylikId: hedefId, tur: 'beylik', baslik: 'Savaş bitti',
+        mesaj: `${biz.ad} beyliğiyle savaş sona erdi` });
+      return { ozet: `${h.ad} beyliğiyle savaş bitti` };
     }
-    if (tur === 'bitir') {
-      await c.query(`UPDATE beyliks SET savas=FALSE WHERE id=$1`, [beylikId]);
-      return { ozet: 'savaş sona erdi' };
-    }
-    // Asker toplama çağrısı: beyliğe duyuru
+
+    // Asker toplama cagrisi: beylige duyuru
     const adet = Math.max(1, Number(veri.adet || 10));
     await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Asker toplama çağrısı',
       mesaj: `Sancakbeyi ${adet} asker istiyor` });

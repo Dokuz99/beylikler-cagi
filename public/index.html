@@ -1774,7 +1774,11 @@ function gorevPanelKur(v) {
       + ' <input id="gv-deger" type="number" min="1" value="100" style="width:80px"> akçe',
     savas: () => '<b>Savaş:</b> <select id="gv-tur"><option value="toplama">Asker toplama çağrısı</option>'
       + '<option value="baslat">Savaş ilan et</option><option value="bitir">Savaşı bitir</option></select>'
-      + ' <input id="gv-adet" type="number" min="1" value="10" style="width:70px" placeholder="Asker">',
+      + ' <input id="gv-adet" type="number" min="1" value="10" style="width:70px" placeholder="Asker">'
+      + '<br><b>Hedef beylik:</b> <select id="gv-hedef"><option value="">— hedef yok —</option>'
+      + ((v.digerBeylikler || []).map(x =>
+          `<option value="${x.id}">${x.ad}</option>`).join(''))
+      + '</select> <span class="bos">Savaş ilanı ve bitirme hedef beylik ister; bir beyliğe aynı anda iki savaş açılamaz.</span>',
     nobet: () => '<b>Nöbetçi ilanı:</b> <input id="gv-kisi" type="number" min="3" max="5" value="3" style="width:70px"> kişi',
     hukuk: () => '<b>Şikayet konusu:</b> <input id="gv-konu" maxlength="120" style="width:170px">'
       + ' <b>Karar:</b> <input id="gv-karar" maxlength="300" style="width:200px">',
@@ -1806,7 +1810,8 @@ function gorevPanelKur(v) {
     let veri = {};
     if (islem === 'vergi') veri = { oran: Number(deger('gv-oran')) };
     if (islem === 'fiyat') veri = { alan: deger('gv-alan'), deger: Number(deger('gv-deger')) };
-    if (islem === 'savas') veri = { tur: deger('gv-tur'), adet: Number(deger('gv-adet')) };
+    if (islem === 'savas') veri = { tur: deger('gv-tur'), adet: Number(deger('gv-adet')),
+      hedefId: deger('gv-hedef') ? Number(deger('gv-hedef')) : null };
     if (islem === 'nobet') veri = { kisi: Number(deger('gv-kisi')) };
     if (islem === 'hukuk') veri = { konu: deger('gv-konu'), karar: deger('gv-karar') };
     if (islem === 'ilan') veri = { urunId: deger('gv-urun'), ucret: Number(deger('gv-ucret')),

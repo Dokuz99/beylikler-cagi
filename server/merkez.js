@@ -91,6 +91,19 @@ async function durum(pool, playerId) {
 
     const yetkili = await yetkiliMi(c, b.id, playerId);
 
+    // Savas: hedef secilebilsin diye diger beylikler ve acik savaslar
+    const digerBeylikler = await c.query(
+      `SELECT id, ad FROM beyliks WHERE id <> $1 ORDER BY ad`, [b.id])
+      .then(r => r.rows).catch(() => []);
+    let acikSavaslar = [];
+    try {
+      const r = await c.query(
+        `SELECT s.id, s.hedef_id, h.ad AS hedef_ad
+           FROM savaslar s JOIN beyliks h ON h.id = s.hedef_id
+          WHERE s.acan_id=$1 AND s.durum='acik' ORDER BY s.at`, [b.id]);
+      acikSavaslar = r.rows;
+    } catch (e) { acikSavaslar = []; }
+
     // Gorev merkezi: taht sahibi 'bey', divan uyesi kendi gorevi.
     let gorev = null, gorevAd = null, yetkiler = [];
     try {
@@ -128,6 +141,8 @@ async function durum(pool, playerId) {
       },
       adet,
       madenler,
+      digerBeylikler,
+      acikSavaslar,
       benim: { tarla: Number(tarlaSayi.rows[0].n), agil: Number(agilSayi.rows[0].n) },
       limit,
       beylikEnvanter,
