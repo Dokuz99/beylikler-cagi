@@ -40,17 +40,25 @@ INSERT INTO gorev_yetkileri (gorev, islem, aciklama) VALUES
 ON CONFLICT (gorev, islem) DO UPDATE SET aciklama = EXCLUDED.aciklama;
 DELETE FROM gorev_yetkileri WHERE gorev = 'bey';
 
-CREATE TABLE IF NOT EXISTS beylik_onay (
-  id          BIGSERIAL PRIMARY KEY,
-  beylik_id   INT NOT NULL REFERENCES beyliks(id) ON DELETE CASCADE,
-  islem       TEXT NOT NULL,
-  veri        JSONB NOT NULL,
-  isteyen     INT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-  durum       TEXT NOT NULL DEFAULT 'bekliyor'
-              CHECK (durum IN ('bekliyor','onaylandi','reddedildi')),
-  at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-  karar_at    TIMESTAMPTZ
-);
+-- beylik_onay: v58'de kurulmus olabilir; yoksa kur, varsa DOKUNMA.
+-- Tablo varsa sutunlari degistirmeye calismak tur uyusmazligi yaratir.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.tables
+                  WHERE table_name = 'beylik_onay') THEN
+    CREATE TABLE beylik_onay (
+      id          BIGSERIAL PRIMARY KEY,
+      beylik_id   INT NOT NULL REFERENCES beyliks(id) ON DELETE CASCADE,
+      islem       TEXT NOT NULL,
+      veri        JSONB NOT NULL DEFAULT '{}'::jsonb,
+      isteyen     INT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      durum       TEXT NOT NULL DEFAULT 'bekliyor'
+                  CHECK (durum IN ('bekliyor','onaylandi','reddedildi')),
+      at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+      karar_at    TIMESTAMPTZ
+    );
+  END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS idx_onay_beylik ON beylik_onay (beylik_id, durum);
 
 CREATE TABLE IF NOT EXISTS hukuk (
