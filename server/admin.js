@@ -36,9 +36,12 @@ async function durum(pool, playerId) {
     const { rows: oyuncular } = await c.query(
       `SELECT p.id, p.username, p.beylik_id, b.ad AS beylik, p.akce,
               p.guc, p.zeka, p.karizma, p.karin, p.meslek, p.admin,
-              p.busy_reason, p.busy_until
+              p.busy_reason, p.busy_until,
+              (SELECT o.gorev FROM offices o
+                WHERE o.beylik_id = p.beylik_id AND o.player_id = p.id AND o.aktif = TRUE
+                ORDER BY o.id DESC LIMIT 1) AS gorev
          FROM players p JOIN beyliks b ON b.id = p.beylik_id
-        ORDER BY p.id`);
+        ORDER BY p.id`).catch(e => { if (e.code !== '42P01') throw e; throw e; });
     const { rows: beylikler } = await c.query(
       `SELECT id, ad, hazine, sayginlik, vergi_oran, kutluk, hastalik, savas
          FROM beyliks ORDER BY id`);
@@ -251,6 +254,37 @@ async function oyuncuDuzenle(pool, playerId, hedefId, alanlar) {
     const { rowCount } = await c.query(
       `UPDATE players SET ${setler.join(', ')} WHERE id = $${degerler.length}`, degerler);
     if (!rowCount) throw new Error('Oyuncu bulunamadı');
+
+    // Görev alanı verilmişse divan kaydı da güncellenir (tek görev, tek kişi)
+    const gorev = alanlar.gorev;
+    if (gorev !== undefined) {
+      const gecerli = ['', 'bey', 'sancakbeyi', 'kadi', 'beylerbeyi', 'defterdar'];
+      if (!gecerli.includes(String(gorev)))
+        throw new Error('Geçersiz görev');
+      const { rows: [h] } = await c.query(
+        `SELECT beylik_id FROM players WHERE id=$1`, [Number(hedefId)]);
+      // Oyuncunun eski görevleri kapatılır
+      await c.query(
+        `UPDATE offices SET aktif=FALSE WHERE beylik_id=$1 AND player_id=$2`,
+        [h.beylik_id, Number(hedefId)]);
+      if (String(gorev)) {
+        // Aynı görev başkasındaysa o da kapatılır
+        await c.query(
+          `UPDATE offices SET aktif=FALSE WHERE beylik_id=$1 AND gorev=$2`,
+          [h.beylik_id, String(gorev)]);
+        await c.query(
+          `INSERT INTO offices (beylik_id, player_id, gorev, aktif, veren_id, kaynak)
+           VALUES ($1,$2,$3,TRUE,$4,'admin')`,
+          [h.beylik_id, Number(hedefId), String(gorev), playerId]);
+        if (String(gorev) === 'bey') {
+          await c.query(
+            `INSERT INTO taht (beylik_id, player_id) VALUES ($1,$2)
+             ON CONFLICT (beylik_id) DO UPDATE SET player_id=EXCLUDED.player_id, oturdu=now()`,
+            [h.beylik_id, Number(hedefId)]);
+        }
+      }
+    }
+
     await kaydet(c, playerId, 'oyuncu', { hedef: Number(hedefId), alanlar });
     return { hedef: Number(hedefId), alanlar };
   });

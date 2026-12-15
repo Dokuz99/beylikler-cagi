@@ -1825,12 +1825,17 @@ async function adminYukle() {
   });
 
   // Oyuncular
-  $('#adminOyuncular').innerHTML = '<table><tr><th>Oyuncu</th><th>Beylik</th><th>Akçe</th>' +
+  const gorevSecenek = (secili) => ['', 'bey', 'sancakbeyi', 'kadi', 'beylerbeyi', 'defterdar']
+    .map(g => `<option value="${g}"${(secili || '') === g ? ' selected' : ''}>${
+      g === '' ? '— görev yok —' : (gAd[g] || g)}</option>`).join('');
+
+  $('#adminOyuncular').innerHTML = '<table><tr><th>Oyuncu</th><th>Beylik</th><th>Görev</th><th>Akçe</th>' +
     '<th>Güç</th><th>Zeka</th><th>Karizma</th><th>Meslek</th><th>Admin</th><th></th></tr>' +
     v.oyuncular.map(o => `<tr>
       <td>${o.username}${o.busy_reason ? `<br><span class="bos">⚙ ${o.busy_reason}</span>` : ''}</td>
       <td><select id="ob-${o.id}">${v.beylikler.map(b =>
         `<option value="${b.id}"${b.id === o.beylik_id ? ' selected' : ''}>${b.ad}</option>`).join('')}</select></td>
+      <td><select id="ogo-${o.id}">${gorevSecenek(o.gorev)}</select></td>
       <td><input id="oa-${o.id}" value="${o.akce}" style="width:80px"></td>
       <td><input id="og-${o.id}" value="${o.guc}" style="width:60px"></td>
       <td><input id="oz-${o.id}" value="${o.zeka}" style="width:60px"></td>
@@ -1847,6 +1852,7 @@ async function adminYukle() {
           akce: $(`#oa-${id}`).value, guc: $(`#og-${id}`).value,
           zeka: $(`#oz-${id}`).value, karizma: $(`#ok-${id}`).value,
           meslek: $(`#om-${id}`).value, beylik_id: $(`#ob-${id}`).value,
+          gorev: $(`#ogo-${id}`) ? $(`#ogo-${id}`).value : undefined,
           admin: $(`#od-${id}`).checked } }) });
       $('#hataOyuncu').textContent = 'Oyuncu güncellendi.';
       await adminYukle();
