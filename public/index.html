@@ -1544,12 +1544,23 @@ async function agilYukle() {
 
 // --- BEYLİK MERKEZİ ---------------------------------------------------------
 async function merkezYukle() {
-  const v = await api('/merkez');
+  let v;
+  try {
+    v = await api('/merkez');
+  } catch (e) {
+    // Merkez verisi gelmezse sayfa bos kalmasin; sebebi goster
+    const y = $('#hataMerkez');
+    if (y) y.textContent = 'Beylik Merkezi açılamadı: ' + e.message;
+    console.error('merkez yükleme hatası:', e);
+    return;
+  }
   const t = await api('/beylik2').catch(() => null);
   const yetkili = !!(v.yetkili || (t && t.yetkili));
-  $('#merkezAd').textContent = v.beylik.ad;
+  const adKutu = $('#merkezAd');
+  if (adKutu) adKutu.textContent = v.beylik.ad;
 
   // Satın al ve oylama herkese açık
+  if (!$('#merkezSatin')) return;
   $('#merkezSatin').innerHTML = `<div class="satir">
       <button id="mTarla">Tarla al (${v.fiyatlar.tarla_fiyat} akçe)</button>
       <button id="mAgil">Ağıl al (${v.fiyatlar.agil_fiyat} akçe)</button>
@@ -1592,7 +1603,14 @@ async function merkezYukle() {
   // Fiyat, kapasite, vergi ve durum değişiklikleri divan önerisidir.
   const panel = $('#tahtPanel');
   const beyMi = v.gorev === 'bey';
-  if (!beyMi) { panel.hidden = true; $('#beylikYonetim').innerHTML = ''; return; }
+  if (!beyMi) {
+    // Bey degil: yonetim paneli kapali, ama sayfanin kalani yuklenmeye devam eder.
+    panel.hidden = true;
+    $('#beylikYonetim').innerHTML = '';
+    await beylikYukle();
+    await onayYukle();
+    return;
+  }
   panel.hidden = false;
   $('#merkezFiyat').innerHTML = '<p class="bos">Fiyatlar divanın (defterdar) önerisiyle '
     + 'değişir. Öneriler aşağıdaki onay listesine düşer; bey burada yalnızca onaylar ya da reddeder.</p>';
