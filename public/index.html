@@ -186,43 +186,21 @@
 
   <section id="sayfaMerkez" class="sayfa" hidden>
     <h2>Beylik Merkezi — <span id="merkezAd"></span></h2>
+    <p class="bos" id="merkezDurum"></p>
 
-    <!-- Taht sahibi: yönetim en üstte -->
-    <div id="tahtPanel" hidden>
-      <h3>Beylik Yönetimi</h3>
-      <div id="beylikYonetim"></div>
-
-      <h3>Fiyatlar</h3>
-      <div id="merkezFiyat"></div>
-      <p class="hata" id="hataMerkez"></p>
-
-      <h3>Beylik Envanteri</h3>
-      <div id="merkezEnvanter"></div>
-      <h4>Beylik adına satışa koy</h4>
-      <form id="merkezBeylikSat" class="satir">
-        <select name="itemId" id="merkezSatUrun" required></select>
-        <input name="adet" type="number" min="1" value="1" placeholder="Adet" required>
-        <input name="fiyat" type="number" min="1" value="10" placeholder="Birim fiyat" required>
-        <button type="submit">Satışa koy</button>
-      </form>
-      <p class="hata" id="hataMerkezSat"></p>
-
-      <h3>Beylik adına ilan aç</h3>
-      <p class="bos">Yalnızca beyliğin sahip olduğu madenler için iş ilanı açılır.</p>
-      <form id="merkezIlan" class="satir">
-        <select name="urunId" id="merkezIlanUrun" required></select>
-        <input name="ucret" type="number" min="0" value="100" placeholder="İş başı ücret" required>
-        <input name="kontenjan" type="number" min="1" value="1" placeholder="Kaç kişi">
-        <button type="submit">İlanı aç</button>
-      </form>
-      <p class="hata" id="hataMerkezIlan"></p>
-    </div>
+    <!-- Herkes: satın alma -->
+    <h3>Satın al</h3>
+    <div id="merkezSatin"></div>
+    <p class="hata" id="hataSatin"></p>
 
     <!-- Yetkisiz oyuncuya gösterilen uyarı -->
     <p class="hata" id="askerUyari" hidden></p>
 
-    <!-- Divan içeriği: yetkililere doğrudan açık -->
-    <div id="divanIcerik">
+    <!-- Divan içeriği: yalnızca yetkiliye açılır -->
+    <div id="divanIcerik" hidden>
+      <h3>Divan</h3>
+      <div id="divanListe"></div>
+
       <div id="gorevPanel" hidden>
         <h3>Görev Merkezi — <span id="gorevAd"></span></h3>
         <p class="bos" id="gorevAciklama"></p>
@@ -230,44 +208,45 @@
         <p class="hata" id="hataGorev"></p>
         <p class="hata" id="hataGorevIslem"></p>
       </div>
-      <!-- Bey: divan görev ataması (yalnızca bey görür) -->
+
       <div id="divanYonetim" hidden></div>
 
-      <!-- Onay: divan görevlinin işlemleri beyin onayına düşer -->
       <h3>Onay bekleyen işlemler</h3>
       <div id="onayKutu"></div>
       <p class="hata" id="hataOnay"></p>
+
+      <div id="tahtPanel" hidden>
+        <h3>Beylik Yönetimi</h3>
+        <div id="beylikYonetim"></div>
+        <p class="hata" id="hataBeylik"></p>
+
+        <h3>Beylik Envanteri</h3>
+        <div id="merkezEnvanter"></div>
+        <h4>Beylik adına satışa koy</h4>
+        <form id="merkezBeylikSat" class="satir">
+          <select name="itemId" id="merkezSatUrun" required></select>
+          <input name="adet" type="number" min="1" value="1" placeholder="Adet" required>
+          <input name="fiyat" type="number" min="1" value="10" placeholder="Birim fiyat" required>
+          <button type="submit">Satışa koy</button>
+        </form>
+        <p class="hata" id="hataMerkezSat"></p>
+      </div>
     </div>
 
-    <!-- Seçim: adaylık, oy, divan -->
+    <!-- Seçim: adaylık, oy -->
     <h3>Seçim</h3>
     <div id="secimOzet"></div>
-
     <h4>Aday grubu kur</h4>
     <form id="formGrupKur" class="satir">
       <input name="ad" placeholder="Grup adı" maxlength="40" required>
       <button type="submit">Grup kur (500 akçe)</button>
     </form>
     <p class="hata" id="hataGrup"></p>
-
     <h4>Gruplar</h4>
     <div id="secimGruplar"></div>
     <p class="hata" id="hataOy"></p>
-
-    <h4>Divan</h4>
-    <div id="secimDivan"></div>
-
-    <div class="satir">
-      <button id="oylamaBaslat">Adaylığı bitir, oylamayı başlat</button>
-      <button id="dogrudanBey" hidden>Admin: doğrudan bey ol</button>
-    </div>
-    <p class="hata" id="hataBey"></p>
-
-    <!-- Herkes: satın alma -->
-    <h3>Satın al</h3>
-    <div id="merkezSatin"></div>
-    <p class="hata" id="hataSatin"></p>
-  </section>
+    <p class="hata" id="hataMerkez"></p>
+  </section></section>
 
   <section id="sayfaBeylikler" class="sayfa" hidden>
     <h2>Beylikler ve Doğa Yapısı</h2>
