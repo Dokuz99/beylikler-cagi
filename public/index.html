@@ -1554,94 +1554,45 @@ async function merkezYukle() {
   const adKutu = $('#merkezAd');
   if (adKutu) adKutu.textContent = v.beylik.ad;
 
-  // Satın al ve oylama herkese açık
+  // Satın al: sade tablo. Ürün, fiyat ve tek "Al" düğmesi.
   if (!$('#merkezSatin')) return;
-  // Her ürün için adet ve fiyat ayrı ayrı seçilir.
-  // Adet/fiyat kutuları küçük bir açılır pencere içinde durur.
-  // Adet ve fiyat kutulari, karakter sekmesindeki envanterle ayni bicimde:
-  // adet bir secim kutusu, fiyat kucuk bir kutu. Ikisi de "Al" altinda acilir.
-  const satir = (simge, ad, anahtar, fiyat, stok, tur) => {
-    const enCok = stok === null ? 10 : Math.max(1, Number(stok) || 1);
-    const adetler = Array.from({ length: enCok }, (_, i) => i + 1)
-      .map(n => `<option value="${n}">${n}</option>`).join('');
-    return `
-      <tr>
-        <td>${simge} ${ad}</td>
-        <td class="islemHucresi">
-          <button data-satin="${anahtar}" data-tur="${tur || ''}">Al</button>
-          <span class="miniPencere" id="sp-${anahtar}" hidden>
-            <span class="miniSatir">
-              <label>Adet <select id="sd-${anahtar}" class="adetKutu">${adetler}</select></label>
-              <label>Fiyat <input id="sf-${anahtar}" class="adetKutu" type="number" min="1" value="${fiyat}"></label>
-              <span class="miniDugmeler">
-                <button type="button" data-ver="${anahtar}" data-tur="${tur || ''}">Al</button>
-                <button type="button" data-vazgec="${anahtar}">Vazgeç</button>
-              </span>
-            </span>
-            <p class="hata miniHata" id="sh-${anahtar}"></p>
-          </span>
-        </td>
-        <td class="bos">${stok === null ? '' : stok + ' adet'}</td>
-      </tr>`;
-  };
-
   $('#merkezSatin').innerHTML = `<table>
-      <tr><th>Ürün</th><th></th><th>Fiyat</th></tr>
-      ${satir('🌾', 'Tarla', 'tarla', v.fiyatlar.tarla_fiyat, null)}
-      ${satir('🏠', 'Ağıl', 'agil', v.fiyatlar.agil_fiyat, null)}
-      ${satir('🐔', 'Tavuk', 'tavuk', v.fiyatlar.tavuk, v.adet.tavuk, 'tavuk')}
-      ${satir('🐑', 'Koyun', 'koyun', v.fiyatlar.koyun, v.adet.koyun, 'koyun')}
-      ${satir('🐄', 'İnek', 'inek', v.fiyatlar.inek, v.adet.inek, 'inek')}
-      ${satir('🐂', 'Dana', 'dana', v.fiyatlar.dana, v.adet.dana, 'dana')}
+      <tr><th>Ürün</th><th>Fiyat</th><th></th></tr>
+      <tr><td>🌾 Tarla</td><td>${v.fiyatlar.tarla_fiyat} akçe</td>
+        <td><button id="mTarla">Al</button></td></tr>
+      <tr><td>🏠 Ağıl</td><td>${v.fiyatlar.agil_fiyat} akçe</td>
+        <td><button id="mAgil">Al</button></td></tr>
+      <tr><td>🐔 Tavuk</td><td>${v.fiyatlar.tavuk} akçe</td>
+        <td><button data-mhayvan="tavuk"${v.adet.tavuk < 1 ? ' disabled' : ''}>Al</button></td></tr>
+      <tr><td>🐑 Koyun</td><td>${v.fiyatlar.koyun} akçe</td>
+        <td><button data-mhayvan="koyun"${v.adet.koyun < 1 ? ' disabled' : ''}>Al</button></td></tr>
+      <tr><td>🐄 İnek</td><td>${v.fiyatlar.inek} akçe</td>
+        <td><button data-mhayvan="inek"${v.adet.inek < 1 ? ' disabled' : ''}>Al</button></td></tr>
+      <tr><td>🐂 Dana</td><td>${v.fiyatlar.dana} akçe</td>
+        <td><button data-mhayvan="dana"${v.adet.dana < 1 ? ' disabled' : ''}>Al</button></td></tr>
     </table>
     <p class="bos">Hakkın: ${v.benim.tarla} / ${v.limit.tarla} tarla ·
       ${v.benim.agil} / ${v.limit.agil} ağıl</p>`;
 
-  // Al düğmesi: küçük pencereyi açar (adet ve fiyat burada seçilir)
-  $$('[data-satin]').forEach(b => b.onclick = () => {
-    const k = b.dataset.satin;
-    $$('.miniPencere').forEach(p => { if (p.id !== 'sp-' + k) p.hidden = true; });
-    const kutu = $('#sp-' + k);
-    if (kutu) kutu.hidden = !kutu.hidden;
-  });
-  $$('[data-vazgec]').forEach(b => b.onclick = () => {
-    const kutu = $('#sp-' + b.dataset.vazgec);
-    if (kutu) kutu.hidden = true;
-  });
-
-  // Onayla: seçilen adet ve fiyatla satın al
-  $$('[data-ver]').forEach(b => b.onclick = async () => {
-    const k = b.dataset.ver;
-    const tur = b.dataset.tur;
-    const adet = Number($('#sd-' + k) ? $('#sd-' + k).value : 1);
-    const fiyat = Number($('#sf-' + k) ? $('#sf-' + k).value : 0);
-    const hata = $('#sh-' + k);
-    if (hata) hata.textContent = '';
-    if (!Number.isInteger(adet) || adet < 1) {
-      if (hata) hata.textContent = 'Adet en az 1 olmalı';
-      return;
-    }
-    try {
-      let o;
-      if (k === 'tarla') {
-        o = await api('/tarim/al', { method: 'POST',
-          body: JSON.stringify({ adet, fiyat }) });
-      } else if (k === 'agil') {
-        o = await api('/agil/al', { method: 'POST',
-          body: JSON.stringify({ adet, fiyat }) });
-      } else {
-        o = await api('/agil/hayvan', { method: 'POST',
-          body: JSON.stringify({ tur, adet, fiyat }) });
-      }
-      alert(`${adet} adet alındı. Ödenen: ${o.fiyat ? o.fiyat : fiyat * adet} akçe.`);
-      const kutu = $('#sp-' + k);
-      if (kutu) kutu.hidden = true;
+  $('#mTarla').onclick = async () => {
+    try { const o = await api('/tarim/al', { method: 'POST' });
+      alert(`Tarla alındı (#${o.tarlaId}). Ödenen: ${o.fiyat} akçe.`);
       await merkezYukle(); await karakterYukle();
-    } catch (e) {
-      if (hata) hata.textContent = e.message;
-    }
+    } catch (e) { $('#hataSatin').textContent = e.message; }
+  };
+  $('#mAgil').onclick = async () => {
+    try { const o = await api('/agil/al', { method: 'POST' });
+      alert(`Ağıl alındı. Ödenen: ${o.fiyat} akçe.`);
+      await merkezYukle(); await karakterYukle();
+    } catch (e) { $('#hataSatin').textContent = e.message; }
+  };
+  $$('[data-mhayvan]').forEach(b => b.onclick = async () => {
+    try { const o = await api('/agil/hayvan', { method: 'POST',
+        body: JSON.stringify({ tur: b.dataset.mhayvan }) });
+      alert(`${o.tur} alındı (${o.adet}/${o.kapasite}). Ödenen: ${o.fiyat} akçe.`);
+      await merkezYukle(); await karakterYukle();
+    } catch (e) { $('#hataSatin').textContent = e.message; }
   });
-
 
   // Divan içeriği: yetkiliye açık, yetkisize uyarı
   divanGorunumKur(v);
