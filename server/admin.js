@@ -80,15 +80,17 @@ async function durum(pool, playerId) {
         ORDER BY s.tur, i.ad`)
       .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
 
-    // Divan görevleri: kim hangi görevi tutuyor
+    // Divan gorevleri: kim hangi gorevi tutuyor.
+    // o.kaynak sutunu eski kurulumlarda yok; o yuzden okunmuyor.
+    // Sutun eklendiginde asagidaki satir geri konabilir.
     const { rows: divan } = await c.query(
-      `SELECT o.id, o.beylik_id, o.player_id, o.gorev, o.kaynak,
+      `SELECT o.id, o.beylik_id, o.player_id, o.gorev,
               pl.username, b.ad AS beylik_ad
          FROM offices o
          JOIN players pl ON pl.id = o.player_id
          JOIN beyliks b ON b.id = o.beylik_id
         WHERE o.aktif = TRUE ORDER BY o.beylik_id, o.gorev`)
-      .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
+      .catch(e => (console.error('UYARI admin/divan:', e.message), { rows: [] }));
 
     // Ürün kataloğu: yeni tarif eklerken seçilebilsin
     const { rows: urunler } = await c.query(
