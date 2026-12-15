@@ -1086,7 +1086,7 @@ function ilanVerenYazi(i) {
 function ilanUrunYazi(i) {
   const isAd = { ekim: 'ekim', hasat: 'hasat', sut: 'süt sağma', kirpma: 'kırpma',
                  kesim: 'kesim', yumurta: 'yumurta toplama', toplam: 'ağıl işi',
-                 nobet: 'gece nöbeti · konumda sür' };
+                 nobet: 'gece nöbeti' };
   const emoji = { bugday: '🌾', misir: '🌽', kereste: '🪵', altin: '🟡',
                   zumrut: '🟩', gumus: '⚪', tas: '🪨', sut: '🥛',
                   yumurta: '🥚', yun: '🧶', et: '🥩', deri: '🟫',
@@ -1095,7 +1095,7 @@ function ilanUrunYazi(i) {
   const ad = i.hedef_ad || i.urun_ad || '';
   const simge = i.hedef_simge || i.urun_simge || emoji[hedefId] || '';
   // Nobet ilani beylik ilanidir: urun ve araci yoktur.
-  // Bu yuzden yalnizca is adi yazilir: "gece nobeti · konumda sur".
+  // Bu yuzden yalnizca is adi yazilir: "gece nobeti".
   if (i.is_turu === 'nobet')
     return '🌙 ' + (isAd.nobet);
 
