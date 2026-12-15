@@ -193,10 +193,16 @@
     <div id="merkezSatin"></div>
     <p class="hata" id="hataSatin"></p>
 
+    <!-- Divan Merkezi: tıklanabilir kapı -->
+    <div id="divanKapi">
+      <button id="divanKapisi" class="buyuk">⚜️ Divan Merkezi</button>
+      <p class="bos">Divan görevleri, onay işleri ve beylik yönetimi burada.</p>
+    </div>
+
     <!-- Yetkisiz oyuncuya gösterilen uyarı -->
     <p class="hata" id="askerUyari" hidden></p>
 
-    <!-- Divan içeriği: yalnızca yetkiliye açılır -->
+    <!-- Kapı açılınca görünen içerik -->
     <div id="divanIcerik" hidden>
       <h3>Divan</h3>
       <div id="divanListe"></div>
@@ -442,7 +448,9 @@ function sayfaAc(ad) {
   if (ad === 'ilanlar') ilanYukle();
   if (ad === 'pazar') pazarYukle();
   if (ad === 'merkez') {
-    // Beylik Merkezi dogrudan acilir; kapi yok.
+    // Kapı kapalı başlar; içerik düğmeye basılınca açılır.
+    const ic = $('#divanIcerik'); if (ic) ic.hidden = true;
+    const uy = $('#askerUyari'); if (uy) { uy.hidden = true; uy.textContent = ''; }
     merkezYukle(); beylikYukle(); secimYukle();
   }
   if (ad === 'beylikler') beylikleriYukle();
@@ -1696,22 +1704,33 @@ async function onayYukle() {
 // Divan görünümü: kapı yok.
 // Yetkili olan içeriği doğrudan görür, yetkisiz asker uyarısı alır.
 function divanGorunumKur(v) {
+  const kapi = $('#divanKapisi');
   const icerik = $('#divanIcerik');
   const uyari = $('#askerUyari');
-  const yetkiliMi = !!(v && v.gorev);
+  if (!kapi) return;
 
-  if (uyari) {
-    uyari.hidden = yetkiliMi;
-    if (!yetkiliMi)
-      uyari.textContent = '⚔️ Askerler seni merkezden zorla çıkardı. '
-        + 'Buraya yalnızca divan görevlileri ve taht sahibi girebilir.';
-  }
+  // Her yüklemede kapı kapalı başlar.
+  if (icerik) icerik.hidden = true;
 
-  if (icerik) icerik.hidden = !yetkiliMi;
-  if (!yetkiliMi) return;
+  kapi.onclick = () => {
+    const yetkiliMi = !!(v && v.gorev);
 
-  gorevPanelKur(v);
-  onayYukle();
+    if (uyari) {
+      uyari.hidden = yetkiliMi;
+      if (!yetkiliMi)
+        uyari.textContent = '⚔️ Askerler seni merkezden zorla çıkardı. '
+          + 'Buraya yalnızca divan görevlileri ve taht sahibi girebilir.';
+    }
+
+    if (!yetkiliMi) {
+      if (icerik) icerik.hidden = true;
+      return;
+    }
+
+    if (icerik) icerik.hidden = false;
+    gorevPanelKur(v);
+    onayYukle();
+  };
 }
 
 function gorevPanelKur(v) {
