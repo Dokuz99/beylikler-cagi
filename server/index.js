@@ -24,6 +24,7 @@ const tick = require('./tick');
 const secim = require('./secim');
 const otomatik = require('./otomatik');
 const admin = require('./admin');
+const onay = require('./onay');
 const meslek = require('./meslek');
 const giysi = require('./giysi');
 
@@ -225,6 +226,13 @@ app.post('/api/giysi/cikar', wrap(async r =>
   giysi.cikar(pool, uid(r), String((r.body && r.body.itemId) || ''))));
 app.post('/api/giysi/cinsiyet', wrap(async r =>
   giysi.cinsiyetSec(pool, uid(r), String((r.body && r.body.cinsiyet) || ''))));
+
+// --- ONAY: divan görev yetkileri ve bey onayı -------------------------------
+app.get('/api/onay', wrap(async r => onay.bekleyenler(pool, uid(r))));
+app.post('/api/onay/istek', wrap(async r =>
+  onay.istek(pool, uid(r), String((r.body && r.body.islem) || ''), (r.body && r.body.veri) || {})));
+app.post('/api/onay/karar', wrap(async r =>
+  onay.karar(pool, uid(r), Number(r.body && r.body.onayId), r.body && r.body.kabul === true)));
 
 // --- ADMIN PANELI -----------------------------------------------------------
 app.get('/api/admin', wrap(async r => admin.durum(pool, uid(r))));

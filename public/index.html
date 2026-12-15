@@ -218,6 +218,11 @@
       <p class="hata" id="hataMerkezIlan"></p>
     </div>
 
+    <!-- Onay: divan görevlinin işlemleri beyin onayına düşer -->
+    <h3>Onay bekleyen işlemler</h3>
+    <div id="onayKutu"></div>
+    <p class="hata" id="hataOnay"></p>
+
     <!-- Seçim: adaylık, oy, divan -->
     <h3>Seçim</h3>
     <div id="secimOzet"></div>
@@ -1590,6 +1595,58 @@ async function merkezYukle() {
     : '<option value="">beyliğin madeni yok</option>';
   $('#merkezIlan').querySelector('button').disabled = !maden.length;
   await beylikYukle();
+  await onayYukle();
+}
+
+// --- ONAY BEKLEYEN İŞLEMLER -------------------------------------------------
+async function onayYukle() {
+  const v = await api('/onay');
+  const kutu = $('#onayKutu');
+  if (!kutu) return;
+
+  const baslik = v.gorevAd ? `Görevin: ${v.gorevAd}` : 'Divanda görevin yok';
+  kutu.innerHTML = `<p class="bos">${baslik}</p>` + (v.bekleyen.length
+    ? '<table><tr><th>İşlem</th><th>İsteyen</th><th>Öneri</th><th></th></tr>' +
+      v.bekleyen.map(o => `<tr>
+        <td>${o.islemAd}</td><td>${o.isteyen_ad}</td>
+        <td class="bos">${onayOzet(o.veri)}</td>
+        <td>${v.gorev === 'bey'
+          ? `<button data-onayla="${o.id}">Onayla</button>
+             <button data-reddet="${o.id}" class="sil">Reddet</button>`
+          : '<span class="bos">beyin kararı bekleniyor</span>'}</td></tr>`).join('')
+      + '</table>'
+    : '<p class="bos">Onay bekleyen işlem yok.</p>');
+
+  $$('[data-onayla]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/onay/karar', { method: 'POST',
+        body: JSON.stringify({ onayId: Number(b.dataset.onayla), kabul: true }) });
+      $('#hataOnay').textContent = `Onaylandı: ${out.ozet}`;
+      await merkezYukle(); await karakterYukle();
+    } catch (e) { $('#hataOnay').textContent = e.message; }
+  });
+  $$('[data-reddet]').forEach(b => b.onclick = async () => {
+    try {
+      await api('/onay/karar', { method: 'POST',
+        body: JSON.stringify({ onayId: Number(b.dataset.reddet), kabul: false }) });
+      $('#hataOnay').textContent = 'Öneri reddedildi.';
+      await merkezYukle();
+    } catch (e) { $('#hataOnay').textContent = e.message; }
+  });
+}
+
+// Öneri metni: hangi işlemde ne değişecek
+function onayOzet(veri) {
+  if (!veri) return '—';
+  const v = veri;
+  if (v.oran !== undefined) return `vergi oranı %${v.oran}`;
+  if (v.alan !== undefined && v.deger !== undefined && v.alan !== 'kutluk'
+      && v.alan !== 'hastalik' && v.alan !== 'savas')
+    return `${v.alan} = ${v.deger}`;
+  if (v.alan !== undefined) return `${v.alan}: ${v.deger ? 'açılsın' : 'kapansın'}`;
+  if (v.urunId !== undefined) return `${v.urunId} ilanı · ${v.ucret} akçe · ${v.kontenjan} kişi`;
+  if (v.itemId !== undefined) return `${v.adet} ${v.itemId} · ${v.fiyat} akçe`;
+  return JSON.stringify(v);
 }
 
 // --- SEÇİM ------------------------------------------------------------------

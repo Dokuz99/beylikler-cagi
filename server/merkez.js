@@ -150,8 +150,11 @@ async function adetAyarla(pool, playerId, alan, deger) {
     const { rows: [p] } = await c.query(
       `SELECT beylik_id FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
-    if (!(await yetkiliMi(c, p.beylik_id, playerId)))
-      throw new Error('Bu ayarı yalnızca beylik yönetimi değiştirebilir');
+    // Yetki: divan görevi ya da bey. Görevliyse işlem beyin onayına düşer.
+    const onay = require('./onay');
+    const y = await onay.yetkili(c, p.beylik_id, playerId, 'fiyat');
+    if (!y.yetkili)
+      throw new Error(`Fiyat değiştirme yetkin yok (${y.gorev ? onay.GOREV_AD[y.gorev] : 'görevsiz'})`);
     await ayarKur(c, `adet_${alan}`, String(v));
     return { alan, deger: v };
   });

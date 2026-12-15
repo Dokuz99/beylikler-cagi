@@ -72,19 +72,36 @@ async function durum(pool, playerId) {
   } finally { c.release(); }
 }
 
-// Vergi oranını ayarla (%0-100). Beyliğe kayıtlı her oyuncu değiştirebilir.
+// Vergi oranı: yetki divan görevine bağlı. Görevliyse beyin onayına düşer.
 async function vergiAyarla(pool, playerId, oran) {
   oran = Number(oran);
   if (!Number.isInteger(oran) || oran < 0 || oran > 100)
     throw new Error('Vergi oranı 0-100 arasında olmalı');
+  const onay = require('./onay');
   return tx(pool, async c => {
     const { rows: [p] } = await c.query(
       `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
-    await c.query(`UPDATE beyliks SET vergi_oran=$1 WHERE id=$2`, [oran, p.beylik_id]);
-    await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
-      baslik: 'Vergi oranı değişti', mesaj: `Yeni oran: %${oran}` });
-    return { vergi_oran: oran };
+    const y = await onay.yetkili(c, p.beylik_id, playerId, 'vergi');
+    if (!y.yetkili)
+      throw new Error(`Vergi değiştirme yetkin yok (${y.gorev ? onay.GOREV_AD[y.gorev] : 'görevsiz'})`);
+    if (y.bey) {
+      await c.query(`UPDATE beyliks SET vergi_oran=$1 WHERE id=$2`, [oran, p.beylik_id]);
+      await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
+        baslik: 'Vergi oranı değişti', mesaj: `Yeni oran: %${oran}` });
+      return { vergi_oran: oran, dogrudan: true };
+    }
+    // Görevli: bey onayına düşer
+    const { rows: [o] } = await c.query(
+      `INSERT INTO beylik_onay (beylik_id, islem, veri, isteyen)
+       VALUES ($1,'vergi',$2::jsonb,$3) RETURNING id`,
+      [p.beylik_id, JSON.stringify({ oran }), playerId]);
+    const { rows: [t] } = await c.query(
+      `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id])
+      .catch(e => { if (e.code !== '42P01') throw e; return { rows: [null] }; });
+    if (t && t.player_id) await bildirim.ekle(c, { playerId: t.player_id, tur: 'islem',
+      baslik: 'Onay bekleyen işlem', mesaj: `Vergi oranı %${oran} olarak önerildi` });
+    return { onayBekliyor: true, onayId: o.id, vergi_oran: oran };
   });
 }
 
@@ -145,12 +162,28 @@ async function durumAyarla(pool, playerId, alan, deger) {
     const { rows: [p] } = await c.query(
       `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
+    const onay = require('./onay');
+    const y = await onay.yetkili(c, p.beylik_id, playerId, 'durum');
+    if (!y.yetkili)
+      throw new Error(`Durum değiştirme yetkin yok (${y.gorev ? onay.GOREV_AD[y.gorev] : 'görevsiz'})`);
     const acik = deger === true || deger === 'true';
+    if (!y.bey) {
+      const { rows: [o] } = await c.query(
+        `INSERT INTO beylik_onay (beylik_id, islem, veri, isteyen)
+         VALUES ($1,'durum',$2::jsonb,$3) RETURNING id`,
+        [p.beylik_id, JSON.stringify({ alan, deger: acik }), playerId]);
+      const { rows: [t] } = await c.query(
+        `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id])
+        .catch(e => { if (e.code !== '42P01') throw e; return { rows: [null] }; });
+      if (t && t.player_id) await bildirim.ekle(c, { playerId: t.player_id, tur: 'islem',
+        baslik: 'Onay bekleyen işlem', mesaj: `${alan}: ${acik ? 'açılsın' : 'kapansın'} önerisi` });
+      return { onayBekliyor: true, onayId: o.id, alan, deger: acik };
+    }
     await c.query(`UPDATE beyliks SET ${alan}=$1 WHERE id=$2`, [acik, p.beylik_id]);
     await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
       baslik: acik ? `${alan} başladı` : `${alan} bitti`,
       mesaj: `Beylik durumu güncellendi` });
-    return { alan, deger: acik };
+    return { alan, deger: acik, dogrudan: true };
   });
 }
 
