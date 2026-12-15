@@ -218,6 +218,18 @@
       <p class="hata" id="hataMerkezIlan"></p>
     </div>
 
+    <!-- Görev Merkezi: divan görevlisi kendi yetkilerini buradan kullanır -->
+    <div id="gorevPanel" hidden>
+      <h3>Görev Merkezi — <span id="gorevAd"></span></h3>
+      <p class="bos" id="gorevAciklama"></p>
+      <div id="gorevIslemler"></div>
+      <p class="hata" id="hataGorev"></p>
+      <p class="hata" id="hataGorevIslem"></p>
+    </div>
+    <div id="gorevYok" hidden>
+      <p class="hata" id="askerUyari"></p>
+    </div>
+
     <!-- Onay: divan görevlinin işlemleri beyin onayına düşer -->
     <h3>Onay bekleyen işlemler</h3>
     <div id="onayKutu"></div>
@@ -1569,9 +1581,13 @@ async function merkezYukle() {
     } catch (e) { $('#hataSatin').textContent = e.message; }
   });
 
+  // Görev Merkezi: görevli olan buradan kendi işlemlerini başlatır
+  gorevPanelKur(v);
+
   // Yönetim bölümü: yalnızca taht sahibi
   const panel = $('#tahtPanel');
-  if (!yetkili) { panel.hidden = true; $('#beylikYonetim').innerHTML = ''; return; }
+  const beyMi = v.gorev === 'bey';
+  if (!beyMi) { panel.hidden = true; $('#beylikYonetim').innerHTML = ''; return; }
   panel.hidden = false;
 
   // Fiyat satırı: tarla ve ağıl yalnızca fiyat; hayvanlar fiyat + adet
@@ -1637,33 +1653,139 @@ async function onayYukle() {
 
   const baslik = v.gorevAd ? `Görevin: ${v.gorevAd}` : 'Divanda görevin yok';
   kutu.innerHTML = `<p class="bos">${baslik}</p>` + (v.bekleyen.length
-    ? '<table><tr><th>İşlem</th><th>İsteyen</th><th>Öneri</th><th></th></tr>' +
+    ? '<table><tr><th>İşlem</th><th>İsteyen</th><th>Öneri</th><th>Yazışma</th><th></th></tr>' +
       v.bekleyen.map(o => `<tr>
         <td>${o.islemAd}</td><td>${o.isteyen_ad}</td>
         <td class="bos">${onayOzet(o.veri)}</td>
+        <td>${yazismaKutu(o)}</td>
         <td>${v.gorev === 'bey'
-          ? `<button data-onayla="${o.id}">Onayla</button>
+          ? `<input id="bnot-${o.id}" placeholder="Sebep / not" style="width:130px">
+             <button data-onayla="${o.id}">Onayla</button>
              <button data-reddet="${o.id}" class="sil">Reddet</button>`
-          : '<span class="bos">beyin kararı bekleniyor</span>'}</td></tr>`).join('')
+          : `<button data-notgonder="${o.id}">Not gönder</button>
+             <span class="bos">beyin kararı bekleniyor</span>`}</td></tr>`).join('')
       + '</table>'
     : '<p class="bos">Onay bekleyen işlem yok.</p>');
 
+  // Görevli: öneriye ek not yazar
+  $$('[data-notgonder]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.notgonder;
+    const alan = $(`#bnot-${id}`);
+    try {
+      await api('/onay/mesaj', { method: 'POST',
+        body: JSON.stringify({ onayId: Number(id), not: alan.value }) });
+      $('#hataOnay').textContent = 'Not beye gönderildi.';
+      await onayYukle();
+    } catch (e) { $('#hataOnay').textContent = e.message; }
+  });
+
   $$('[data-onayla]').forEach(b => b.onclick = async () => {
     try {
+      const not = $('#bnot-' + b.dataset.onayla);
       const out = await api('/onay/karar', { method: 'POST',
-        body: JSON.stringify({ onayId: Number(b.dataset.onayla), kabul: true }) });
+        body: JSON.stringify({ onayId: Number(b.dataset.onayla), kabul: true,
+          not: not ? not.value : '' }) });
       $('#hataOnay').textContent = `Onaylandı: ${out.ozet}`;
       await merkezYukle(); await karakterYukle();
     } catch (e) { $('#hataOnay').textContent = e.message; }
   });
   $$('[data-reddet]').forEach(b => b.onclick = async () => {
     try {
+      const not = $('#bnot-' + b.dataset.reddet);
       await api('/onay/karar', { method: 'POST',
-        body: JSON.stringify({ onayId: Number(b.dataset.reddet), kabul: false }) });
+        body: JSON.stringify({ onayId: Number(b.dataset.reddet), kabul: false,
+          not: not ? not.value : '' }) });
       $('#hataOnay').textContent = 'Öneri reddedildi.';
       await merkezYukle();
     } catch (e) { $('#hataOnay').textContent = e.message; }
   });
+}
+
+// Görev Merkezi: divan görevlisi neye yetkili olduğunu görür ve işlemi başlatır.
+// Yaptığı her işlem beyin onayına düşer; oradan da onay/red gelir.
+function gorevPanelKur(v) {
+  const panel = $('#gorevPanel');
+  const yok = $('#gorevYok');
+  if (!panel) return;
+
+  const islemAd = v.islemAd || {};
+  const yetkiler = v.yetkiler || [];
+
+  // Görevi yok: askerler merkezden çıkarır
+  if (!v.gorev) {
+    panel.hidden = true;
+    if (yok) {
+      yok.hidden = false;
+      const u = $('#askerUyari');
+      if (u) u.textContent = '⚔️ Askerler seni merkezden zorla çıkardı. '
+        + 'Buraya yalnızca divan görevlileri ve taht sahibi girebilir.';
+    }
+    return;
+  }
+  if (yok) yok.hidden = true;
+  panel.hidden = false;
+
+  $('#gorevAd').textContent = v.gorevAd || v.gorev;
+  $('#gorevAciklama').textContent = yetkiler.length
+    ? 'Yetkili olduğun işlemler aşağıda. Yaptığın her işlem beyin onayına düşer.'
+    : 'Bu görevin doğrudan işlem yetkisi yok.';
+
+  const alanlar = {
+    vergi: () => '<b>Vergi oranı:</b> <input id="gv-oran" type="number" min="0" max="100" value="10" style="width:70px"> %',
+    fiyat: () => '<b>Fiyat:</b> <select id="gv-alan">'
+      + '<option value="tarla_fiyat">Tarla</option><option value="agil_fiyat">Ağıl</option>'
+      + '<option value="tavuk">Tavuk</option><option value="koyun">Koyun</option>'
+      + '<option value="inek">İnek</option><option value="dana">Dana</option></select>'
+      + ' <input id="gv-deger" type="number" min="1" value="100" style="width:80px"> akçe',
+    savas: () => '<b>Savaş:</b> <select id="gv-tur"><option value="toplama">Asker toplama çağrısı</option>'
+      + '<option value="baslat">Savaş ilan et</option><option value="bitir">Savaşı bitir</option></select>'
+      + ' <input id="gv-adet" type="number" min="1" value="10" style="width:70px" placeholder="Asker">',
+    nobet: () => '<b>Nöbetçi ilanı:</b> <input id="gv-kisi" type="number" min="3" max="5" value="3" style="width:70px"> kişi',
+    hukuk: () => '<b>Şikayet konusu:</b> <input id="gv-konu" maxlength="120" style="width:170px">'
+      + ' <b>Karar:</b> <input id="gv-karar" maxlength="300" style="width:200px">',
+    ilan: () => '<b>Maden:</b> <select id="gv-urun">'
+      + ((v.madenler || []).map(m => `<option value="${m.kod}">${m.simge} ${m.ad}</option>`).join('')
+         || '<option value="">beyliğin madeni yok</option>')
+      + '</select> <input id="gv-ucret" type="number" min="0" value="100" style="width:80px" placeholder="Ücret">'
+      + ' <input id="gv-kontenjan" type="number" min="1" value="1" style="width:60px" placeholder="Kişi">'
+  };
+
+  $('#gorevIslemler').innerHTML = yetkiler.length
+    ? yetkiler.map(islem => `<div class="satir" data-islem="${islem}">
+        <b>${islemAd[islem] || islem}</b>
+        ${(alanlar[islem] || (() => ''))()}
+        <input id="gv-not-${islem}" placeholder="Beye not (sebep)" style="width:180px">
+        <button data-gorev-gonder="${islem}">Beye sun</button>
+      </div>`).join('')
+    : '<p class="bos">Yetkili işlem yok.</p>';
+
+  $$('[data-gorev-gonder]').forEach(b => b.onclick = async () => {
+    const islem = b.dataset.gorevGonder;
+    const deger = (id) => { const e = $(`#${id}`); return e ? e.value : undefined; };
+    let veri = {};
+    if (islem === 'vergi') veri = { oran: Number(deger('gv-oran')) };
+    if (islem === 'fiyat') veri = { alan: deger('gv-alan'), deger: Number(deger('gv-deger')) };
+    if (islem === 'savas') veri = { tur: deger('gv-tur'), adet: Number(deger('gv-adet')) };
+    if (islem === 'nobet') veri = { kisi: Number(deger('gv-kisi')) };
+    if (islem === 'hukuk') veri = { konu: deger('gv-konu'), karar: deger('gv-karar') };
+    if (islem === 'ilan') veri = { urunId: deger('gv-urun'), ucret: Number(deger('gv-ucret')),
+      kontenjan: Number(deger('gv-kontenjan')) };
+    veri.not = deger('gv-not-' + islem) || '';
+    try {
+      await api('/onay/istek', { method: 'POST', body: JSON.stringify({ islem, veri }) });
+      $('#hataGorev').textContent = 'Öneri beyin onayına gönderildi.';
+      await onayYukle();
+    } catch (e) { $('#hataGorevIslem').textContent = e.message; }
+  });
+}
+
+// Yazışma kutusu: öneri altındaki notlar sohbet gibi görünür
+function yazismaKutu(o) {
+  const liste = (o.yazisma || []);
+  if (!liste.length) return '<span class="bos">not yok</span>';
+  return '<div style="max-height:90px;overflow:auto;font-size:0.85em">' +
+    liste.map(m => `<div><b>${m.taraf === 'bey' ? 'Bey' : m.username}:</b> ${m.mesaj}</div>`).join('') +
+    '</div>';
 }
 
 // Öneri metni: hangi işlemde ne değişecek

@@ -93,8 +93,34 @@ async function durum(pool, playerId) {
 
     const yetkili = await yetkiliMi(c, b.id, playerId);
 
+    // Gorev merkezi: taht sahibi 'bey', divan uyesi kendi gorevi.
+    // Gorevi olmayan oyuncuya merkez kapali; askerler cikarir.
+    let gorev = null, gorevAd = null, yetkiler = [];
+    try {
+      const { rows: [t] } = await c.query(
+        `SELECT player_id FROM taht WHERE beylik_id=$1`, [b.id]);
+      if (t && Number(t.player_id) === Number(playerId)) gorev = 'bey';
+      if (!gorev) {
+        const { rows: [o] } = await c.query(
+          `SELECT gorev FROM offices
+            WHERE beylik_id=$1 AND player_id=$2 AND aktif=TRUE
+            ORDER BY id DESC LIMIT 1`, [b.id, playerId]);
+        if (o) gorev = o.gorev;
+      }
+    } catch (e) { if (e.code !== '42P01') throw e; }
+
+    const onay = require('./onay');
+    if (gorev) {
+      gorevAd = onay.GOREV_AD[gorev] || gorev;
+      yetkiler = gorev === 'bey'
+        ? Object.keys(onay.ISLEM_AD)
+        : (onay.YETKI[gorev] || []);
+    }
+
     return {
       yetkili,
+      gorev, gorevAd, yetkiler,
+      islemAd: onay.ISLEM_AD,
       beylik: { id: b.id, ad: b.ad, hazine: Number(b.hazine) },
       fiyatlar: {
         tarla_fiyat: Number(b.tarla_fiyat),
