@@ -1624,8 +1624,8 @@ async function merkezYukle() {
     panel.hidden = false;
   }
 
-  // Beylik envanteri ve satış (bey için) — kapı açılmadan da veri hazır olsun
-  if (!beyMi) { await beylikYukle(); return; }
+  // Bey değil: yönetim verisi yüklenmez; #tahtaDugme gibi öğeler yok.
+  if (!beyMi) return;
   $('#merkezFiyat').innerHTML = '<p class="bos">Fiyatlar divanın (defterdar) önerisiyle '
     + 'değişir. Öneriler aşağıdaki onay listesine düşer; bey burada yalnızca onaylar ya da reddeder.</p>';
 
