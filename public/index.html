@@ -2503,23 +2503,19 @@ async function atolyeYukle() {
 async function beylikleriYukle(deneme = 1) {
   const kutu = $('#beylikSecim');
   if (!kutu) return;
+
+  // Once kurulu beylikler yazilir: kayit ekrani hicbir zaman bos kalmaz.
+  if (!kutu.dataset.dolduruldu) {
+    kutu.innerHTML = '<option value="1">Karasu</option>'
+      + '<option value="2">Yeşilova</option><option value="3">Taşhisar</option>';
+    kutu.dataset.dolduruldu = '1';
+  }
+
   try {
-    let veri = {};
-    try {
-      veri = await api('/beylikler');
-    } catch (e) {
-      // Sunucu liste vermezse kurulu beylikler elle yazilir.
-      kutu.innerHTML = '<option value="1">Karasu</option>'
-        + '<option value="2">Yeşilova</option><option value="3">Taşhisar</option>';
-      return;
-    }
+    const veri = await api('/beylikler');
     const beylikler = (veri && veri.beylikler) || [];
-    if (!beylikler.length) {
-      // Sunucu liste dondurmezse kurulu beylikler elle yazilir; kayit kapanmasin.
-      kutu.innerHTML = '<option value="1">Karasu</option>'
-        + '<option value="2">Yeşilova</option><option value="3">Taşhisar</option>';
-      return;
-    }
+    // Sunucudan liste gelmezse yukaridaki yedek liste gecerli kalir.
+    if (!beylikler.length) return;
     kutu.innerHTML = beylikler.map(b => `<option value="${b.id}">${b.ad}</option>`).join('');
     const liste = $('#beylikListe');
     if (liste) liste.innerHTML = beylikler.map(b => `
@@ -2533,10 +2529,9 @@ async function beylikleriYukle(deneme = 1) {
         </table>
       </div>`).join('');
   } catch (e) {
-    if (deneme < 3) { setTimeout(() => beylikleriYukle(deneme + 1), 1500); return; }
-    kutu.innerHTML = '<option value="">Liste yüklenemedi</option>';
+    // Yedek liste zaten yazildi; kayit formu calismaya devam eder.
     const hy = $('#hataKayit');
-    if (hy) hy.textContent = 'Beylik listesi yüklenemedi: ' + e.message;
+    if (hy) hy.textContent = '';
   }
 }
 
