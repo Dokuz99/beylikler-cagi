@@ -201,58 +201,37 @@
 
     <!-- Yetkisiz oyuncuya gösterilen uyarı -->
     <p class="hata" id="askerUyari" hidden></p>
+    <p class="hata" id="hataMerkez"></p>
+  </section>
 
-    <!-- Kapı açılınca görünen içerik -->
-    <div id="divanIcerik" hidden>
-      <h3>Divan</h3>
-      <div id="divanListe"></div>
+  <section id="sayfaDivan" class="sayfa" hidden>
+    <h2>Divan Merkezi — <span id="divanAd"></span></h2>
+    <p class="bos" id="divanKimlik"></p>
 
-      <div id="gorevPanel" hidden>
-        <h3>Görev Merkezi — <span id="gorevAd"></span></h3>
-        <p class="bos" id="gorevAciklama"></p>
-        <div id="gorevIslemler"></div>
-        <p class="hata" id="hataGorev"></p>
-        <p class="hata" id="hataGorevIslem"></p>
-      </div>
-
-      <div id="divanYonetim" hidden></div>
-
-      <h3>Onay bekleyen işlemler</h3>
-      <div id="onayKutu"></div>
-      <p class="hata" id="hataOnay"></p>
-
-      <div id="tahtPanel" hidden>
-        <h3>Beylik Yönetimi</h3>
-        <div id="beylikYonetim"></div>
-        <p class="hata" id="hataBeylik"></p>
-
-        <h3>Fiyatlar</h3>
-        <div id="merkezFiyat"></div>
-
-        <h3>Beylik Envanteri</h3>
-        <div id="merkezEnvanter"></div>
-        <h4>Beylik adına satışa koy</h4>
-        <form id="merkezBeylikSat" class="satir">
-          <select name="itemId" id="merkezSatUrun" required></select>
-          <input name="adet" type="number" min="1" value="1" placeholder="Adet" required>
-          <input name="fiyat" type="number" min="1" value="10" placeholder="Birim fiyat" required>
-          <button type="submit">Satışa koy</button>
-        </form>
-        <p class="hata" id="hataMerkezSat"></p>
-
-        <h3>Beylik adına ilan aç</h3>
-        <p class="bos">Yalnızca beyliğin sahip olduğu madenler için iş ilanı açılır.</p>
-        <form id="merkezIlan" class="satir">
-          <select name="urunId" id="merkezIlanUrun" required></select>
-          <input name="ucret" type="number" min="0" value="100" placeholder="İş başı ücret" required>
-          <input name="kontenjan" type="number" min="1" value="1" placeholder="Kaç kişi">
-          <button type="submit">İlanı aç</button>
-        </form>
-        <p class="hata" id="hataMerkezIlan"></p>
-      </div>
+    <div id="gorevPanel" hidden>
+      <h3>Görev Merkezi — <span id="gorevAd"></span></h3>
+      <p class="bos" id="gorevAciklama"></p>
+      <div id="gorevIslemler"></div>
+      <p class="hata" id="hataGorev"></p>
+      <p class="hata" id="hataGorevIslem"></p>
     </div>
 
-    <!-- Seçim: adaylık, oy -->
+    <h3>Onay bekleyen işlemler</h3>
+    <div id="onayKutu"></div>
+    <p class="hata" id="hataOnay"></p>
+
+    <div id="divanListeKutu" hidden>
+      <h3>Divan</h3>
+      <div id="divanListe"></div>
+    </div>
+
+    <div id="tahtPanel" hidden>
+      <h3>Beylik Yönetimi</h3>
+      <div id="beylikYonetim"></div>
+      <p class="hata" id="hataBeylik"></p>
+      <div id="divanYonetim"></div>
+    </div>
+
     <h3>Seçim</h3>
     <div id="secimOzet"></div>
     <h4>Aday grubu kur</h4>
@@ -264,7 +243,6 @@
     <h4>Gruplar</h4>
     <div id="secimGruplar"></div>
     <p class="hata" id="hataOy"></p>
-    <p class="hata" id="hataMerkez"></p>
   </section>
 
   <section id="sayfaBeylikler" class="sayfa" hidden>
@@ -447,11 +425,12 @@ function sayfaAc(ad) {
   if (ad === 'doga') dogaYukle();
   if (ad === 'ilanlar') ilanYukle();
   if (ad === 'pazar') pazarYukle();
+  if (ad === 'divan') divanSayfaAc(window.divanVeri);
   if (ad === 'merkez') {
     // Kapı kapalı başlar; içerik düğmeye basılınca açılır.
     const ic = $('#divanIcerik'); if (ic) ic.hidden = true;
     const uy = $('#askerUyari'); if (uy) { uy.hidden = true; uy.textContent = ''; }
-    merkezYukle(); beylikYukle(); secimYukle();
+    merkezYukle();
   }
   if (ad === 'beylikler') beylikleriYukle();
   if (ad === 'atolye') atolyeYukle();
@@ -1569,16 +1548,21 @@ async function merkezYukle() {
 
   // Satın al ve oylama herkese açık
   if (!$('#merkezSatin')) return;
-  $('#merkezSatin').innerHTML = `<div class="satir">
-      <button id="mTarla">Tarla al (${v.fiyatlar.tarla_fiyat} akçe)</button>
-      <button id="mAgil">Ağıl al (${v.fiyatlar.agil_fiyat} akçe)</button>
-    </div>
-    <div class="satir">
-      <button data-mhayvan="tavuk"${v.adet.tavuk < 1 ? ' disabled' : ''}>Tavuk (${v.fiyatlar.tavuk} akçe · ${v.adet.tavuk} adet)</button>
-      <button data-mhayvan="koyun"${v.adet.koyun < 1 ? ' disabled' : ''}>Koyun (${v.fiyatlar.koyun} akçe · ${v.adet.koyun} adet)</button>
-      <button data-mhayvan="inek"${v.adet.inek < 1 ? ' disabled' : ''}>İnek (${v.fiyatlar.inek} akçe · ${v.adet.inek} adet)</button>
-      <button data-mhayvan="dana"${v.adet.dana < 1 ? ' disabled' : ''}>Dana (${v.fiyatlar.dana} akçe · ${v.adet.dana} adet)</button>
-    </div>
+  $('#merkezSatin').innerHTML = `<table>
+      <tr><th>Ürün</th><th>Fiyat</th><th></th></tr>
+      <tr><td>🌾 Tarla</td><td>${v.fiyatlar.tarla_fiyat} akçe</td>
+        <td><button id="mTarla">Al</button></td></tr>
+      <tr><td>🏠 Ağıl</td><td>${v.fiyatlar.agil_fiyat} akçe</td>
+        <td><button id="mAgil">Al</button></td></tr>
+      <tr><td>🐔 Tavuk</td><td>${v.fiyatlar.tavuk} akçe</td>
+        <td><button data-mhayvan="tavuk"${v.adet.tavuk < 1 ? ' disabled' : ''}>Al</button></td></tr>
+      <tr><td>🐑 Koyun</td><td>${v.fiyatlar.koyun} akçe</td>
+        <td><button data-mhayvan="koyun"${v.adet.koyun < 1 ? ' disabled' : ''}>Al</button></td></tr>
+      <tr><td>🐄 İnek</td><td>${v.fiyatlar.inek} akçe</td>
+        <td><button data-mhayvan="inek"${v.adet.inek < 1 ? ' disabled' : ''}>Al</button></td></tr>
+      <tr><td>🐂 Dana</td><td>${v.fiyatlar.dana} akçe</td>
+        <td><button data-mhayvan="dana"${v.adet.dana < 1 ? ' disabled' : ''}>Al</button></td></tr>
+    </table>
     <p class="bos">Hakkın: ${v.benim.tarla} / ${v.limit.tarla} tarla ·
       ${v.benim.agil} / ${v.limit.agil} ağıl</p>`;
 
@@ -1703,14 +1687,14 @@ async function onayYukle() {
 
 // Divan görünümü: kapı yok.
 // Yetkili olan içeriği doğrudan görür, yetkisiz asker uyarısı alır.
+// Divan Merkezi kapısı: yetkiliyi AYRI sayfaya götürür.
+// Görevli kendi görev sayfasına, bey yönetim sayfasına.
 function divanGorunumKur(v) {
+  window.divanVeri = v;
+
   const kapi = $('#divanKapisi');
-  const icerik = $('#divanIcerik');
   const uyari = $('#askerUyari');
   if (!kapi) return;
-
-  // Her yüklemede kapı kapalı başlar.
-  if (icerik) icerik.hidden = true;
 
   kapi.onclick = () => {
     const yetkiliMi = !!(v && v.gorev);
@@ -1722,15 +1706,34 @@ function divanGorunumKur(v) {
           + 'Buraya yalnızca divan görevlileri ve taht sahibi girebilir.';
     }
 
-    if (!yetkiliMi) {
-      if (icerik) icerik.hidden = true;
-      return;
-    }
+    if (!yetkiliMi) return;
 
-    if (icerik) icerik.hidden = false;
-    gorevPanelKur(v);
-    onayYukle();
+    divanSayfaAc(v);
   };
+}
+
+// Divan sayfasını açar ve oyuncunun görevine göre içeriği kurar.
+async function divanSayfaAc(v) {
+  v = v || window.divanVeri || {};
+  $$('.sayfa').forEach(s => s.hidden = true);
+  $('#sayfaDivan').hidden = false;
+
+  $('#divanAd').textContent = v.beylik ? v.beylik.ad : '';
+  $('#divanKimlik').textContent = v.gorevAd
+    ? `Görevin: ${v.gorevAd}. Yetkili olduğun işlemler aşağıda.`
+    : '';
+
+  // Bey: yönetim ve divan atama. Görevli: yalnızca kendi işlemleri.
+  const beyMi = v.gorev === 'bey';
+  $('#tahtPanel').hidden = !beyMi;
+  $('#divanListeKutu').hidden = !beyMi;
+  if (beyMi) {
+    divanYonetimKur();
+    divanListeKur(v);
+  }
+
+  gorevPanelKur(v);
+  await onayYukle();
 }
 
 function gorevPanelKur(v) {
@@ -1748,10 +1751,9 @@ function gorevPanelKur(v) {
   }
   if (yok) yok.hidden = true;
 
-  // Bey hicbir gorev formu gormez: onun isi onay/red ve gorev atamak.
+  // Bey hicbir gorev formu gormez: yalnizca onay/red ve not yazar.
   if (v.gorev === 'bey') {
     panel.hidden = true;
-    divanYonetimKur();
     return;
   }
 
@@ -1862,6 +1864,24 @@ async function divanYonetimKur() {
   }
 }
 
+// Divan listesi: kim hangi gorevde (yalnizca bey gorur)
+async function divanListeKur(v) {
+  const kutu = $('#divanListe');
+  if (!kutu) return;
+  try {
+    const d = await api('/divan');
+    const ad = d.gorevler || {};
+    kutu.innerHTML = (d.divan && d.divan.length)
+      ? '<table><tr><th>Görev</th><th>Oyuncu</th></tr>'
+        + d.divan.map(x =>
+            `<tr><td>${ad[x.gorev] || x.gorev}</td><td>${x.username}</td></tr>`).join('')
+        + '</table>'
+      : '<p class="bos">Divanda görevli yok. Aşağıdaki formdan görev verebilirsin.</p>';
+  } catch (e) {
+    kutu.innerHTML = '<p class="bos">Divan listesi alınamadı.</p>';
+  }
+}
+
 // Yazışma kutusu: öneri altındaki notlar sohbet gibi görünür
 function yazismaKutu(o) {
   const liste = (o.yazisma || []);
@@ -1933,7 +1953,7 @@ async function secimYukle() {
   // Divan: yalnizca beylik yetkilileri gorur (bey, divan uyeleri).
   // Gorevsiz oyuncuya bu liste gosterilmez.
   const divanListe = $('#secimDivan');
-  const divanGorunur = !!(v.gorevAd || v.gorev);
+  const divanGorunur = false;   // divan listesi ayri sayfada gosterilir
   divanListe.parentElement.hidden = !divanGorunur;
   if (!divanGorunur) {
     divanListe.innerHTML = '';
