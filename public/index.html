@@ -1085,7 +1085,8 @@ function ilanVerenYazi(i) {
 
 function ilanUrunYazi(i) {
   const isAd = { ekim: 'ekim', hasat: 'hasat', sut: 'süt sağma', kirpma: 'kırpma',
-                 kesim: 'kesim', yumurta: 'yumurta toplama', toplam: 'ağıl işi' };
+                 kesim: 'kesim', yumurta: 'yumurta toplama', toplam: 'ağıl işi',
+                 nobet: 'gece nöbeti · konumda sür' };
   const emoji = { bugday: '🌾', misir: '🌽', kereste: '🪵', altin: '🟡',
                   zumrut: '🟩', gumus: '⚪', tas: '🪨', sut: '🥛',
                   yumurta: '🥚', yun: '🧶', et: '🥩', deri: '🟫',
@@ -1093,6 +1094,11 @@ function ilanUrunYazi(i) {
   const hedefId = i.hedef_urun || i.urun_id || '';
   const ad = i.hedef_ad || i.urun_ad || '';
   const simge = i.hedef_simge || i.urun_simge || emoji[hedefId] || '';
+  // Nobet ilani beylik ilanidir: urun ve araci yoktur.
+  // Bu yuzden yalnizca is adi yazilir: "gece nobeti · konumda sur".
+  if (i.is_turu === 'nobet')
+    return '🌙 ' + (isAd.nobet);
+
   const temel = `${simge} ${ad}`.trim() || '—';
   const tur = i.is_turu ? (isAd[i.is_turu] || i.is_turu) : '';
   return tur ? `${temel} (${tur})` : temel;
@@ -1671,9 +1677,16 @@ async function onayYukle() {
       const out = await api('/onay/karar', { method: 'POST',
         body: JSON.stringify({ onayId: Number(b.dataset.onayla), kabul: true,
           not: not ? not.value : '' }) });
-      $('#hataOnay').textContent = `Onaylandı: ${out.ozet}`;
-      await merkezYukle(); await karakterYukle();
-    } catch (e) { $('#hataOnay').textContent = e.message; }
+      const hy = $('#hataOnay');
+      if (hy) hy.textContent = `Onaylandı: ${out.ozet}`;
+      // Yenileme hatalari onay sonucunu gizlemesin.
+      await merkezYukle().catch(() => {});
+      await karakterYukle().catch(() => {});
+      await onayYukle().catch(() => {});
+    } catch (e) {
+      const hy = $('#hataOnay');
+      if (hy) hy.textContent = e.message;
+    }
   });
   $$('[data-reddet]').forEach(b => b.onclick = async () => {
     try {
@@ -1681,9 +1694,14 @@ async function onayYukle() {
       await api('/onay/karar', { method: 'POST',
         body: JSON.stringify({ onayId: Number(b.dataset.reddet), kabul: false,
           not: not ? not.value : '' }) });
-      $('#hataOnay').textContent = 'Öneri reddedildi.';
-      await merkezYukle();
-    } catch (e) { $('#hataOnay').textContent = e.message; }
+      const hy = $('#hataOnay');
+      if (hy) hy.textContent = 'Öneri reddedildi.';
+      await merkezYukle().catch(() => {});
+      await onayYukle().catch(() => {});
+    } catch (e) {
+      const hy = $('#hataOnay');
+      if (hy) hy.textContent = e.message;
+    }
   });
 }
 
