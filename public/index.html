@@ -1125,7 +1125,7 @@ async function ilanYukle() {
         ? '<table><tr><th></th><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>'
           + oyuncuIlani.map(i => satirYaz(i, true)).join('') + '</table>'
         : '<p class="bos">Oyuncu ilanı yok.</p>')
-    : '<p class="bos">Bu beyliğin açık ilanı yok.</p>');
+    : '<p class="bos">Bu beyliğin açık ilanı yok.</p>';
 
   // Kendi beyliğinin ilanları: bilgi olarak görünür, çalışmak için oraya gitmek gerekir
   $('#uzakIlanlar').innerHTML = (v.uzaktaki && v.uzaktaki.length)
