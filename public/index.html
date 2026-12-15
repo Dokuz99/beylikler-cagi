@@ -218,24 +218,30 @@
       <p class="hata" id="hataMerkezIlan"></p>
     </div>
 
-    <!-- Görev Merkezi: divan görevlisi kendi yetkilerini buradan kullanır -->
-    <div id="gorevPanel" hidden>
-      <h3>Görev Merkezi — <span id="gorevAd"></span></h3>
-      <p class="bos" id="gorevAciklama"></p>
-      <div id="gorevIslemler"></div>
-      <p class="hata" id="hataGorev"></p>
-      <p class="hata" id="hataGorevIslem"></p>
+    <!-- Divan Merkezi: tıklanabilir kapı. Yetkili içeri girer, yetkisiz uyarı alır. -->
+    <div id="divanKapi">
+      <button id="divanKapisi" class="buyuk">⚜️ Divan Merkezi</button>
+      <p class="bos">Beylik yönetimi, divan görevleri ve onay işleri burada.</p>
+      <p class="hata" id="askerUyari" hidden></p>
     </div>
-    <div id="gorevYok" hidden>
-      <p class="hata" id="askerUyari"></p>
-    </div>
-    <!-- Bey: divan görev ataması (yalnızca bey görür) -->
-    <div id="divanYonetim" hidden></div>
 
-    <!-- Onay: divan görevlinin işlemleri beyin onayına düşer -->
-    <h3>Onay bekleyen işlemler</h3>
-    <div id="onayKutu"></div>
-    <p class="hata" id="hataOnay"></p>
+    <!-- Kapı açıldıktan sonra görünen içerik (yalnızca yetkililere) -->
+    <div id="divanIcerik" hidden>
+      <div id="gorevPanel" hidden>
+        <h3>Görev Merkezi — <span id="gorevAd"></span></h3>
+        <p class="bos" id="gorevAciklama"></p>
+        <div id="gorevIslemler"></div>
+        <p class="hata" id="hataGorev"></p>
+        <p class="hata" id="hataGorevIslem"></p>
+      </div>
+      <!-- Bey: divan görev ataması (yalnızca bey görür) -->
+      <div id="divanYonetim" hidden></div>
+
+      <!-- Onay: divan görevlinin işlemleri beyin onayına düşer -->
+      <h3>Onay bekleyen işlemler</h3>
+      <div id="onayKutu"></div>
+      <p class="hata" id="hataOnay"></p>
+    </div>
 
     <!-- Seçim: adaylık, oy, divan -->
     <h3>Seçim</h3>
@@ -444,7 +450,12 @@ function sayfaAc(ad) {
   if (ad === 'doga') dogaYukle();
   if (ad === 'ilanlar') ilanYukle();
   if (ad === 'pazar') pazarYukle();
-  if (ad === 'merkez') { merkezYukle(); beylikYukle(); secimYukle(); }
+  if (ad === 'merkez') {
+    // Once Divan Merkezi kapisi; icerik kapali baslar
+    const ic = $('#divanIcerik'); if (ic) ic.hidden = true;
+    const uy = $('#askerUyari'); if (uy) { uy.hidden = true; uy.textContent = ''; }
+    merkezYukle(); beylikYukle(); secimYukle();
+  }
   if (ad === 'beylikler') beylikleriYukle();
   if (ad === 'atolye') atolyeYukle();
   if (ad === 'admin') adminYukle();
@@ -1594,24 +1605,23 @@ async function merkezYukle() {
     } catch (e) { $('#hataSatin').textContent = e.message; }
   });
 
-  // Görev Merkezi: yalnızca divan görevlisi görür.
-  // Bey hiçbir görev formu görmez; onun işi yalnızca gelen onayları
-  // karara bağlamak ve görev ataması yapmak.
-  gorevPanelKur(v);
+  // Divan Merkezi kapısı: yetkili olan içeri girer, olmayan uyarı alır.
+  divanKapiKur(v);
 
   // Yönetim bölümü: bey yalnızca onay/red verir.
   // Fiyat, kapasite, vergi ve durum değişiklikleri divan önerisidir.
   const panel = $('#tahtPanel');
   const beyMi = v.gorev === 'bey';
   if (!beyMi) {
-    // Bey degil: yonetim paneli kapali, ama sayfanin kalani yuklenmeye devam eder.
+    // Bey degil: yonetim paneli kapali, sayfanin kalani yuklenmeye devam eder.
     panel.hidden = true;
     $('#beylikYonetim').innerHTML = '';
-    await beylikYukle();
-    await onayYukle();
-    return;
+  } else {
+    panel.hidden = false;
   }
-  panel.hidden = false;
+
+  // Beylik envanteri ve satış (bey için) — kapı açılmadan da veri hazır olsun
+  if (!beyMi) { await beylikYukle(); return; }
   $('#merkezFiyat').innerHTML = '<p class="bos">Fiyatlar divanın (defterdar) önerisiyle '
     + 'değişir. Öneriler aşağıdaki onay listesine düşer; bey burada yalnızca onaylar ya da reddeder.</p>';
 
@@ -1696,6 +1706,32 @@ async function onayYukle() {
 
 // Görev Merkezi: divan görevlisi neye yetkili olduğunu görür ve işlemi başlatır.
 // Yaptığı her işlem beyin onayına düşer; oradan da onay/red gelir.
+// Divan Merkezi kapısı.
+// Tıklayınca: yetkili olan içeriği görür, yetkisiz asker uyarısı alır.
+function divanKapiKur(v) {
+  const kapi = $('#divanKapisi');
+  const icerik = $('#divanIcerik');
+  const uyari = $('#askerUyari');
+  if (!kapi) return;
+
+  kapi.onclick = () => {
+    const yetkiliMi = !!(v.gorev);
+    if (uyari) {
+      uyari.hidden = yetkiliMi;
+      if (!yetkiliMi)
+        uyari.textContent = '⚔️ Askerler seni merkezden zorla çıkardı. '
+          + 'Buraya yalnızca divan görevlileri ve taht sahibi girebilir.';
+    }
+    if (!yetkiliMi) {
+      if (icerik) icerik.hidden = true;
+      return;
+    }
+    if (icerik) icerik.hidden = false;
+    gorevPanelKur(v);
+    onayYukle();
+  };
+}
+
 function gorevPanelKur(v) {
   const panel = $('#gorevPanel');
   const yok = $('#gorevYok');
@@ -1704,15 +1740,9 @@ function gorevPanelKur(v) {
   const islemAd = v.islemAd || {};
   const yetkiler = v.yetkiler || [];
 
-  // Görevi yok: askerler merkezden çıkarır
+  // Görevi yok: kapıda uyarı verilir, içerik hiç açılmaz
   if (!v.gorev) {
     panel.hidden = true;
-    if (yok) {
-      yok.hidden = false;
-      const u = $('#askerUyari');
-      if (u) u.textContent = '⚔️ Askerler seni merkezden zorla çıkardı. '
-        + 'Buraya yalnızca divan görevlileri ve taht sahibi girebilir.';
-    }
     return;
   }
   if (yok) yok.hidden = true;
