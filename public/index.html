@@ -1917,18 +1917,46 @@ function yazismaKutu(o) {
 }
 
 // Öneri metni: hangi işlemde ne değişecek
+// Öneri metni: ham JSON değil, okunur Türkçe yazı.
 function onayOzet(veri) {
   if (!veri) return '—';
   const v = veri;
-  if (v.oran !== undefined) return `vergi oranı %${v.oran}`;
-  if (v.alan !== undefined && v.deger !== undefined && v.alan !== 'kutluk'
-      && v.alan !== 'hastalik' && v.alan !== 'savas')
-    return `${v.alan} = ${v.deger}`;
-  if (v.alan !== undefined) return `${v.alan}: ${v.deger ? 'açılsın' : 'kapansın'}`;
-  if (v.urunId !== undefined) return `${v.urunId} ilanı · ${v.ucret} akçe · ${v.kontenjan} kişi`;
+
+  const fiyatAd = { tarla_fiyat: 'Tarla', agil_fiyat: 'Ağıl', tavuk: 'Tavuk',
+    koyun: 'Koyun', inek: 'İnek', dana: 'Dana' };
+  const durumAd = { kutluk: 'Kıtlık', hastalik: 'Hastalık', savas: 'Savaş' };
+  const savasAd = { toplama: 'Asker toplama çağrısı', baslat: 'Savaş ilanı',
+    bitir: 'Savaşı bitirme' };
+  const urunAd = { bugday: 'Buğday', misir: 'Mısır', kereste: 'Kereste',
+    altin: 'Altın', gumus: 'Gümüş', zumrut: 'Zümrüt', tas: 'Taş', demir: 'Demir' };
+
+  // Nöbetçi ilanı: {kisi: 3} -> "3 koruma"
+  if (v.kisi !== undefined) return `${v.kisi} koruma`;
+
+  if (v.oran !== undefined) return `Vergi oranı %${v.oran}`;
+
+  if (v.alan !== undefined && v.deger !== undefined) {
+    const ad = fiyatAd[v.alan] || durumAd[v.alan] || v.alan;
+    if (v.alan === 'kutluk' || v.alan === 'hastalik' || v.alan === 'savas')
+      return `${ad}: ${v.deger ? 'açılsın' : 'kapansın'}`;
+    return `${ad} fiyatı ${v.deger} akçe`;
+  }
+
+  if (v.tur !== undefined)
+    return `${savasAd[v.tur] || v.tur}${v.adet ? ' · ' + v.adet + ' asker' : ''}`;
+
+  if (v.konu !== undefined || v.karar !== undefined)
+    return `Şikayet: ${v.konu || '—'}${v.karar ? ' → ' + v.karar : ''}`;
+
+  if (v.urunId !== undefined)
+    return `${urunAd[v.urunId] || v.urunId} ilanı · ${v.ucret} akçe · ${v.kontenjan} kişi`;
+
   if (v.itemId !== undefined)
-    return `${v.adet} adet ${v.itemId} · ${v.fiyat} akçe (beylik envanteri)`;
-  return JSON.stringify(v);
+    return `${v.adet} adet ${urunAd[v.itemId] || v.itemId} · ${v.fiyat} akçe (beylik envanteri)`;
+
+  // Bilinmeyen bicim: ham JSON yerine anahtar listesi
+  const anahtarlar = Object.keys(v).filter(k => k !== 'not');
+  return anahtarlar.length ? anahtarlar.map(k => `${k}: ${v[k]}`).join(' · ') : '—';
 }
 
 // --- SEÇİM ------------------------------------------------------------------
