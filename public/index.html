@@ -1182,8 +1182,9 @@ async function ilanYukle() {
   });
 }
 
-// Beylik adına ilan açma: Beylik Merkezi'ndeki form
-$('#merkezIlan').onsubmit = async (e) => {
+// Beylik adına ilan açma: Beylik Merkezi'ndeki form (varsa)
+const merkezIlanForm = $('#merkezIlan');
+if (merkezIlanForm) merkezIlanForm.onsubmit = async (e) => {
   e.preventDefault();
   $('#hataMerkezIlan').textContent = '';
   const f = Object.fromEntries(new FormData(e.target));
@@ -1264,8 +1265,9 @@ async function pazarYukle() {
 // Satış artık Karakter sekmesindeki envanter listesinden yapılır;
 // pazar sekmesindeki eski "Satışa koy" formu kaldırıldı.
 
-// Beylik adına satış: Beylik Merkezi'ndeki form
-$('#merkezBeylikSat').onsubmit = async (e) => {
+// Beylik adına satış: Beylik Merkezi'ndeki form (varsa)
+const merkezSatForm = $('#merkezBeylikSat');
+if (merkezSatForm) merkezSatForm.onsubmit = async (e) => {
   e.preventDefault();
   $('#hataMerkezSat').textContent = '';
   const f = Object.fromEntries(new FormData(e.target));
