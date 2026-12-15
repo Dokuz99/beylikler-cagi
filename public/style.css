@@ -124,3 +124,63 @@ th { font-size: 12px; text-transform: uppercase; color: #7a6a52; }
 .figurYan { flex: 1 1 260px; min-width: 240px; }
 .figurYan label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 .figurYan h4 { margin: 8px 0 3px; font-size: 13px; }
+
+
+/* --- DUZEN: kartlar, bolumler ve formlar ---------------------------------- */
+
+/* Kartlar esit yukseklikte ve hizada dursun */
+.kartlar { align-items: stretch; }
+.kart { display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.kart strong { line-height: 1.2; }
+
+/* Uzun sayfalarda bolumler arasi nefes payi */
+.sayfa > h2 { margin: 0 0 14px; }
+.sayfa > h3 {
+  margin: 22px 0 8px; font-size: 17px; letter-spacing: .5px;
+  border-bottom: 1px solid #e0cfa8; padding-bottom: 4px;
+}
+.sayfa > h4 { margin: 14px 0 6px; font-size: 14px; color: #7a6a52; }
+
+/* Tablolar: baslik sabit, satirlar okunakli */
+table { margin-top: 8px; }
+th, td { padding: 6px 8px; font-size: 13px; }
+th { font-size: 11px; letter-spacing: .4px; white-space: nowrap; }
+tbody tr:nth-child(even) { background: rgba(181,139,60,.06); }
+td button, td input, td select { vertical-align: middle; }
+td input, td select { width: auto; margin-top: 0; }
+
+/* Form satirlari: alanlar yan yana, tasarsa alt satira gecer */
+.satir {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  margin: 8px 0;
+}
+.satir input, .satir select { width: auto; margin-top: 0; }
+.satir input[type="number"] { width: 84px; }
+.satir button { white-space: nowrap; }
+
+/* Buyuk cagri dugmesi: Divan Merkezi */
+.buyuk {
+  font-size: 17px; padding: 14px 26px; letter-spacing: 1px;
+  box-shadow: 3px 3px 0 rgba(74,55,34,.25);
+}
+.buyuk:hover { box-shadow: 1px 1px 0 rgba(74,55,34,.25); }
+
+/* Kapali bolumler icin cerceveli kutu */
+.kutu {
+  border: 1px dashed var(--altin); border-radius: 6px;
+  padding: 12px; margin: 10px 0; background: #fffdf7;
+}
+
+/* Bos durum yazisi ortada ve yumusak */
+.bos { line-height: 1.5; }
+
+/* Dar ekranda tablolar yatay kaydirilabilir olsun */
+@media (max-width: 640px) {
+  main { padding: 0 10px; margin: 14px auto; }
+  section { padding: 12px; }
+  .sayfa > h3 { font-size: 15px; }
+  th, td { padding: 4px 5px; font-size: 12px; }
+  table { display: block; overflow-x: auto; white-space: nowrap; }
+  .satir input, .satir select { width: 100%; }
+  .satir input[type="number"] { width: 70px; }
+}
