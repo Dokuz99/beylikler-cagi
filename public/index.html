@@ -1584,47 +1584,14 @@ async function merkezYukle() {
   // Görev Merkezi: görevli olan buradan kendi işlemlerini başlatır
   gorevPanelKur(v);
 
-  // Yönetim bölümü: yalnızca taht sahibi
+  // Yönetim bölümü: bey yalnızca onay/red verir.
+  // Fiyat, kapasite, vergi ve durum değişiklikleri divan önerisidir.
   const panel = $('#tahtPanel');
   const beyMi = v.gorev === 'bey';
   if (!beyMi) { panel.hidden = true; $('#beylikYonetim').innerHTML = ''; return; }
   panel.hidden = false;
-
-  // Fiyat satırı: tarla ve ağıl yalnızca fiyat; hayvanlar fiyat + adet
-  const satirFiyat = (alan, ad) => `<tr>
-      <td>${ad}</td>
-      <td><input type="number" min="1" id="fiyat-${alan}" value="${v.fiyatlar[alan]}" style="width:80px"></td>
-      <td class="bos">her seferinde 1</td>
-      <td><button data-fiyat="${alan}">Kaydet</button></td></tr>`;
-  const satirFiyatAdet = (alan, ad) => `<tr>
-      <td>${ad}</td>
-      <td><input type="number" min="1" id="fiyat-${alan}" value="${v.fiyatlar[alan]}" style="width:80px"></td>
-      <td><input type="number" min="0" id="adet-${alan}" value="${v.adet[alan]}" style="width:80px"></td>
-      <td><button data-fiyat="${alan}">Kaydet</button></td></tr>`;
-
-  $('#merkezFiyat').innerHTML = `<table>
-      <tr><th>Ürün</th><th>Fiyat (akçe)</th><th>Satılık adet</th><th></th></tr>
-      ${satirFiyat('tarla_fiyat', 'Tarla')}
-      ${satirFiyat('agil_fiyat', 'Ağıl')}
-      ${satirFiyatAdet('tavuk', 'Tavuk')}
-      ${satirFiyatAdet('koyun', 'Koyun')}
-      ${satirFiyatAdet('inek', 'İnek')}
-      ${satirFiyatAdet('dana', 'Dana')}
-    </table>`;
-
-  $$('[data-fiyat]').forEach(b => b.onclick = async () => {
-    const alan = b.dataset.fiyat;
-    const fiyat = Number($(`#fiyat-${alan}`).value);
-    try {
-      await api('/merkez/fiyat', { method: 'POST', body: JSON.stringify({ alan, deger: fiyat }) });
-      // Adet kutusu yalnızca hayvanlarda var
-      const adetKutu = $(`#adet-${alan}`);
-      if (adetKutu)
-        await api('/merkez/adet', { method: 'POST', body: JSON.stringify({ alan, deger: Number(adetKutu.value) }) });
-      $('#hataMerkez').textContent = 'Kaydedildi.';
-      await merkezYukle();
-    } catch (e) { $('#hataMerkez').textContent = e.message; }
-  });
+  $('#merkezFiyat').innerHTML = '<p class="bos">Fiyatlar divanın (defterdar) önerisiyle '
+    + 'değişir. Öneriler aşağıdaki onay listesine düşer; bey burada yalnızca onaylar ya da reddeder.</p>';
 
   // Beylik envanteri ve satış
   $('#merkezSatUrun').innerHTML = v.beylikEnvanter.length

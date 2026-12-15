@@ -85,12 +85,9 @@ async function vergiAyarla(pool, playerId, oran) {
     const y = await onay.yetkili(c, p.beylik_id, playerId, 'vergi');
     if (!y.yetkili)
       throw new Error(`Vergi değiştirme yetkin yok (${y.gorev ? onay.GOREV_AD[y.gorev] : 'görevsiz'})`);
-    if (y.bey) {
-      await c.query(`UPDATE beyliks SET vergi_oran=$1 WHERE id=$2`, [oran, p.beylik_id]);
-      await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
-        baslik: 'Vergi oranı değişti', mesaj: `Yeni oran: %${oran}` });
-      return { vergi_oran: oran, dogrudan: true };
-    }
+    // Bey dogrudan degistirmez; yalnizca onaylar ya da reddeder.
+    if (y.bey)
+      throw new Error('Bey vergi oranını değiştirmez; divanın önerisini onaylar ya da reddeder');
     // Görevli: bey onayına düşer
     const { rows: [o] } = await c.query(
       `INSERT INTO beylik_onay (beylik_id, islem, veri, isteyen)
@@ -167,23 +164,19 @@ async function durumAyarla(pool, playerId, alan, deger) {
     if (!y.yetkili)
       throw new Error(`Durum değiştirme yetkin yok (${y.gorev ? onay.GOREV_AD[y.gorev] : 'görevsiz'})`);
     const acik = deger === true || deger === 'true';
-    if (!y.bey) {
-      const { rows: [o] } = await c.query(
-        `INSERT INTO beylik_onay (beylik_id, islem, veri, isteyen)
-         VALUES ($1,'durum',$2::jsonb,$3) RETURNING id`,
-        [p.beylik_id, JSON.stringify({ alan, deger: acik }), playerId]);
-      const { rows: [t] } = await c.query(
-        `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id])
-        .catch(e => { if (e.code !== '42P01') throw e; return { rows: [null] }; });
-      if (t && t.player_id) await bildirim.ekle(c, { playerId: t.player_id, tur: 'islem',
-        baslik: 'Onay bekleyen işlem', mesaj: `${alan}: ${acik ? 'açılsın' : 'kapansın'} önerisi` });
-      return { onayBekliyor: true, onayId: o.id, alan, deger: acik };
-    }
-    await c.query(`UPDATE beyliks SET ${alan}=$1 WHERE id=$2`, [acik, p.beylik_id]);
-    await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
-      baslik: acik ? `${alan} başladı` : `${alan} bitti`,
-      mesaj: `Beylik durumu güncellendi` });
-    return { alan, deger: acik, dogrudan: true };
+    // Bey dogrudan degistirmez; divanin onerisini onaylar.
+    if (y.bey)
+      throw new Error('Bey bu durumu değiştirmez; divanın önerisini onaylar ya da reddeder');
+    const { rows: [o] } = await c.query(
+      `INSERT INTO beylik_onay (beylik_id, islem, veri, isteyen)
+       VALUES ($1,'durum',$2::jsonb,$3) RETURNING id`,
+      [p.beylik_id, JSON.stringify({ alan, deger: acik }), playerId]);
+    const { rows: [t] } = await c.query(
+      `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id])
+      .catch(e => { if (e.code !== '42P01') throw e; return { rows: [null] }; });
+    if (t && t.player_id) await bildirim.ekle(c, { playerId: t.player_id, tur: 'islem',
+      baslik: 'Onay bekleyen işlem', mesaj: `${alan}: ${acik ? 'açılsın' : 'kapansın'} önerisi` });
+    return { onayBekliyor: true, onayId: o.id, alan, deger: acik };
   });
 }
 

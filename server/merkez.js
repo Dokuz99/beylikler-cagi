@@ -153,6 +153,14 @@ async function fiyatAyarla(pool, playerId, alan, deger) {
       `SELECT beylik_id FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
 
+    // Fiyati yalnizca gorevli onerir; bey de degistirmez, onaylar.
+    const onay = require('./onay');
+    const y = await onay.yetkili(c, p.beylik_id, playerId, 'fiyat');
+    if (!y.yetkili)
+      throw new Error(`Fiyat değiştirme yetkin yok (${y.gorev ? onay.GOREV_AD[y.gorev] : 'görevsiz'})`);
+    if (y.bey)
+      throw new Error('Bey fiyat değiştirmez; divanın önerisini onaylar ya da reddeder');
+
     if (alan === 'tarla_fiyat' || alan === 'agil_fiyat') {
       await c.query(`UPDATE beyliks SET ${alan} = $1 WHERE id=$2`, [v, p.beylik_id]);
     } else {
@@ -180,7 +188,9 @@ async function adetAyarla(pool, playerId, alan, deger) {
     const onay = require('./onay');
     const y = await onay.yetkili(c, p.beylik_id, playerId, 'fiyat');
     if (!y.yetkili)
-      throw new Error(`Fiyat değiştirme yetkin yok (${y.gorev ? onay.GOREV_AD[y.gorev] : 'görevsiz'})`);
+      throw new Error(`Adet değiştirme yetkin yok (${y.gorev ? onay.GOREV_AD[y.gorev] : 'görevsiz'})`);
+    if (y.bey)
+      throw new Error('Bey adet belirlemez; divanın önerisini onaylar ya da reddeder');
     await ayarKur(c, `adet_${alan}`, String(v));
     return { alan, deger: v };
   });
