@@ -1787,7 +1787,18 @@ $('#formGrupKur').onsubmit = async (e) => {
 
 // --- ADMIN PANELİ -----------------------------------------------------------
 async function adminYukle() {
-  const v = await api('/admin');
+  let v;
+  try {
+    v = await api('/admin');
+  } catch (e) {
+    // İstek düşerse sekme bomboş kalmasın; sebebi ekrana yaz
+    const kutu = $('#adminOzet');
+    if (kutu) kutu.innerHTML = '<p class="hata">Panel açılamadı: ' + e.message + '</p>';
+    const y = $('#hataAyar');
+    if (y) y.textContent = e.message;
+    console.error('admin yükleme hatası:', e);
+    return;
+  }
   const alanAd = {
     baslangic_akce: 'Başlangıç akçesi', baslangic_ekmek: 'Başlangıç ekmek',
     envanter_limit: 'Envanter sınırı', cadir_depo_kapasite: 'Çadır deposu kapasitesi',
