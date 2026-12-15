@@ -202,10 +202,12 @@ async function gorevVer(pool, playerId, hedefId, gorev) {
       `UPDATE offices SET aktif=FALSE WHERE beylik_id=$1 AND gorev=$2`,
       [hedef.beylik_id, gorev]);
 
+    // veren_id ve kaynak sutunlari eski kurulumlarda yok; yalnizca
+    // mevcut sutunlar yazilir (schema_v59 bunlari ekler).
     await c.query(
-      `INSERT INTO offices (beylik_id, player_id, gorev, aktif, veren_id, kaynak)
-       VALUES ($1,$2,$3,TRUE,$4,'admin')`,
-      [hedef.beylik_id, hedef.id, gorev, playerId]);
+      `INSERT INTO offices (beylik_id, player_id, gorev, aktif)
+       VALUES ($1,$2,$3,TRUE)`,
+      [hedef.beylik_id, hedef.id, gorev]);
 
     // Bey görevi tahtı da getirir
     if (gorev === 'bey') {
@@ -277,9 +279,9 @@ async function oyuncuDuzenle(pool, playerId, hedefId, alanlar) {
           `UPDATE offices SET aktif=FALSE WHERE beylik_id=$1 AND gorev=$2`,
           [h.beylik_id, String(gorev)]);
         await c.query(
-          `INSERT INTO offices (beylik_id, player_id, gorev, aktif, veren_id, kaynak)
-           VALUES ($1,$2,$3,TRUE,$4,'admin')`,
-          [h.beylik_id, Number(hedefId), String(gorev), playerId]);
+          `INSERT INTO offices (beylik_id, player_id, gorev, aktif)
+           VALUES ($1,$2,$3,TRUE)`,
+          [h.beylik_id, Number(hedefId), String(gorev)]);
         if (String(gorev) === 'bey') {
           await c.query(
             `INSERT INTO taht (beylik_id, player_id) VALUES ($1,$2)
