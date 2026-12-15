@@ -49,20 +49,35 @@ const uid = r => r.user.id;
 
 // --- BEYLİKLER --------------------------------------------------------------
 app.get('/api/beylikler', wrap(async () => {
+  // Her sorgu korumali: biri hata verse bile liste doner, kayit ekrani acilir.
   const { rows: beylikler } = await pool.query(
     `SELECT id, ad, aciklama, kiyi, orman, sayginlik, hazine, renk, konum_x, konum_y
        FROM beyliks ORDER BY id`);
+
   for (const b of beylikler) {
-    const { rows: kaynaklar } = await pool.query(
-      `SELECT k.tip, k.urun_id, k.verim, k.tukendi, i.ad, i.simge, i.kategori
-         FROM kaynaklar k JOIN items i ON i.id = k.urun_id
-        WHERE k.beylik_id=$1 ORDER BY k.tip, i.ad`, [b.id]);
-    const { rows: oyuncu } = await pool.query(
-      `SELECT COUNT(*) AS n FROM players WHERE beylik_id=$1`, [b.id]);
+    let kaynaklar = [];
+    try {
+      const r = await pool.query(
+        `SELECT k.tip, k.urun_id, k.verim, k.tukendi, i.ad, i.simge, i.kategori
+           FROM kaynaklar k JOIN items i ON i.id = k.urun_id
+          WHERE k.beylik_id=$1 ORDER BY k.tip, i.ad`, [b.id]);
+      kaynaklar = r.rows;
+    } catch (e) { kaynaklar = []; }
+
+    let oyuncuSayisi = 0;
+    try {
+      const r = await pool.query(
+        `SELECT COUNT(*) AS n FROM players WHERE beylik_id=$1`, [b.id]);
+      oyuncuSayisi = Number(r.rows[0].n);
+    } catch (e) { oyuncuSayisi = 0; }
+
     b.dogal_kaynaklar = kaynaklar;
-    b.oyuncu_sayisi = Number(oyuncu[0].n);
-    b.ozellikler = { deniz: b.kiyi, orman: b.orman,
-      madenler: kaynaklar.filter(k => k.tip === 'maden').map(k => k.urun_id) };
+    b.kaynaklar = kaynaklar;
+    b.oyuncu_sayisi = oyuncuSayisi;
+    b.ozellikler = {
+      deniz: !!b.kiyi, orman: !!b.orman,
+      madenler: kaynaklar.filter(k => k.tip === 'maden').map(k => k.urun_id)
+    };
   }
   return { beylikler, oyun: 'Beylikler Çağı' };
 }));

@@ -2438,12 +2438,19 @@ async function atolyeYukle() {
 
 async function beylikleriYukle(deneme = 1) {
   const kutu = $('#beylikSecim');
+  if (!kutu) return;
   try {
     const veri = await api('/beylikler');
     const beylikler = (veri && veri.beylikler) || [];
-    if (!beylikler.length) { kutu.innerHTML = '<option value="">Beylik bulunamadı</option>'; return; }
+    if (!beylikler.length) {
+      // Sunucu liste dondurmezse kurulu beylikler elle yazilir; kayit kapanmasin.
+      kutu.innerHTML = '<option value="1">Karasu</option>'
+        + '<option value="2">Yeşilova</option><option value="3">Taşhisar</option>';
+      return;
+    }
     kutu.innerHTML = beylikler.map(b => `<option value="${b.id}">${b.ad}</option>`).join('');
-    $('#beylikListe').innerHTML = beylikler.map(b => `
+    const liste = $('#beylikListe');
+    if (liste) liste.innerHTML = beylikler.map(b => `
       <div class="beylikKart">
         <h3 style="border-color:${b.renk}">${b.ad}</h3>
         <p>${b.aciklama}</p>
@@ -2456,7 +2463,8 @@ async function beylikleriYukle(deneme = 1) {
   } catch (e) {
     if (deneme < 3) { setTimeout(() => beylikleriYukle(deneme + 1), 1500); return; }
     kutu.innerHTML = '<option value="">Liste yüklenemedi</option>';
-    $('#hataKayit').textContent = 'Beylik listesi yüklenemedi: ' + e.message;
+    const hy = $('#hataKayit');
+    if (hy) hy.textContent = 'Beylik listesi yüklenemedi: ' + e.message;
   }
 }
 
