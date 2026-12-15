@@ -380,8 +380,11 @@ async function api(yol, secenekler = {}) {
       ...(jeton() ? { Authorization: 'Bearer ' + jeton() } : {})
     }
   });
-  const veri = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(veri.hata || 'Bir hata oldu');
+  const metin = await r.text().catch(() => '');
+  let veri = {};
+  try { veri = metin ? JSON.parse(metin) : {}; } catch { veri = {}; }
+  if (!r.ok) throw new Error(veri.hata || ('Sunucu hatası: ' + r.status));
+  if (!metin) throw new Error('Sunucu boş cevap döndü (' + r.status + ')');
   return veri;
 }
 
@@ -2440,7 +2443,15 @@ async function beylikleriYukle(deneme = 1) {
   const kutu = $('#beylikSecim');
   if (!kutu) return;
   try {
-    const veri = await api('/beylikler');
+    let veri = {};
+    try {
+      veri = await api('/beylikler');
+    } catch (e) {
+      // Sunucu liste vermezse kurulu beylikler elle yazilir.
+      kutu.innerHTML = '<option value="1">Karasu</option>'
+        + '<option value="2">Yeşilova</option><option value="3">Taşhisar</option>';
+      return;
+    }
     const beylikler = (veri && veri.beylikler) || [];
     if (!beylikler.length) {
       // Sunucu liste dondurmezse kurulu beylikler elle yazilir; kayit kapanmasin.
@@ -2489,7 +2500,7 @@ $('#formKayit').onsubmit = async (e) => {
 };
 
 (async function basla() {
-  await beylikleriYukle();
+  await beylikleriYukle().catch(() => {});
   if (!jeton()) return goster(false);
   // Önce oturum doğrulanır; jeton geçerli değilse giriş ekranına dönülür.
   // Bu sıra önemli: sayfa açılırken atılan giysi isteği jetonu taşımalı.
