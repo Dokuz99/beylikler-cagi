@@ -1791,12 +1791,12 @@ async function adminYukle() {
   try {
     v = await api('/admin');
   } catch (e) {
-    // İstek düşerse sekme bomboş kalmasın; sebebi ekrana yaz
+    // Istek duserse sekme bombos kalmasin; sebebi ekrana yaz
     const kutu = $('#adminOzet');
-    if (kutu) kutu.innerHTML = '<p class="hata">Panel açılamadı: ' + e.message + '</p>';
+    if (kutu) kutu.innerHTML = '<p class="hata">Panel acilamadi: ' + e.message + '</p>';
     const y = $('#hataAyar');
     if (y) y.textContent = e.message;
-    console.error('admin yükleme hatası:', e);
+    console.error('admin yukleme hatasi:', e);
     return;
   }
   const alanAd = {

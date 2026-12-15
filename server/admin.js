@@ -33,7 +33,6 @@ async function durum(pool, playerId) {
       `SELECT admin FROM players WHERE id=$1`, [playerId]);
     const { rows: ayarlar } = await c.query(
       `SELECT key, value, note FROM game_config ORDER BY key`);
-        // offices tablosu yoksa görev sütunu boş gelir, panel yine de açılır
     const { rows: oyuncular } = await c.query(
       `SELECT p.id, p.username, p.beylik_id, b.ad AS beylik, p.akce,
               p.guc, p.zeka, p.karizma, p.karin, p.meslek, p.admin,
@@ -43,7 +42,8 @@ async function durum(pool, playerId) {
                 ORDER BY o.id DESC LIMIT 1) AS gorev
          FROM players p JOIN beyliks b ON b.id = p.beylik_id
         ORDER BY p.id`)
-      .catch(e => e.code === '42P01' ? { rows: [] } : (console.error('UYARI admin/oyuncular:', e.message), { rows: [] }));
+      .catch(e => e.code === '42P01' ? { rows: [] }
+        : (console.error('UYARI admin/oyuncular:', e.message), { rows: [] }));
     const { rows: beylikler } = await c.query(
       `SELECT id, ad, hazine, sayginlik, vergi_oran, kutluk, hastalik, savas
          FROM beyliks ORDER BY id`);
