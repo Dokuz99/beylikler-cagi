@@ -423,7 +423,11 @@ async function uygula(c, beylikId, islem, veri) {
       throw new Error(`Beyliğin kasasında ${b.hazine} akçe var, ${toplam} gerekiyor`);
 
     // Nöbetçi ilanı: beylik ilanıdır (veren_id boş kalır, listede 🏛️ Beylik görünür)
+    // Tip kısıtı eski şemalarda 'nobet'e izin vermez. Bu yüzden ekleme
+    // SAVEPOINT içinde denenir; hata olursa işlem geri alınır ve işlem bloğu
+    // "aborted" durumuna düşmeden mevcut tiplerden biriyle yeniden denilir.
     let i;
+    await c.query('SAVEPOINT nobet_ekle');
     try {
       const r = await c.query(
         `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan,
@@ -431,8 +435,10 @@ async function uygula(c, beylikId, islem, veri) {
          VALUES ($1,'nobet','kereste','bicak',$2,$3,NULL,'nobet',TRUE) RETURNING id`,
         [beylikId, ucret, kisi]);
       i = r.rows[0];
+      await c.query('RELEASE SAVEPOINT nobet_ekle');
     } catch (e) {
-      // Eski şemada tip kısıtı farklıdır: mevcut tiplerden biriyle aç
+      // İşlem geri alınır: bundan sonraki komutlar yine çalışabilir.
+      await c.query('ROLLBACK TO SAVEPOINT nobet_ekle');
       const r = await c.query(
         `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan,
                               veren_id, is_turu, aktif)
