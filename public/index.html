@@ -229,6 +229,8 @@
     <div id="gorevYok" hidden>
       <p class="hata" id="askerUyari"></p>
     </div>
+    <!-- Bey: divan görev ataması (yalnızca bey görür) -->
+    <div id="divanYonetim" hidden></div>
 
     <!-- Onay: divan görevlinin işlemleri beyin onayına düşer -->
     <h3>Onay bekleyen işlemler</h3>
@@ -1581,7 +1583,9 @@ async function merkezYukle() {
     } catch (e) { $('#hataSatin').textContent = e.message; }
   });
 
-  // Görev Merkezi: görevli olan buradan kendi işlemlerini başlatır
+  // Görev Merkezi: yalnızca divan görevlisi görür.
+  // Bey hiçbir görev formu görmez; onun işi yalnızca gelen onayları
+  // karara bağlamak ve görev ataması yapmak.
   gorevPanelKur(v);
 
   // Yönetim bölümü: bey yalnızca onay/red verir.
@@ -1618,7 +1622,11 @@ async function onayYukle() {
   const kutu = $('#onayKutu');
   if (!kutu) return;
 
-  const baslik = v.gorevAd ? `Görevin: ${v.gorevAd}` : 'Divanda görevin yok';
+  // Kimse baskasinin onerisini gormez: bey kendine gelenleri,
+  // gorevli yalnizca kendi actiklarini gorur.
+  const baslik = v.gorev === 'bey'
+    ? 'Bey: divanın sana gönderdiği öneriler'
+    : (v.gorevAd ? `Görevin: ${v.gorevAd} · kendi önerilerin` : 'Divanda görevin yok');
   kutu.innerHTML = `<p class="bos">${baslik}</p>` + (v.bekleyen.length
     ? '<table><tr><th>İşlem</th><th>İsteyen</th><th>Öneri</th><th>Yazışma</th><th></th></tr>' +
       v.bekleyen.map(o => `<tr>
@@ -1690,8 +1698,15 @@ function gorevPanelKur(v) {
     return;
   }
   if (yok) yok.hidden = true;
-  panel.hidden = false;
 
+  // Bey hicbir gorev formu gormez: onun isi onay/red ve gorev atamak.
+  if (v.gorev === 'bey') {
+    panel.hidden = true;
+    divanYonetimKur();
+    return;
+  }
+
+  panel.hidden = false;
   $('#gorevAd').textContent = v.gorevAd || v.gorev;
   $('#gorevAciklama').textContent = yetkiler.length
     ? 'Yetkili olduğun işlemler aşağıda. Yaptığın her işlem beyin onayına düşer.'
@@ -1744,6 +1759,50 @@ function gorevPanelKur(v) {
       await onayYukle();
     } catch (e) { $('#hataGorevIslem').textContent = e.message; }
   });
+}
+
+// Beyin divan yonetimi: gorev atama ve kaldirma.
+// Gorevli olmayan oyuncularin karsisina bu bolum cikmaz.
+async function divanYonetimKur() {
+  const kutu = $('#divanYonetim');
+  if (!kutu) return;
+  kutu.hidden = false;
+  try {
+    const v = await api('/divan');
+    const gorevler = v.gorevler || {};
+    kutu.innerHTML = '<h4>Divan görevleri</h4>'
+      + (v.divan.length
+        ? '<table><tr><th>Görev</th><th>Oyuncu</th><th></th></tr>'
+          + v.divan.map(d => `<tr><td>${gorevler[d.gorev] || d.gorev}</td><td>${d.username}</td>
+              <td><button data-gorevkaldir="${d.id}" class="sil">Görevi al</button></td></tr>`).join('')
+          + '</table>'
+        : '<p class="bos">Divanda görevli yok.</p>')
+      + '<h4>Görev ver</h4>'
+      + '<div class="satir"><select id="dvOyuncu">'
+      + v.adaylar.map(a => `<option value="${a.id}">${a.username}</option>`).join('')
+      + '</select><select id="dvGorev">'
+      + Object.keys(gorevler).map(g => `<option value="${g}">${gorevler[g]}</option>`).join('')
+      + '</select><button id="dvVer">Görevi ver</button></div>';
+
+    $('#dvVer').onclick = async () => {
+      try {
+        await api('/divan/gorev', { method: 'POST', body: JSON.stringify({
+          hedef: Number($('#dvOyuncu').value), gorev: $('#dvGorev').value }) });
+        $('#hataGorev').textContent = 'Görev verildi.';
+        await divanYonetimKur();
+      } catch (e) { $('#hataGorev').textContent = e.message; }
+    };
+    $$('[data-gorevkaldir]').forEach(b => b.onclick = async () => {
+      try {
+        await api('/divan/gorev', { method: 'POST', body: JSON.stringify({
+          hedef: Number(b.dataset.gorevkaldir), gorev: '' }) });
+        $('#hataGorev').textContent = 'Görev kaldırıldı.';
+        await divanYonetimKur();
+      } catch (e) { $('#hataGorev').textContent = e.message; }
+    });
+  } catch (e) {
+    kutu.innerHTML = '<p class="hata">' + e.message + '</p>';
+  }
 }
 
 // Yazışma kutusu: öneri altındaki notlar sohbet gibi görünür
@@ -1813,11 +1872,19 @@ async function secimYukle() {
       }).join('') + '</table>'
     : '<p class="bos">Bu dönemde henüz grup kurulmadı. İlk grubu sen kur.</p>';
 
-  // Divan
-  $('#secimDivan').innerHTML = v.divan.length
-    ? '<table><tr><th>Görev</th><th>Oyuncu</th></tr>' +
-      v.divan.map(d => `<tr><td>${d.gorev}</td><td>${d.username}</td></tr>`).join('') + '</table>'
-    : '<p class="bos">Divan henüz kurulmadı. Seçim bitince görevliler buraya gelir.</p>';
+  // Divan: yalnizca beylik yetkilileri gorur (bey, divan uyeleri).
+  // Gorevsiz oyuncuya bu liste gosterilmez.
+  const divanListe = $('#secimDivan');
+  const divanGorunur = !!(v.gorevAd || v.gorev);
+  divanListe.parentElement.hidden = !divanGorunur;
+  if (!divanGorunur) {
+    divanListe.innerHTML = '';
+  } else {
+    divanListe.innerHTML = v.divan.length
+      ? '<table><tr><th>Görev</th><th>Oyuncu</th></tr>' +
+        v.divan.map(d => `<tr><td>${d.gorev}</td><td>${d.username}</td></tr>`).join('') + '</table>'
+      : '<p class="bos">Divan henüz kurulmadı. Seçim bitince görevliler buraya gelir.</p>';
+  }
 
   // Grup kurma: şartlar tutmuyorsa düğmeyi kapat
   $('#formGrupKur').querySelector('button').disabled =

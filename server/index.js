@@ -232,7 +232,17 @@ app.get('/api/onay', wrap(async r => onay.bekleyenler(pool, uid(r))));
 app.post('/api/onay/istek', wrap(async r =>
   onay.istek(pool, uid(r), String((r.body && r.body.islem) || ''), (r.body && r.body.veri) || {})));
 app.post('/api/onay/karar', wrap(async r =>
-  onay.karar(pool, uid(r), Number(r.body && r.body.onayId), r.body && r.body.kabul === true)));
+  onay.karar(pool, uid(r), Number(r.body && r.body.onayId),
+    r.body && r.body.kabul === true, (r.body && r.body.not) || '')));
+// Onay yazışması: görevli ve bey aynı konuşmayı görür
+app.post('/api/onay/mesaj', wrap(async r =>
+  onay.mesajYaz(pool, uid(r), Number(r.body && r.body.onayId),
+    (r.body && r.body.not) || '')));
+// Beyin divan yönetimi: görev atama, kaldırma ve divan listesi (yalnızca bey)
+app.get('/api/divan', wrap(async r => onay.divanListesi(pool, uid(r))));
+app.post('/api/divan/gorev', wrap(async r =>
+  onay.gorevAta(pool, uid(r), Number(r.body && r.body.hedef),
+    (r.body && r.body.gorev) || '')));
 
 // --- ADMIN PANELI -----------------------------------------------------------
 app.get('/api/admin', wrap(async r => admin.durum(pool, uid(r))));

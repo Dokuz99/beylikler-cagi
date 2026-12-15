@@ -47,6 +47,75 @@ async function yetkili(c, beylikId, playerId, islem) {
 }
 
 // Onay bekleyen işlemleri listele (bey için bekleyenler, görevli için kendi işlemleri)
+// Beyin divan yonetimi: gorev atama ve kaldirma (yalnizca bey)
+async function gorevAta(pool, playerId, hedefId, gorev) {
+  gorev = String(gorev || '').trim();
+  const izinli = ['', 'bey', 'sancakbeyi', 'kadi', 'beylerbeyi', 'defterdar'];
+  if (!izinli.includes(gorev)) throw new Error('Geçersiz görev');
+  return tx(pool, async c => {
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id, username FROM players WHERE id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    const g = await gorevi(c, p.beylik_id, playerId);
+    if (g !== 'bey') throw new Error('Görev atamayı yalnızca bey yapar');
+
+    const { rows: [h] } = await c.query(
+      `SELECT id, username, beylik_id FROM players WHERE id=$1`, [Number(hedefId)]);
+    if (!h) throw new Error('Oyuncu bulunamadı');
+    if (Number(h.beylik_id) !== Number(p.beylik_id))
+      throw new Error('Yalnızca kendi beyliğindeki oyuncuya görev verilir');
+
+    await c.query(
+      `UPDATE offices SET aktif=FALSE WHERE beylik_id=$1 AND player_id=$2`,
+      [p.beylik_id, h.id]);
+    if (gorev) {
+      await c.query(
+        `UPDATE offices SET aktif=FALSE WHERE beylik_id=$1 AND gorev=$2`,
+        [p.beylik_id, gorev]);
+      await c.query(
+        `INSERT INTO offices (beylik_id, player_id, gorev, aktif)
+         VALUES ($1,$2,$3,TRUE)`, [p.beylik_id, h.id, gorev]);
+      if (gorev === 'bey') {
+        await c.query(
+          `INSERT INTO taht (beylik_id, player_id) VALUES ($1,$2)
+           ON CONFLICT (beylik_id) DO UPDATE SET player_id=EXCLUDED.player_id, oturdu=now()`,
+          [p.beylik_id, h.id]);
+      }
+      await bildirim.ekle(c, { playerId: h.id, tur: 'islem',
+        baslik: 'Görev verildi',
+        mesaj: `Bey sana ${GOREV_AD[gorev] || gorev} görevini verdi` });
+    } else {
+      await bildirim.ekle(c, { playerId: h.id, tur: 'islem',
+        baslik: 'Görevin alındı', mesaj: 'Bey divandaki görevini kaldırdı' });
+    }
+    return { hedef: h.username, gorev, kaldirildi: !gorev };
+  });
+}
+
+// Beyin divan listesi: kim hangi gorevde (yalnizca bey gorur)
+async function divanListesi(pool, playerId) {
+  const c = await pool.connect();
+  try {
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    const g = await gorevi(c, p.beylik_id, playerId);
+    if (g !== 'bey') throw new Error('Divan listesini yalnızca bey görür');
+
+    const { rows: divan } = await c.query(
+      `SELECT o.gorev, pl.id, pl.username FROM offices o
+         JOIN players pl ON pl.id = o.player_id
+        WHERE o.beylik_id=$1 AND o.aktif=TRUE ORDER BY o.id`, [p.beylik_id])
+      .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
+
+    const { rows: adaylar } = await c.query(
+      `SELECT id, username FROM players WHERE beylik_id=$1 ORDER BY username`,
+      [p.beylik_id]);
+
+    return { divan, adaylar, gorevler: GOREV_AD };
+  } finally { c.release(); }
+}
+
 async function bekleyenler(pool, playerId) {
   const c = await pool.connect();
   try {
@@ -56,24 +125,96 @@ async function bekleyenler(pool, playerId) {
     const g = await gorevi(c, p.beylik_id, playerId);
 
     const { rows } = await c.query(
-      `SELECT o.id, o.islem, o.veri, o.durum, o.at,
+      `SELECT o.id, o.islem, o.veri, o.durum, o.at, o.karar_notu,
               pl.username AS isteyen_ad, o.isteyen
          FROM beylik_onay o JOIN players pl ON pl.id = o.isteyen
         WHERE o.beylik_id=$1 AND o.durum='bekliyor'
         ORDER BY o.at DESC`, [p.beylik_id])
       .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
 
-    // Bey hepsini görür; görevli yalnızca kendi işlemlerini
-    const liste = g === 'bey' ? rows : rows.filter(r => Number(r.isteyen) === Number(playerId));
+    // Herkes YALNIZCA kendisine ait onerileri gorur.
+    // Bey kendisine gelen onerileri, gorevli kendi actigi onerileri.
+    // Baska gorevlinin onerisi ne beye ne diger gorevliye gorunur.
+    const liste = rows.filter(r =>
+      g === 'bey' ? Number(r.isteyen) !== Number(playerId) : Number(r.isteyen) === Number(playerId));
+
+    // Yazisma: her onay kaydinin altindaki mesajlar
+    const idler = liste.map(r => Number(r.id));
+    let mesajlar = [];
+    if (idler.length) {
+      const m = await c.query(
+        `SELECT m.onay_id, m.taraf, m.mesaj, m.at, pl.username
+           FROM beylik_onay_mesaj m JOIN players pl ON pl.id = m.yazan
+          WHERE m.onay_id = ANY($1::int[])
+          ORDER BY m.at`, [idler])
+        .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
+      mesajlar = m.rows;
+    }
+
     return {
       gorev: g, gorevAd: g ? GOREV_AD[g] : null,
       yetkiler: g ? (YETKI[g] || []) : [],
-      bekleyen: liste.map(r => ({ ...r, islemAd: ISLEM_AD[r.islem] || r.islem }))
+      beyMi: g === 'bey',
+      bekleyen: liste.map(r => ({
+        ...r,
+        islemAd: ISLEM_AD[r.islem] || r.islem,
+        yazisma: mesajlar.filter(m => Number(m.onay_id) === Number(r.id))
+      }))
     };
   } finally { c.release(); }
 }
 
 // İşlem isteği: bey ise doğrudan uygulanır, görevli ise onaya düşer
+// Gorevli onerisine not ekler; bey de karar notunu yazar.
+// Ayni onay kaydina bagli mesajlar sohbet gibi listelenir.
+async function mesajYaz(pool, playerId, onayId, metin) {
+  metin = String(metin || '').trim().slice(0, 500);
+  if (!metin) throw new Error('Mesaj boş olamaz');
+  return tx(pool, async c => {
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id, username FROM players WHERE id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+
+    const { rows: [o] } = await c.query(
+      `SELECT * FROM beylik_onay WHERE id=$1 AND beylik_id=$2`,
+      [Number(onayId), p.beylik_id]);
+    if (!o) throw new Error('İşlem bulunamadı');
+
+    const g = await gorevi(c, p.beylik_id, playerId);
+    if (!g) throw new Error('Bu yazışmayı yalnızca görevliler görür');
+    // Gorevli kendi onerisinin, bey kendisine gelen onerin yazismasina yazar.
+    if (g === 'bey') {
+      if (Number(o.isteyen) === Number(playerId))
+        throw new Error('Kendi önerine not yazamazsın');
+    } else if (Number(o.isteyen) !== Number(playerId)) {
+      throw new Error('Bu öneri sana ait değil');
+    }
+
+    const taraf = g === 'bey' ? 'bey' : 'gorevli';
+    await c.query(
+      `INSERT INTO beylik_onay_mesaj (onay_id, yazan, taraf, mesaj)
+       VALUES ($1,$2,$3,$4)`, [o.id, playerId, taraf, metin]);
+
+    // Karsi tarafa bildirim
+    if (taraf === 'gorevli') {
+      const { rows: [t] } = await c.query(
+        `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id])
+        .catch(e => { if (e.code === '42P01') return { rows: [null] }; throw e; });
+      if (t && t.player_id) {
+        await bildirim.ekle(c, { playerId: t.player_id, tur: 'islem',
+          baslik: 'Öneriye not eklendi',
+          mesaj: `${p.username}: ${metin}` });
+      }
+    } else {
+      await bildirim.ekle(c, { playerId: o.isteyen, tur: 'islem',
+        baslik: 'Bey not yazdı',
+        mesaj: `${ISLEM_AD[o.islem] || o.islem}: ${metin}` });
+    }
+
+    return { onayId: Number(o.id), taraf, mesaj: metin };
+  });
+}
+
 async function istek(pool, playerId, islem, veri) {
   islem = String(islem || '');
   if (!ISLEM_AD[islem]) throw new Error('Geçersiz işlem');
@@ -105,17 +246,28 @@ async function istek(pool, playerId, islem, veri) {
         baslik: 'Onay bekleyen işlem',
         mesaj: `${p.username} (${GOREV_AD[y.gorev]}) ${ISLEM_AD[islem]} değişikliği önerdi` });
     }
+    // Gorevlinin notu yazismaya duser: bey ayrintiyi burada okur
+    const not = String((veri && veri.not) || '').trim().slice(0, 500);
+    if (not) {
+      await c.query(
+        `INSERT INTO beylik_onay_mesaj (onay_id, yazan, taraf, mesaj)
+         VALUES ($1,$2,'gorevli',$3)`, [o.id, playerId, not])
+        .catch(e => { if (e.code !== '42P01') throw e; });
+    }
+
     // Beyliğe de duyuru
     await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
       baslik: 'Onay bekliyor',
-      mesaj: `${ISLEM_AD[islem]} için ${p.username} öneri sundu` });
+      mesaj: `${ISLEM_AD[islem]} için ${p.username} öneri sundu${not ? ' · ' + not : ''}` });
 
     return { onayBekliyor: true, onayId: o.id };
   });
 }
 
-// Onayla ya da reddet (yalnızca bey)
-async function karar(pool, playerId, onayId, kabul) {
+// Onayla ya da reddet (yalnızca bey). Sebep notu zorunlu degil ama
+// yazilirsa gorevliye sohbet kutusunda ve bildirimde ulasir.
+async function karar(pool, playerId, onayId, kabul, not) {
+  const sebep = String(not || '').trim().slice(0, 500);
   return tx(pool, async c => {
     const { rows: [p] } = await c.query(
       `SELECT beylik_id, username FROM players WHERE id=$1`, [playerId]);
@@ -127,15 +279,32 @@ async function karar(pool, playerId, onayId, kabul) {
       `SELECT * FROM beylik_onay WHERE id=$1 AND beylik_id=$2 FOR UPDATE`,
       [Number(onayId), p.beylik_id]);
     if (!o) throw new Error('İşlem bulunamadı');
+    // Bey yalnizca kendisine gonderilmis oneriyi karara baglar.
+    if (Number(o.isteyen) === Number(playerId))
+      throw new Error('Kendi önerine karar veremezsin');
     if (o.durum !== 'bekliyor') throw new Error('Bu işlem zaten sonuçlandı');
+
+    // Beyin notu yazismaya duser; kayit alani yoksa sessizce atlanir
+    if (sebep) {
+      await c.query(
+        `INSERT INTO beylik_onay_mesaj (onay_id, yazan, taraf, mesaj)
+         VALUES ($1,$2,'bey',$3)`, [o.id, playerId, sebep])
+        .catch(e => { if (e.code !== '42P01') throw e; });
+      await c.query(
+        `UPDATE beylik_onay SET karar_notu=$1, karar_veren=$2 WHERE id=$3`,
+        [sebep, playerId, o.id])
+        .catch(e => { if (e.code !== '42P01' && e.code !== '42703') throw e; });
+    }
+
+    const ek = sebep ? ` · Bey notu: ${sebep}` : '';
 
     if (!kabul) {
       await c.query(
         `UPDATE beylik_onay SET durum='reddedildi', karar_at=now() WHERE id=$1`, [o.id]);
       await bildirim.ekle(c, { playerId: o.isteyen, tur: 'islem',
         baslik: 'Önerin reddedildi',
-        mesaj: `${ISLEM_AD[o.islem] || o.islem} önerisi bey tarafından reddedildi` });
-      return { reddedildi: true };
+        mesaj: `${ISLEM_AD[o.islem] || o.islem} önerisi bey tarafından reddedildi${ek}` });
+      return { reddedildi: true, not: sebep };
     }
 
     const sonuc = await uygula(c, p.beylik_id, o.islem, o.veri || {});
@@ -143,10 +312,10 @@ async function karar(pool, playerId, onayId, kabul) {
       `UPDATE beylik_onay SET durum='onaylandi', karar_at=now() WHERE id=$1`, [o.id]);
     await bildirim.ekle(c, { playerId: o.isteyen, tur: 'islem',
       baslik: 'Önerin onaylandı',
-      mesaj: `${ISLEM_AD[o.islem] || o.islem}: ${sonuc.ozet}` });
+      mesaj: `${ISLEM_AD[o.islem] || o.islem}: ${sonuc.ozet}${ek}` });
     await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
       baslik: 'İşlem onaylandı', mesaj: `${ISLEM_AD[o.islem] || o.islem}: ${sonuc.ozet}` });
-    return { onaylandi: true, ozet: sonuc.ozet };
+    return { onaylandi: true, ozet: sonuc.ozet, not: sebep };
   });
 }
 
@@ -293,5 +462,6 @@ async function uygula(c, beylikId, islem, veri) {
   throw new Error('Bilinmeyen işlem');
 }
 
-module.exports = { bekleyenler, istek, karar, uygula, gorevi, yetkili,
+module.exports = { bekleyenler, istek, karar, mesajYaz, gorevAta, divanListesi,
+  uygula, gorevi, yetkili,
   YETKI, GOREV_AD, ISLEM_AD };
