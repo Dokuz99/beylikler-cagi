@@ -301,6 +301,16 @@
     <div id="adminDoga"></div>
     <p class="hata" id="hataDoga"></p>
 
+    <h3>Savaş eşyaları (saldırı / savunma katkısı)</h3>
+    <p class="bos">Kılıç, mızrak, kalkan ve zırhın savaşa katkısı. Savaşta bu değerler kullanılır.</p>
+    <div id="adminSilahlar"></div>
+    <p class="hata" id="hataSilah"></p>
+    <h4>Katalogdan yeni eşya ekle</h4>
+    <div class="satir">
+      <select id="silahUrun"></select>
+      <button id="silahEkleBtn">Ekle</button>
+    </div>
+
     <h3>Üretim tarifleri</h3>
     <p class="bos">Malzeme biçimi: {"demir": 2} · "Süre" iş günü cinsindendir.</p>
     <div id="adminTarifler"></div>
@@ -1844,6 +1854,40 @@ async function adminYukle() {
       await adminYukle();
     } catch (e) { $('#hataDoga').textContent = e.message; }
   });
+
+  // Savaş eşyaları: saldırı ve savunma katkısı
+  $('#adminSilahlar').innerHTML = (v.silahlar && v.silahlar.length)
+    ? '<table><tr><th>Eşya</th><th>Tür</th><th>Saldırı</th><th>Savunma</th><th></th></tr>' +
+      v.silahlar.map(x => `<tr>
+        <td>${x.simge || ''} ${x.ad || x.item_id}</td>
+        <td class="bos">${x.tur}</td>
+        <td><input id="ss-${x.item_id}" type="number" min="0" max="500" value="${x.saldiri}" style="width:60px"></td>
+        <td><input id="sv-${x.item_id}" type="number" min="0" max="500" value="${x.savunma}" style="width:60px"></td>
+        <td><button data-silah="${x.item_id}" data-tur="${x.tur}">Kaydet</button></td></tr>`).join('') + '</table>'
+    : '<p class="bos">Savaş eşyası tanımı yok.</p>';
+
+  $$('[data-silah]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.silah;
+    try {
+      await api('/admin/silah', { method: 'POST', body: JSON.stringify({
+        itemId: id, saldiri: $(`#ss-${id}`).value, savunma: $(`#sv-${id}`).value,
+        tur: b.dataset.tur }) });
+      $('#hataSilah').textContent = `${id} kaydedildi.`;
+      await adminYukle();
+    } catch (e) { $('#hataSilah').textContent = e.message; }
+  });
+
+  const su = $('#silahUrun');
+  if (su) su.innerHTML = v.urunler.map(u => `<option value="${u.id}">${u.simge || ''} ${u.ad}</option>`).join('');
+  const seb = $('#silahEkleBtn');
+  if (seb) seb.onclick = async () => {
+    try {
+      await api('/admin/silah/ekle', { method: 'POST',
+        body: JSON.stringify({ itemId: $('#silahUrun').value }) });
+      $('#hataSilah').textContent = 'Eşya savaş listesine eklendi.';
+      await adminYukle();
+    } catch (e) { $('#hataSilah').textContent = e.message; }
+  };
 
   // Üretim tarifleri: malzeme, süre, gereksinimler
   const malzYazi = (m) => Object.entries(m || {}).map(([k, n]) => `${k}×${n}`).join(', ') || '—';

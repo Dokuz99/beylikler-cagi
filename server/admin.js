@@ -68,12 +68,19 @@ async function durum(pool, playerId) {
          FROM uretim_tarifleri t LEFT JOIN items i ON i.id = t.urun_id
         ORDER BY t.meslek, i.ad`);
 
+    // Savaş eşyalarının saldırı/savunma katkısı
+    const { rows: silahlar } = await c.query(
+      `SELECT s.item_id, i.ad, i.simge, s.saldiri, s.savunma, s.tur, s.aciklama
+         FROM savas_silahlari s LEFT JOIN items i ON i.id = s.item_id
+        ORDER BY s.tur, i.ad`)
+      .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
+
     // Ürün kataloğu: yeni tarif eklerken seçilebilsin
     const { rows: urunler } = await c.query(
       `SELECT id, ad, simge, kategori FROM items ORDER BY kategori, ad`);
 
     return { admin: p.admin, ayarlar, oyuncular, beylikler, secimler, log,
-      meslekAyarlar, dogaAyarlar, tarifler, urunler };
+      meslekAyarlar, dogaAyarlar, tarifler, urunler, silahlar };
   } finally { c.release(); }
 }
 
@@ -126,6 +133,38 @@ async function tarifSil(pool, playerId, tarifId) {
     await kaydet(c, playerId, 'tarif-sil', { tarif: Number(tarifId) });
     return { silindi: Number(tarifId) };
   });
+}
+
+
+// Savaş eşyasının saldırı ve savunma katkısını kaydet
+async function silahKaydet(pool, playerId, { itemId, saldiri, savunma, tur, aciklama }) {
+  itemId = String(itemId || '').trim();
+  if (!itemId) throw new Error('Eşya seçilmeli');
+  const s1 = Number(saldiri || 0), s2 = Number(savunma || 0);
+  if (!Number.isInteger(s1) || s1 < 0 || s1 > 500)
+    throw new Error('Saldırı 0-500 arasında olmalı');
+  if (!Number.isInteger(s2) || s2 < 0 || s2 > 500)
+    throw new Error('Savunma 0-500 arasında olmalı');
+  return tx(pool, async c => {
+    await kontrol(c, playerId);
+    const { rows: [it] } = await c.query(`SELECT id FROM items WHERE id=$1`, [itemId]);
+    if (!it) throw new Error('Eşya bulunamadı: ' + itemId);
+    await c.query(
+      `INSERT INTO savas_silahlari (item_id, saldiri, savunma, tur, aciklama, guncellendi)
+       VALUES ($1,$2,$3,$4,$5,now())
+       ON CONFLICT (item_id) DO UPDATE
+         SET saldiri = EXCLUDED.saldiri, savunma = EXCLUDED.savunma,
+             tur = EXCLUDED.tur, aciklama = EXCLUDED.aciklama,
+             guncellendi = now()`,
+      [itemId, s1, s2, String(tur || 'diger').slice(0, 20), String(aciklama || '').slice(0, 120)]);
+    await kaydet(c, playerId, 'silah', { itemId, saldiri: s1, savunma: s2 });
+    return { itemId, saldiri: s1, savunma: s2 };
+  });
+}
+
+// Yeni savaş eşyası tanımı (katalogda olan bir ürün için)
+async function silahEkle(pool, playerId, itemId) {
+  return silahKaydet(pool, playerId, { itemId, saldiri: 0, savunma: 0, tur: 'diger' });
 }
 
 // Oyun ayarı değiştir
@@ -240,4 +279,4 @@ async function gunSonu(pool, playerId) {
 }
 
 module.exports = { durum, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
-  secimIslem, gunSonu, tarifKaydet, tarifSil, adminMi };
+  secimIslem, gunSonu, tarifKaydet, tarifSil, silahKaydet, silahEkle, adminMi };
