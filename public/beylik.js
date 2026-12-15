@@ -78,7 +78,8 @@ async function beylikYukle() {
         await beylikYukle(); await merkezYukle();
       } catch (e) { $('#hataBeylik').textContent = e.message; }
     };
-  } else {
+  } else if (dugme) {
+    // Dugme yoksa (Beylik Merkezi kapali) hicbir sey yapilmaz.
     dugme.hidden = true;
   }
 
