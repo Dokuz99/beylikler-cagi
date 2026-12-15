@@ -14,7 +14,7 @@ const GOREV_AD = {
 // Hangi görev hangi işlemi yapabilir (schema_v58 ile aynı).
 // Bey hiçbir işlemi doğrudan yapmaz: yalnızca gelen talebe onay ya da red verir.
 const YETKI = {
-  defterdar:  ['vergi', 'fiyat'],
+  defterdar:  ['vergi', 'fiyat', 'envanter'],
   sancakbeyi: ['savas', 'nobet'],
   kadi:       ['hukuk'],
   beylerbeyi: ['ilan']
@@ -22,7 +22,8 @@ const YETKI = {
 
 const ISLEM_AD = {
   vergi: 'Vergi oranı', fiyat: 'Fiyat (tarla, ağıl, hayvan)', ilan: 'Beylik ilanı',
-  savas: 'Savaş kararı', nobet: 'Nöbetçi ilanı', hukuk: 'Hukuk / şikayet'
+  savas: 'Savaş kararı', nobet: 'Nöbetçi ilanı', hukuk: 'Hukuk / şikayet',
+  envanter: 'Beylik envanteri satışı'
 };
 
 // Oyuncunun bu beyliğe ait görevi (Bey ise 'bey' döner)

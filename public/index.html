@@ -1778,7 +1778,13 @@ function gorevPanelKur(v) {
       + ((v.madenler || []).map(m => `<option value="${m.kod}">${m.simge} ${m.ad}</option>`).join('')
          || '<option value="">beyliğin madeni yok</option>')
       + '</select> <input id="gv-ucret" type="number" min="0" value="100" style="width:80px" placeholder="Ücret">'
-      + ' <input id="gv-kontenjan" type="number" min="1" value="1" style="width:60px" placeholder="Kişi">'
+      + ' <input id="gv-kontenjan" type="number" min="1" value="1" style="width:60px" placeholder="Kişi">',
+    envanter: () => '<b>Ürün:</b> <select id="gv-item">'
+      + ((v.beylikEnvanter || []).map(a =>
+          `<option value="${a.item_id}">${a.simge || ''} ${a.ad} (${a.qty})</option>`).join('')
+         || '<option value="">beylik deposu boş</option>')
+      + '</select> <input id="gv-sadet" type="number" min="1" value="1" style="width:60px" placeholder="Adet">'
+      + ' <input id="gv-sfiyat" type="number" min="1" value="10" style="width:70px" placeholder="Fiyat"> akçe'
   };
 
   $('#gorevIslemler').innerHTML = yetkiler.length
@@ -1801,6 +1807,8 @@ function gorevPanelKur(v) {
     if (islem === 'hukuk') veri = { konu: deger('gv-konu'), karar: deger('gv-karar') };
     if (islem === 'ilan') veri = { urunId: deger('gv-urun'), ucret: Number(deger('gv-ucret')),
       kontenjan: Number(deger('gv-kontenjan')) };
+    if (islem === 'envanter') veri = { itemId: deger('gv-item'),
+      adet: Number(deger('gv-sadet')), fiyat: Number(deger('gv-sfiyat')) };
     veri.not = deger('gv-not-' + islem) || '';
     try {
       await api('/onay/istek', { method: 'POST', body: JSON.stringify({ islem, veri }) });
@@ -1873,7 +1881,8 @@ function onayOzet(veri) {
     return `${v.alan} = ${v.deger}`;
   if (v.alan !== undefined) return `${v.alan}: ${v.deger ? 'açılsın' : 'kapansın'}`;
   if (v.urunId !== undefined) return `${v.urunId} ilanı · ${v.ucret} akçe · ${v.kontenjan} kişi`;
-  if (v.itemId !== undefined) return `${v.adet} ${v.itemId} · ${v.fiyat} akçe`;
+  if (v.itemId !== undefined)
+    return `${v.adet} adet ${v.itemId} · ${v.fiyat} akçe (beylik envanteri)`;
   return JSON.stringify(v);
 }
 
