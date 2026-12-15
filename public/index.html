@@ -1786,6 +1786,12 @@ $('#formGrupKur').onsubmit = async (e) => {
 };
 
 // --- ADMIN PANELİ -----------------------------------------------------------
+// Görev adları: panelin her bölümü aynı sözlüğü kullanır.
+// Tanım, kullanıldığı satırların ÜSTÜNDE olmalı; yoksa
+// "Cannot access before initialization" hatası çıkar.
+const gAd = { bey: 'Bey', sancakbeyi: 'Sancakbeyi', kadi: 'Kadı',
+  beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar' };
+
 async function adminYukle() {
   let v;
   try {
@@ -1932,8 +1938,6 @@ async function adminYukle() {
   });
 
   // Divan görevleri: kim hangi görevi tutuyor
-  const gAd = { bey: 'Bey', sancakbeyi: 'Sancakbeyi', kadi: 'Kadı',
-    beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar' };
   $('#adminDivan').innerHTML = (v.divan && v.divan.length)
     ? '<table><tr><th>Beylik</th><th>Görev</th><th>Oyuncu</th><th>Kaynak</th></tr>' +
       v.divan.map(d => `<tr><td>${d.beylik_ad}</td><td>${gAd[d.gorev] || d.gorev}</td>
