@@ -1,6 +1,6 @@
--- BEYLİKLER ÇAĞI - Beylik envanterinde temel ihtiyaçlar açılışta 50 adet
--- Her beyliğin deposunda bulunması gereken temel ürünler vardır.
--- Eksik olanlar 50 adete tamamlanır; fazlası varsa dokunulmaz.
+-- BEYLİKLER ÇAĞI - Beylik envanteri: açılışta temel ihtiyaçlar 50 adet
+-- Ürün yoksa 50 adet eklenir. Eksildiğinde geri gelmez; bu yalnızca
+-- oyunun başlangıç stoğudur.
 
 INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
  ('ekmek', 'Ekmek',  '🍞', 'yiyecek', 1),
@@ -13,7 +13,9 @@ INSERT INTO items (id, ad, simge, kategori, agirlik) VALUES
  ('balta', 'Demir Balta', '🪓', 'alet', 2),
  ('olta',  'Olta',   '🎣', 'alet', 1),
  ('bicak', 'Bıçak',  '🔪', 'alet', 1),
- ('kova',  'Kova',   '🪣', 'alet', 1)
+ ('kova',  'Kova',   '🪣', 'alet', 1),
+ ('kereste','Kereste','🪵', 'hammadde', 3),
+ ('odun',   'Odun',   '🪵', 'hammadde', 3)
 ON CONFLICT (id) DO NOTHING;
 
 -- Her beyliğe temel ürünlerden 50 adet koy (yoksa ekle, azsa 50'ye tamamla)
@@ -22,15 +24,14 @@ SELECT b.id, v.item_id, 50
   FROM beyliks b
   CROSS JOIN (VALUES
     ('ekmek'), ('misir'), ('sebze'), ('balik'), ('sut'), ('et'),
-    ('kazma'), ('balta'), ('olta'), ('bicak'), ('kova')) AS v(item_id)
+    ('kazma'), ('balta'), ('olta'), ('bicak'), ('kova'),
+    ('kereste'), ('odun')) AS v(item_id)
  WHERE NOT EXISTS (
    SELECT 1 FROM beylik_envanter be
     WHERE be.beylik_id = b.id AND be.item_id = v.item_id);
 
-UPDATE beylik_envanter SET qty = 50
- WHERE item_id IN ('ekmek','misir','sebze','balik','sut','et',
-                   'kazma','balta','olta','bicak','kova')
-   AND qty < 50;
+-- NOT: Eksilen ürünler geri gelmez. Bu yalnızca açılıştaki başlangıç stoğudur;
+-- beylik sonrasında kendi üretimi ve alışverişiyle idare eder.
 
 DO $$
 DECLARE n INT; b INT;

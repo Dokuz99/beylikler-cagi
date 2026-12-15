@@ -295,6 +295,12 @@
     <div id="adminMeslekler"></div>
     <p class="hata" id="hataMeslekAyari"></p>
 
+    <h3>Doğa ayarları (balık ve maden rezervi)</h3>
+    <p class="bos">Balık ve maden rezervi buradan ayarlanır. Eşikler noktanın rengidir:
+      yeşil bol, sarı azalıyor, kırmızı tükeniyor.</p>
+    <div id="adminDoga"></div>
+    <p class="hata" id="hataDoga"></p>
+
     <h3>Üretim tarifleri</h3>
     <p class="bos">Malzeme biçimi: {"demir": 2} · "Süre" iş günü cinsindendir.</p>
     <div id="adminTarifler"></div>
@@ -798,8 +804,14 @@ async function envanterYukle() {
 async function dogaYukle() {
   const v = await api('/doga');
   $('#dogaYer').textContent = v.beylik + (v.kendi_beyligim ? ' (kendi beyliğin)' : '');
-  $('#dogaBilgi').textContent =
-    `Deniz: ${v.deniz ? 'var' : 'yok'} · Orman: ${v.orman ? 'var' : 'yok'} · Baltan: ${v.balta} · Kazman: ${v.kazma}`;
+  $('#dogaBilgi').innerHTML =
+    `Deniz: ${v.deniz ? 'var' : 'yok'} · Orman: ${v.orman ? 'var' : 'yok'}`
+    + ` · Baltan: ${v.balta} · Kazman: ${v.kazma}`
+    + (v.balikRenk
+      ? ` · Balık: <span class="rezerv ${v.balikRenk}" title="${
+          v.balikRenk === 'yesil' ? 'Denizde balık bol'
+          : v.balikRenk === 'sari' ? 'Balık azalıyor' : 'Balık tükeniyor'}"></span>`
+      : '');
   if (v.yolda) {
     $('#hataDoga').textContent = 'Yoldasın; seyahat bitmeden iş yapamazsın.';
   } else {
@@ -810,6 +822,10 @@ async function dogaYukle() {
   // Karasu'da balık, Yeşilova'da odun; diğer beyliğin düğmesi hiç çıkmaz.
   const balikBtn = $('#balikBtn'), odunBtn = $('#odunBtn');
   balikBtn.hidden = !v.deniz;
+  if (v.deniz && v.balikTukendi) {
+    balikBtn.disabled = true;
+    balikBtn.textContent = 'Balık tut (deniz tükendi)';
+  }
   odunBtn.hidden = !v.orman;
   if (!v.deniz && !v.orman && !v.madenler.length) {
     $('#dogaCalisma').innerHTML = '<p class="bos">Bu beyliğin doğal kaynağı yok; burada yapabileceğin bir doğa işi bulunmuyor.</p>';
@@ -1798,6 +1814,35 @@ async function adminYukle() {
       $('#hataMeslekAyari').textContent = `${b.dataset.may} kaydedildi.`;
       await adminYukle();
     } catch (e) { $('#hataMeslekAyari').textContent = e.message; }
+  });
+
+  // Doğa ayarları: balık ve maden rezervi
+  const dAd = {
+    balik_rezerv_yesil: 'Balık · yeşil eşiği', balik_rezerv_sari: 'Balık · sarı eşiği',
+    balik_tukenme_orani: 'Balık · bir işte çekilen %', balik_kendine_gelme: 'Balık · kendine gelme %',
+    balik_olta_min: 'Balık · olta en az', balik_olta_max: 'Balık · olta en çok',
+    balik_sandal_min: 'Balık · sandal en az', balik_sandal_max: 'Balık · sandal en çok',
+    maden_rezerv_yesil: 'Maden · yeşil eşiği', maden_rezerv_sari: 'Maden · sarı eşiği',
+    maden_tukenme_orani: 'Maden · bir işte çekilen %', maden_verim_min: 'Maden · en az ürün',
+    maden_verim_max: 'Maden · en çok ürün', maden_yan_urun_oran: 'Maden · yan ürün oranı'
+  };
+  $('#adminDoga').innerHTML = (v.dogaAyarlar && v.dogaAyarlar.length)
+    ? '<table><tr><th>Ayar</th><th>Değer</th><th>Ne işe yarar</th><th></th></tr>' +
+      v.dogaAyarlar.map(a => `<tr>
+        <td>${dAd[a.key] || a.key}<br><span class="bos">${a.key}</span></td>
+        <td><input id="dag-${a.key}" value="${meslekYazi(a.value)}" style="width:80px"></td>
+        <td class="bos">${a.note || ''}</td>
+        <td><button data-daga="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>'
+    : '<p class="bos">Doğa ayarı bulunamadı.</p>';
+
+  $$('[data-daga]').forEach(b => b.onclick = async () => {
+    try {
+      const deger = $(`#dag-${b.dataset.daga}`).value;
+      await api('/admin/ayar', { method: 'POST',
+        body: JSON.stringify({ key: b.dataset.daga, deger }) });
+      $('#hataDoga').textContent = `${b.dataset.daga} kaydedildi.`;
+      await adminYukle();
+    } catch (e) { $('#hataDoga').textContent = e.message; }
   });
 
   // Üretim tarifleri: malzeme, süre, gereksinimler

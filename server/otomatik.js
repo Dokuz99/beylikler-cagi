@@ -139,15 +139,29 @@ async function dogaBitir(c, cal) {
     cikti = sayi(duz(await ayar(c, 'odun_cikti', 5)));
     await inv.ekle(c, cal.player_id, 'kereste', cikti);
   } else {
-    if (cal.tip === 'balik_sandal') {
-      const enAz = sayi(duz(await ayar(c, 'balik_sandal_min', 4)));
-      const enCok = sayi(duz(await ayar(c, 'balik_sandal_max', 5)));
-      cikti = enAz + Math.floor(Math.random() * Math.max(1, enCok - enAz + 1));
-    } else {
-      const enAz = sayi(duz(await ayar(c, 'balik_olta_min', 1)));
-      const enCok = sayi(duz(await ayar(c, 'balik_olta_max', 2)));
-      cikti = enAz + Math.floor(Math.random() * Math.max(1, enCok - enAz + 1));
+    const sandalli = cal.tip === 'balik_sandal';
+    const enAz = sayi(duz(await ayar(c, sandalli ? 'balik_sandal_min' : 'balik_olta_min',
+      sandalli ? 4 : 1)));
+    const enCok = sayi(duz(await ayar(c, sandalli ? 'balik_sandal_max' : 'balik_olta_max',
+      sandalli ? 5 : 2)));
+    // Balık rezervi: miktar rezerve göre düşer, rezervden pay çekilir
+    const { rows: [bk] } = await c.query(
+      `SELECT id, rezerv, rezerv_max FROM kaynaklar
+        WHERE beylik_id=$1 AND tip='balik' FOR UPDATE`,
+      [yer.yer]).catch(e => { if (e.code !== '42703') throw e; return { rows: [] }; });
+    let ustSinir = enCok;
+    if (bk && Number(bk.rezerv_max || 0) > 0) {
+      const oran = Math.max(0, Math.min(100,
+        (Number(bk.rezerv) / Number(bk.rezerv_max)) * 100));
+      const carpan = oran >= 60 ? 1 : oran >= 25 ? 0.75 : 0.5;
+      ustSinir = Math.max(enAz, Math.round(enCok * carpan));
+      const cekimOran = sayi(duz(await ayar(c, 'balik_tukenme_orani', 10)));
+      const cekim = Math.min(Number(bk.rezerv),
+        Math.max(1, Math.round(Number(bk.rezerv_max) * cekimOran / 100)));
+      await c.query(`UPDATE kaynaklar SET rezerv = GREATEST(0, rezerv - $2),
+                            tukendi = (rezerv - $2 <= 0) WHERE id=$1`, [bk.id, cekim]);
     }
+    cikti = enAz + Math.floor(Math.random() * Math.max(1, ustSinir - enAz + 1));
     await inv.ekle(c, cal.player_id, 'balik', cikti);
   }
 

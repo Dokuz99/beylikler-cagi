@@ -57,6 +57,10 @@ async function durum(pool, playerId) {
     // Meslek şartları: game_config içindeki meslek_* anahtarları
     const meslekAyarlar = ayarlar.filter(a => String(a.key).startsWith('meslek_'));
 
+    // Doğa ayarları: balık ve maden rezervi (admin panelinden düzenlenir)
+    const dogaAyarlar = ayarlar.filter(a =>
+      String(a.key).startsWith('balik_') || String(a.key).startsWith('maden_'));
+
     // Üretim tarifleri: malzeme, süre ve gereksinimler
     const { rows: tarifler } = await c.query(
       `SELECT t.id, t.meslek, t.urun_id, i.ad AS urun_ad, i.simge,
@@ -69,7 +73,7 @@ async function durum(pool, playerId) {
       `SELECT id, ad, simge, kategori FROM items ORDER BY kategori, ad`);
 
     return { admin: p.admin, ayarlar, oyuncular, beylikler, secimler, log,
-      meslekAyarlar, tarifler, urunler };
+      meslekAyarlar, dogaAyarlar, tarifler, urunler };
   } finally { c.release(); }
 }
 

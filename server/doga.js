@@ -71,6 +71,22 @@ async function durum(pool, playerId) {
       delete m.rezerv; delete m.rezerv_max;   // sayı oyuncuya gitmez
     }
 
+    // Balık rezervi: sayı gösterilmez, yalnızca renkli nokta
+    const bEsikYesil = sayi(duz(await ayar(c, 'balik_rezerv_yesil', 60)));
+    const bEsikSari = sayi(duz(await ayar(c, 'balik_rezerv_sari', 25)));
+    const { rows: [balikKaynak] } = await c.query(
+      `SELECT id, rezerv, rezerv_max FROM kaynaklar
+        WHERE beylik_id=$1 AND tip='balik' LIMIT 1`, [p.yer_id])
+      .catch(e => { if (e.code === '42703') return { rows: [] }; throw e; });
+    let balikRenk = null, balikTukendi = false;
+    if (balikKaynak) {
+      const rez = Number(balikKaynak.rezerv || 0);
+      const max = Number(balikKaynak.rezerv_max || 0) || 1;
+      const oran = Math.max(0, Math.min(100, (rez / max) * 100));
+      balikRenk = oran >= bEsikYesil ? 'yesil' : oran >= bEsikSari ? 'sari' : 'kirmizi';
+      balikTukendi = rez <= 0;
+    }
+
     return {
       beylik: p.bulundugu_ad,
       beylik_id: p.yer_id,
@@ -87,6 +103,8 @@ async function durum(pool, playerId) {
       kazma: kazma ? Number(kazma.qty) : 0,
       olta: olta ? Number(olta.qty) : 0,
       madenler,
+      balikRenk,
+      balikTukendi,
       izin: { balik: p.kiyi, odun: p.orman, maden: madenler.length > 0 }
     };
   } finally { c.release(); }
@@ -105,6 +123,14 @@ async function basla(pool, playerId, tip, urunId) {
 
     if (tip === 'balik' && !p.kiyi)
       throw new Error(`Bu beyliğin (${p.bulundugu_ad}) deniz kıyısı yok. Balık yalnızca Karasu Beyliği'nde tutulur.`);
+    // Balık rezervi tükendiyse tutulamaz
+    if (tip === 'balik') {
+      const { rows: [bk] } = await c.query(
+        `SELECT rezerv FROM kaynaklar WHERE beylik_id=$1 AND tip='balik' FOR UPDATE`,
+        [p.yer_id]).catch(e => { if (e.code === '42703') return { rows: [] }; throw e; });
+      if (bk && Number(bk.rezerv || 0) <= 0)
+        throw new Error('Denizde balık kalmadı; kendine gelmesini beklemelisin.');
+    }
     if (tip === 'odun' && !p.orman)
       throw new Error(`Bu beyliğin (${p.bulundugu_ad}) ormanı yok. Odun yalnızca Yeşilova Beyliği'nde kesilir.`);
 
@@ -222,16 +248,33 @@ async function topla(pool, playerId, calismaId) {
       }
     } else if (cal.tip === 'odun') {
       cikti = sayi(duz(await ayar(c, 'odun_cikti', 5)));
-    } else if (cal.tip === 'balik_sandal') {
-      // Sandalla çıkıldı: 4-5 balık
-      const enAz = sayi(duz(await ayar(c, 'balik_sandal_min', 4)));
-      const enCok = sayi(duz(await ayar(c, 'balik_sandal_max', 5)));
-      cikti = enAz + Math.floor(Math.random() * Math.max(1, enCok - enAz + 1));
-    } else {
-      // Olta ile: 1-2 balık
-      const enAz = sayi(duz(await ayar(c, 'balik_olta_min', 1)));
-      const enCok = sayi(duz(await ayar(c, 'balik_olta_max', 2)));
-      cikti = enAz + Math.floor(Math.random() * Math.max(1, enCok - enAz + 1));
+    } else if (cal.tip === 'balik_sandal' || cal.tip === 'balik') {
+      const sandalli = cal.tip === 'balik_sandal';
+      // Sandalla 4-5, oltayla 1-2 balık
+      const enAz = sayi(duz(await ayar(c, sandalli ? 'balik_sandal_min' : 'balik_olta_min',
+        sandalli ? 4 : 1)));
+      const enCok = sayi(duz(await ayar(c, sandalli ? 'balik_sandal_max' : 'balik_olta_max',
+        sandalli ? 5 : 2)));
+      // Balık rezervi azaldıkça çıkan miktar da düşer
+      const { rows: [bk] } = await c.query(
+        `SELECT id, rezerv, rezerv_max FROM kaynaklar
+          WHERE beylik_id=$1 AND tip='balik' FOR UPDATE`,
+        [yer.yer]).catch(e => { if (e.code !== '42703') throw e; return { rows: [] }; });
+      let ustSinir = enCok;
+      if (bk && Number(bk.rezerv_max || 0) > 0) {
+        const oran = Math.max(0, Math.min(100,
+          (Number(bk.rezerv) / Number(bk.rezerv_max)) * 100));
+        // Yeşil: tam bant · sarı: 3/4 · kırmızı: yarı
+        const carpan = oran >= 60 ? 1 : oran >= 25 ? 0.75 : 0.5;
+        ustSinir = Math.max(enAz, Math.round(enCok * carpan));
+        // Rezervden çek: bir işte en çok belirlenen oran kadar
+        const cekimOran = sayi(duz(await ayar(c, 'balik_tukenme_orani', 10)));
+        const cekim = Math.min(Number(bk.rezerv),
+          Math.max(1, Math.round(Number(bk.rezerv_max) * cekimOran / 100)));
+        await c.query(`UPDATE kaynaklar SET rezerv = GREATEST(0, rezerv - $2),
+                              tukendi = (rezerv - $2 <= 0) WHERE id=$1`, [bk.id, cekim]);
+      }
+      cikti = enAz + Math.floor(Math.random() * Math.max(1, ustSinir - enAz + 1));
     }
 
     let nereye;

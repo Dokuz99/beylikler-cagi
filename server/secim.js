@@ -290,16 +290,54 @@ async function sonuclandir(c, s) {
   }
   // Bey (grup lideri) tahta oturur
   const bey = uyeler.find(u => u.gorev === 'bey') || uyeler[0];
+
+  // Önceki bey kimdi? Aynı kişi yeniden seçilmediyse beylikten atılır.
+  const { rows: [eskiTaht] } = await c.query(
+    `SELECT player_id FROM taht WHERE beylik_id=$1`, [s.beylik_id]);
+  const eskiBey = eskiTaht ? Number(eskiTaht.player_id) : null;
+
   await c.query(
     `INSERT INTO taht (beylik_id, player_id) VALUES ($1,$2)
      ON CONFLICT (beylik_id) DO UPDATE SET player_id=EXCLUDED.player_id, oturdu=now()`,
     [s.beylik_id, bey.player_id]);
+
+  // Eski bey yeniden seçilmediyse: divan görevi kapanır, tahttan düşer ve
+  // beyliğinden çıkarılır. Yeni bey tahta oturur.
+  let kovulan = null;
+  if (eskiBey && eskiBey !== Number(bey.player_id)) {
+    const { rows: [eskiKisi] } = await c.query(
+      `SELECT username, beylik_id FROM players WHERE id=$1`, [eskiBey]);
+    if (eskiKisi) {
+      // Bey olarak kaldığı yerden çıkarılır; divan görevleri kapanır
+      await c.query(
+        `UPDATE offices SET aktif=FALSE WHERE beylik_id=$1 AND player_id=$2`,
+        [s.beylik_id, eskiBey]).catch(e => { if (e.code !== '42P01') throw e; });
+
+      // Başka beyliğe geçer: en küçük id'li farklı beyliğe yerleştirilir
+      const { rows: [yeniYer] } = await c.query(
+        `SELECT id, ad FROM beyliks WHERE id <> $1 ORDER BY id LIMIT 1`, [s.beylik_id]);
+      if (yeniYer) {
+        await c.query(
+          `UPDATE players SET beylik_id=$2, bulundugu_beylik=$2 WHERE id=$1`,
+          [eskiBey, yeniYer.id]);
+        await c.query(
+          `DELETE FROM taht WHERE beylik_id=$1 AND player_id=$2`,
+          [s.beylik_id, eskiBey]).catch(e => { if (e.code !== '42P01') throw e; });
+        kovulan = { username: eskiKisi.username, yeniBeylik: yeniYer.ad };
+        await bildirim.ekle(c, { playerId: eskiBey, tur: 'islem',
+          baslik: 'Beyliğinden çıkarıldın',
+          mesaj: `Seçimi kaybettin; ${yeniYer.ad} Beyliği'ne gönderildin` });
+      }
+    }
+  }
   await c.query(`UPDATE secimler SET durum='bitti', kazanan_grup=$1 WHERE id=$2`,
     [kazanan.id, s.id]);
   await bildirim.ekle(c, { beylikId: s.beylik_id, tur: 'beylik',
     baslik: 'Seçim sonuçlandı',
-    mesaj: `${kazanan.ad} kazandı (${kazanan.oy} oy). Bey: ${bey.username}` });
-  return { kazanan: kazanan.ad, oy: Number(kazanan.oy), bey: bey.username, divan: uyeler };
+    mesaj: `${kazanan.ad} kazandı (${kazanan.oy} oy). Bey: ${bey.username}`
+      + (kovulan ? ` · Önceki bey ${kovulan.username} beyliğinden çıkarıldı` : '') });
+  return { kazanan: kazanan.ad, oy: Number(kazanan.oy), bey: bey.username,
+    divan: uyeler, kovulan };
 }
 
 // Gün sonu: süresi geçen seçimleri ilerlet
