@@ -338,6 +338,23 @@
       <button id="tarifKaydet">Kaydet</button>
     </div>
 
+    <h3>Divan görevleri</h3>
+    <p class="bos">Her görev tek kişiye verilir. Bey görevi verilirse o kişi tahta da oturur.</p>
+    <div id="adminDivan"></div>
+    <p class="hata" id="hataDivan"></p>
+    <h4>Görev ver</h4>
+    <div class="satir">
+      <select id="gorevOyuncu"></select>
+      <select id="gorevTuru">
+        <option value="bey">Bey</option>
+        <option value="sancakbeyi">Sancakbeyi</option>
+        <option value="kadi">Kadı</option>
+        <option value="beylerbeyi">Beylerbeyi</option>
+        <option value="defterdar">Defterdar</option>
+      </select>
+      <button id="gorevVerBtn">Görevi ver</button>
+    </div>
+
     <h3>Seçimler</h3>
     <div id="adminSecimler"></div>
 
@@ -1085,22 +1102,36 @@ async function ilanYukle() {
   const v = await api('/ilanlar');
   const { player: ben } = await api('/ben');
   $('#ilanYer').textContent = v.yer ? v.yer.ad : '';
-  $('#ilanListe').innerHTML = '<h3>Bu beyliğin ilanları</h3>' + (v.ilanlar.length
-    ? '<table><tr><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>' +
-      v.ilanlar.map(i => `<tr>
-        <td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
-        <td>${i.ucret} akçe</td>
-        <td>${i.dolu} / ${i.kontenjan}</td>
-        <td>${ilanVerenYazi(i)}</td>
-        <td><button data-gir="${i.id}">İşe gir</button>${ben.id === i.veren_id
-            ? ` <button data-kaldir="${i.id}" class="sil">İlanı kaldır</button>` : ''}</td></tr>`).join('') + '</table>'
+  // Beylik ve oyuncu ilanları aynı listede, alt alta. Beylik ilanı işaretli.
+  const beylikIlani = v.ilanlar.filter(i => i.kaynak === 'beylik');
+  const oyuncuIlani = v.ilanlar.filter(i => i.kaynak !== 'beylik');
+  const satirYaz = (i, kendiBeyligimMi) => `<tr>
+      <td>${i.kaynak === 'beylik' ? '<span class="beylikIlan">🏛️ Beylik</span>' : ''}</td>
+      <td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
+      <td>${i.ucret} akçe</td>
+      <td>${i.dolu} / ${i.kontenjan}</td>
+      <td>${ilanVerenYazi(i)}</td>
+      <td>${kendiBeyligimMi ? `<button data-gir="${i.id}">İşe gir</button>` : ''}${ben.id === i.veren_id
+          ? ` <button data-kaldir="${i.id}" class="sil">İlanı kaldır</button>` : ''}</td></tr>`;
+
+  $('#ilanListe').innerHTML = (beylikIlani.length || oyuncuIlani.length)
+    ? '<h3>Beylik ilanları</h3>'
+      + (beylikIlani.length
+        ? '<table><tr><th></th><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>'
+          + beylikIlani.map(i => satirYaz(i, true)).join('') + '</table>'
+        : '<p class="bos">Beylik ilanı yok.</p>')
+      + '<h3>Oyuncu ilanları</h3>'
+      + (oyuncuIlani.length
+        ? '<table><tr><th></th><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>'
+          + oyuncuIlani.map(i => satirYaz(i, true)).join('') + '</table>'
+        : '<p class="bos">Oyuncu ilanı yok.</p>')
     : '<p class="bos">Bu beyliğin açık ilanı yok.</p>');
 
   // Kendi beyliğinin ilanları: bilgi olarak görünür, çalışmak için oraya gitmek gerekir
   $('#uzakIlanlar').innerHTML = (v.uzaktaki && v.uzaktaki.length)
     ? '<h3>Kendi beyliğinin ilanları (orada değilsin)</h3><p class="bos">Bu ilanlarda çalışmak için ' +
-      'kendi beyliğine seyahat etmelisin.</p><table><tr><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>' +
-      v.uzaktaki.map(i => `<tr><td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
+      'kendi beyliğine seyahat etmelisin.</p><table><tr><th></th><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>' +
+      v.uzaktaki.map(i => `<tr><td>${i.kaynak === 'beylik' ? '<span class="beylikIlan">🏛️ Beylik</span>' : ''}</td><td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
         <td>${i.ucret} akçe</td><td>${i.dolu} / ${i.kontenjan}</td>
         <td>${ilanVerenYazi(i)}</td>
         <td>${ben.id === i.veren_id
@@ -1882,6 +1913,29 @@ async function adminYukle() {
       await adminYukle();
     } catch (e) { $('#hataMeslekAyari').textContent = e.message; }
   });
+
+  // Divan görevleri: kim hangi görevi tutuyor
+  const gAd = { bey: 'Bey', sancakbeyi: 'Sancakbeyi', kadi: 'Kadı',
+    beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar' };
+  $('#adminDivan').innerHTML = (v.divan && v.divan.length)
+    ? '<table><tr><th>Beylik</th><th>Görev</th><th>Oyuncu</th><th>Kaynak</th></tr>' +
+      v.divan.map(d => `<tr><td>${d.beylik_ad}</td><td>${gAd[d.gorev] || d.gorev}</td>
+        <td>${d.username}</td><td class="bos">${d.kaynak === 'admin' ? 'yönetici atadı' : 'seçim'}</td></tr>`).join('')
+      + '</table>'
+    : '<p class="bos">Divan görevi verilmemiş.</p>';
+
+  const go = $('#gorevOyuncu');
+  if (go) go.innerHTML = v.oyuncular.map(o =>
+    `<option value="${o.id}">${o.username} — ${o.beylik}</option>`).join('');
+  const gvb = $('#gorevVerBtn');
+  if (gvb) gvb.onclick = async () => {
+    try {
+      const out = await api('/admin/gorev', { method: 'POST', body: JSON.stringify({
+        hedef: Number($('#gorevOyuncu').value), gorev: $('#gorevTuru').value }) });
+      $('#hataDivan').textContent = `${out.hedef} kişisine ${gAd[out.gorev] || out.gorev} görevi verildi.`;
+      await adminYukle();
+    } catch (e) { $('#hataDivan').textContent = e.message; }
+  };
 
   // Doğa ayarları: balık ve maden rezervi
   const dAd = {

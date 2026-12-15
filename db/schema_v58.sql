@@ -63,3 +63,13 @@ BEGIN
   SELECT COUNT(*) INTO y FROM gorev_yetkileri;
   RAISE NOTICE 'schema_v58: görev yetkileri ve onay sistemi hazır — yetki=%', y;
 END $$;
+
+-- Aynı beylikte aynı görev birden fazla kişide olamaz:
+-- yalnızca aktif görevler için tek kayıt kuralı.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_offices_gorev_tek
+  ON offices (beylik_id, gorev) WHERE aktif = TRUE;
+
+-- Adminin elle görev ataması için: kim kime hangi görevi verdi
+ALTER TABLE offices ADD COLUMN IF NOT EXISTS veren_id INT REFERENCES players(id) ON DELETE SET NULL;
+ALTER TABLE offices ADD COLUMN IF NOT EXISTS kaynak TEXT NOT NULL DEFAULT 'secim';
+-- kaynak: 'secim' (seçimden geldi) | 'admin' (yönetici atadı)

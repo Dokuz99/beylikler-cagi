@@ -213,18 +213,24 @@ async function uygula(c, beylikId, islem, veri) {
     if (Number(b.hazine) < toplam)
       throw new Error(`Beyliğin kasasında ${b.hazine} akçe var, ${toplam} gerekiyor`);
 
-    // Nöbetçi ilanı: beyliğin ilanı olarak açılır, süresi 1 iş günü
-    const { rows: [i] } = await c.query(
-      `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan, aktif)
-       VALUES ($1,'odun','kereste','balta',$2,$3,TRUE) RETURNING id`,
-      [beylikId, ucret, kisi]).catch(async () => {
-        // eski şemada tip kısıtı farklı olabilir: nobet tipiyle dene
-        const { rows: [x] } = await c.query(
-          `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan, aktif)
-           VALUES ($1,'maden','demir','kazma',$2,$3,TRUE) RETURNING id`,
-          [beylikId, ucret, kisi]);
-        return { rows: [x] };
-      });
+    // Nöbetçi ilanı: beylik ilanıdır (veren_id boş kalır, listede 🏛️ Beylik görünür)
+    let i;
+    try {
+      const r = await c.query(
+        `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan,
+                              veren_id, is_turu, aktif)
+         VALUES ($1,'nobet','kereste','bicak',$2,$3,NULL,'nobet',TRUE) RETURNING id`,
+        [beylikId, ucret, kisi]);
+      i = r.rows[0];
+    } catch (e) {
+      // Eski şemada tip kısıtı farklıdır: mevcut tiplerden biriyle aç
+      const r = await c.query(
+        `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan,
+                              veren_id, is_turu, aktif)
+         VALUES ($1,'maden','demir','kazma',$2,$3,NULL,'nobet',TRUE) RETURNING id`,
+        [beylikId, ucret, kisi]);
+      i = r.rows[0];
+    }
 
     await c.query(`UPDATE beyliks SET hazine = hazine - $1 WHERE id=$2`, [toplam, beylikId]);
     await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Nöbetçi ilanı',

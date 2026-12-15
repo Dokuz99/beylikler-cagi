@@ -282,8 +282,14 @@ async function sonuclandir(c, s) {
        JOIN players pl ON pl.id=u.player_id
       WHERE u.grup_id=$1 ORDER BY u.id`, [kazanan.id]);
 
+  // Önce beylikteki bütün divan görevleri kapatılır: her görev tek kişiye verilir
   await c.query(`UPDATE offices SET aktif=FALSE WHERE beylik_id=$1`, [s.beylik_id]);
+
+  // Aynı görev iki kişiye düşmesin: görev bazında tek kayıt açılır
+  const verilenler = new Set();
   for (const u of uyeler) {
+    if (verilenler.has(u.gorev)) continue;
+    verilenler.add(u.gorev);
     await c.query(
       `INSERT INTO offices (beylik_id, player_id, gorev, secim_id, aktif)
        VALUES ($1,$2,$3,$4,TRUE)`, [s.beylik_id, u.player_id, u.gorev, s.id]);

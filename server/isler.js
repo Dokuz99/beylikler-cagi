@@ -172,6 +172,7 @@ async function ilanlar(pool, playerId) {
     const SORGU = `SELECT i.id, i.tip, i.urun_id, i.arac_id, i.ucret, i.kontenjan, i.dolu,
               i.created_at,
               i.veren_id, i.tarla_id, i.agil_id, i.is_turu, i.hedef_urun,
+              CASE WHEN i.veren_id IS NULL THEN 'beylik' ELSE 'oyuncu' END AS kaynak,
               u.ad AS urun_ad, u.simge AS urun_simge,
               hu.ad AS hedef_ad, hu.simge AS hedef_simge,
               v.username AS veren,

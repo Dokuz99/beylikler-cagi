@@ -75,12 +75,22 @@ async function durum(pool, playerId) {
         ORDER BY s.tur, i.ad`)
       .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
 
+    // Divan görevleri: kim hangi görevi tutuyor
+    const { rows: divan } = await c.query(
+      `SELECT o.id, o.beylik_id, o.player_id, o.gorev, o.kaynak,
+              pl.username, b.ad AS beylik_ad
+         FROM offices o
+         JOIN players pl ON pl.id = o.player_id
+         JOIN beyliks b ON b.id = o.beylik_id
+        WHERE o.aktif = TRUE ORDER BY o.beylik_id, o.gorev`)
+      .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
+
     // Ürün kataloğu: yeni tarif eklerken seçilebilsin
     const { rows: urunler } = await c.query(
       `SELECT id, ad, simge, kategori FROM items ORDER BY kategori, ad`);
 
     return { admin: p.admin, ayarlar, oyuncular, beylikler, secimler, log,
-      meslekAyarlar, dogaAyarlar, tarifler, urunler, silahlar };
+      meslekAyarlar, dogaAyarlar, tarifler, urunler, silahlar, divan };
   } finally { c.release(); }
 }
 
@@ -165,6 +175,44 @@ async function silahKaydet(pool, playerId, { itemId, saldiri, savunma, tur, acik
 // Yeni savaş eşyası tanımı (katalogda olan bir ürün için)
 async function silahEkle(pool, playerId, itemId) {
   return silahKaydet(pool, playerId, { itemId, saldiri: 0, savunma: 0, tur: 'diger' });
+}
+
+
+// Admin görev ataması: istediği oyuncuya istediği görevi verir.
+// Her görev tek kişiye verilir; o görev başkasındaysa önce kapatılır.
+async function gorevVer(pool, playerId, hedefId, gorev) {
+  gorev = String(gorev || '').trim();
+  const izinli = ['bey', 'sancakbeyi', 'kadi', 'beylerbeyi', 'defterdar'];
+  if (!izinli.includes(gorev)) throw new Error('Geçersiz görev');
+  return tx(pool, async c => {
+    await kontrol(c, playerId);
+    const { rows: [hedef] } = await c.query(
+      `SELECT id, username, beylik_id FROM players WHERE id=$1`, [Number(hedefId)]);
+    if (!hedef) throw new Error('Oyuncu bulunamadı');
+
+    // Aynı görev beylikte başkasındaysa kapatılır (tek görev, tek kişi)
+    await c.query(
+      `UPDATE offices SET aktif=FALSE WHERE beylik_id=$1 AND gorev=$2`,
+      [hedef.beylik_id, gorev]);
+
+    await c.query(
+      `INSERT INTO offices (beylik_id, player_id, gorev, aktif, veren_id, kaynak)
+       VALUES ($1,$2,$3,TRUE,$4,'admin')`,
+      [hedef.beylik_id, hedef.id, gorev, playerId]);
+
+    // Bey görevi tahtı da getirir
+    if (gorev === 'bey') {
+      await c.query(
+        `INSERT INTO taht (beylik_id, player_id) VALUES ($1,$2)
+         ON CONFLICT (beylik_id) DO UPDATE SET player_id=EXCLUDED.player_id, oturdu=now()`,
+        [hedef.beylik_id, hedef.id]);
+    }
+
+    await kaydet(c, playerId, 'gorev', { hedef: hedef.id, gorev });
+    await bildirim.ekle(c, { playerId: hedef.id, tur: 'islem',
+      baslik: 'Görev verildi', mesaj: `Yönetici sana ${gorev} görevini verdi` });
+    return { hedef: hedef.username, gorev };
+  });
 }
 
 // Oyun ayarı değiştir
@@ -279,4 +327,4 @@ async function gunSonu(pool, playerId) {
 }
 
 module.exports = { durum, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
-  secimIslem, gunSonu, tarifKaydet, tarifSil, silahKaydet, silahEkle, adminMi };
+  secimIslem, gunSonu, tarifKaydet, tarifSil, silahKaydet, silahEkle, gorevVer, adminMi };

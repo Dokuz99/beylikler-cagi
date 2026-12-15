@@ -255,6 +255,10 @@ app.post('/api/admin/silah', wrap(async r =>
   admin.silahKaydet(pool, uid(r), r.body || {})));
 app.post('/api/admin/silah/ekle', wrap(async r =>
   admin.silahEkle(pool, uid(r), String((r.body && r.body.itemId) || ''))));
+// Divan görevi verme: admin istediği oyuncuya atar
+app.post('/api/admin/gorev', wrap(async r =>
+  admin.gorevVer(pool, uid(r), Number(r.body && r.body.hedef),
+    String((r.body && r.body.gorev) || ''))));
 
 // --- SECIM: adaylik, oy, divan ----------------------------------------------
 app.get('/api/secim', wrap(async r => secim.durum(pool, uid(r))));
