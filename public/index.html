@@ -422,6 +422,10 @@ function goster(oturumVar) {
   $('#oturum').innerHTML = oturumVar ? '<button id="cikis">Çıkış</button>' : '';
   if (oturumVar) {
     $('#cikis').onclick = () => { setJeton(null); goster(false); };
+    // Once butun sayfalar ve divan ici temizlenir; sonra karakter acilir.
+    const ic = $('#divanIcerik'); if (ic) ic.hidden = true;
+    const uy = $('#askerUyari'); if (uy) { uy.hidden = true; uy.textContent = ''; }
+    $$('.sayfa').forEach(s => s.hidden = true);
     sayfaAc('karakter');
     // Admin sekmesi yalnızca yöneticilere görünür
     api('/ben').then(v => {
@@ -1713,6 +1717,9 @@ function divanKapiKur(v) {
   const icerik = $('#divanIcerik');
   const uyari = $('#askerUyari');
   if (!kapi) return;
+
+  // Her yuklemede kapi kapali baslar; ancak tiklaninca acilir.
+  if (icerik) icerik.hidden = true;
 
   kapi.onclick = () => {
     const yetkiliMi = !!(v.gorev);
