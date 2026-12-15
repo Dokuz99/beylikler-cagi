@@ -220,6 +220,9 @@
         <div id="beylikYonetim"></div>
         <p class="hata" id="hataBeylik"></p>
 
+        <h3>Fiyatlar</h3>
+        <div id="merkezFiyat"></div>
+
         <h3>Beylik Envanteri</h3>
         <div id="merkezEnvanter"></div>
         <h4>Beylik adına satışa koy</h4>
@@ -230,6 +233,16 @@
           <button type="submit">Satışa koy</button>
         </form>
         <p class="hata" id="hataMerkezSat"></p>
+
+        <h3>Beylik adına ilan aç</h3>
+        <p class="bos">Yalnızca beyliğin sahip olduğu madenler için iş ilanı açılır.</p>
+        <form id="merkezIlan" class="satir">
+          <select name="urunId" id="merkezIlanUrun" required></select>
+          <input name="ucret" type="number" min="0" value="100" placeholder="İş başı ücret" required>
+          <input name="kontenjan" type="number" min="1" value="1" placeholder="Kaç kişi">
+          <button type="submit">İlanı aç</button>
+        </form>
+        <p class="hata" id="hataMerkezIlan"></p>
       </div>
     </div>
 
@@ -246,7 +259,7 @@
     <div id="secimGruplar"></div>
     <p class="hata" id="hataOy"></p>
     <p class="hata" id="hataMerkez"></p>
-  </section></section>
+  </section>
 
   <section id="sayfaBeylikler" class="sayfa" hidden>
     <h2>Beylikler ve Doğa Yapısı</h2>
