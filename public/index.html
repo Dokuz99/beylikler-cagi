@@ -1779,17 +1779,17 @@ async function merkezYukle() {
   const adKutu = $('#merkezAd');
   if (adKutu) adKutu.textContent = v.beylik.ad;
 
-  // Sur: Beylik Merkezi'nde herkese görünür. Veri /merkez'den gelir.
-  // NÖBETÇİ bilgisi YALNIZCA beylerbeyine görünür (ayrı kutu: #merkezNobetci).
+  // Sur: Beylik Merkezi'nde herkes YALNIZCA sahip olup olmadığını görür.
+  // Savunma değeri, taş maliyeti gibi ayrıntılar burada yazılmaz —
+  // ayrıntı kartı yalnızca beylerbeyinin kutusunda (#merkezNobetci).
   const surKutu = $('#merkezSur');
   if (surKutu) {
     const surDeger = Number((v.beylik && v.beylik.sur) || (t && t.beylik && t.beylik.sur) || 0);
     surKutu.innerHTML = surDeger > 0
       ? `<div class="kartlar"><div class="kart"><span class="etiket">Sur</span>`
-        + `<strong>Var · +${surDeger} savunma</strong></div></div>`
-        + `<p class="bos">Sur, kuşatmada ve savaşta şehri korur (+${surDeger}).</p>`
-      : `<p class="bos">Bu beyliğin suru yok. Beylerbeyi sur inşası önerir, bey onaylarsa `
-        + `500 taş harcanır ve savaş savunmasına +100 eklenir.</p>`;
+        + `<strong>Surumuz var</strong></div></div>`
+      : `<div class="kartlar"><div class="kart"><span class="etiket">Sur</span>`
+        + `<strong>Surumuz yok</strong></div></div>`;
   }
 
   // Nöbetçi kutusu: yalnızca beylerbeyi görür. Diğer görevler ve görevsizler görmez.
@@ -1812,7 +1812,7 @@ async function merkezYukle() {
         + `<div class="kart"><span class="etiket">Nöbetçi</span>`
         + `<strong>${nobetciSayi} asker</strong></div>`
         + `<div class="kart"><span class="etiket">Sur</span>`
-        + `<strong>${surDeger > 0 ? 'Var · +' + surDeger : 'Yok'}</strong></div>`
+        + `<strong>${surDeger > 0 ? 'Var · +' + surDeger + ' savunma' : 'Yok'}</strong></div>`
         + `</div>`
         + `<p class="bos"><strong>Haydutluk savunması: +${haydutSavunma}</strong> `
         + `<span class="bos">(${nobetciSayi} nöbetçi × ${nS})</span></p>`
