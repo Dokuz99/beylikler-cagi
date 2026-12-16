@@ -3,6 +3,24 @@
 const inv = require('./inventory');
 const { tx, ayar, sayi, duz } = inv;
 
+// Oyuncu kendi beyliğinin içinde mi?
+// Çadır deposu yalnızca oradayken kullanılır: listeler her yerde görünür,
+// ama "Eve bırak" ve "Depodan al" yalnızca kendi beyliğinde çalışır.
+async function yerindeMi(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT beylik_id, COALESCE(bulundugu_beylik, beylik_id) AS yer_id
+       FROM players WHERE id=$1`, [playerId]);
+  if (!p) throw new Error('Oyuncu bulunamadı');
+  return Number(p.beylik_id) === Number(p.yer_id);
+}
+async function yerKontrol(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT admin FROM players WHERE id=$1`, [playerId]);
+  if (p && p.admin) return;   // admin her yerden işlem yapar
+  if (!(await yerindeMi(c, playerId)))
+    throw new Error('Çadırın kendi beyliğinde; uzaktan depoya işlem yapamazsın. Önce kendi beyliğine dön.');
+}
+
 async function kapasite(c) {
   return sayi(duz(await ayar(c, 'cadir_depo_kapasite', 5000)));
 }
@@ -73,6 +91,7 @@ async function eveBirak(pool, playerId, itemId, adet) {
   adet = Number(adet);
   if (!Number.isInteger(adet) || adet < 1) throw new Error('Geçersiz adet');
   return tx(pool, async c => {
+    await yerKontrol(c, playerId);
     const { rows: cadir } = await c.query(
       `SELECT 1 FROM cadirlar WHERE player_id=$1`, [playerId]);
     if (!cadir.length) throw new Error('Önce çadırını kurmalısın');
@@ -100,6 +119,7 @@ async function depodanAl(pool, playerId, itemId, adet) {
   adet = Number(adet);
   if (!Number.isInteger(adet) || adet < 1) throw new Error('Geçersiz adet');
   return tx(pool, async c => {
+    await yerKontrol(c, playerId);
     // Önce kalan miktarı oku; çıkarma sonrası satır sıfıra düşecekse
     // doğrudan sileriz, çünkü miktar kuralı sıfıra izin vermiyor.
     const { rows } = await c.query(
@@ -120,4 +140,4 @@ async function depodanAl(pool, playerId, itemId, adet) {
   });
 }
 
-module.exports = { durum, cadirKur, eveBirak, depodanAl, kapasite };
+module.exports = { durum, cadirKur, eveBirak, depodanAl, kapasite, yerKontrol };

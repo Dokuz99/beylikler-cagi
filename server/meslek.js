@@ -17,6 +17,23 @@ const MESLEKLER = {
   doktor:  { ad: 'Doktor',  simge: '⚕️', gerek: ['zeka', 'karizma'],     aciklama: 'Hastalıkları iyileştirir' }
 };
 
+// Oyuncu kendi beyliğinin içinde mi?
+// Atölye listesi her yerde görünür, ama "Üret" yalnızca kendi beyliğinde çalışır.
+async function yerindeMi(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT beylik_id, COALESCE(bulundugu_beylik, beylik_id) AS yer_id
+       FROM players WHERE id=$1`, [playerId]);
+  if (!p) throw new Error('Oyuncu bulunamadı');
+  return Number(p.beylik_id) === Number(p.yer_id);
+}
+async function yerKontrol(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT admin FROM players WHERE id=$1`, [playerId]);
+  if (p && p.admin) return;   // admin her yerden üretim yapar
+  if (!(await yerindeMi(c, playerId)))
+    throw new Error('Atölyen kendi beyliğinde; uzaktan üretim yapamazsın. Önce kendi beyliğine dön.');
+}
+
 async function anahtar(c, meslek, alan) {
   return sayi(duz(await ayar(c, `meslek_${meslek}_${alan}`, 0)));
 }
@@ -197,6 +214,7 @@ async function uret(pool, playerId, urunId, adet = 1) {
   if (!Number.isInteger(adet) || adet < 1)
     throw new Error('Geçersiz adet');
   return tx(pool, async c => {
+    await yerKontrol(c, playerId);
     const { rows: [p] } = await c.query(
       `SELECT id, meslek, busy_until, busy_reason FROM players WHERE id=$1 FOR UPDATE`,
       [playerId]);
