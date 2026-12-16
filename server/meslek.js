@@ -12,7 +12,7 @@ const MESLEKLER = {
   terzi:   { ad: 'Terzi',   simge: '🧵', gerek: ['karizma', 'zeka'],     aciklama: 'Deri ve yünden giysi üretir' },
   demirci: { ad: 'Demirci', simge: '🔨', gerek: ['guc', 'zeka'],         aciklama: 'Alet, zırh, mızrak ve kılıç üretir' },
   sarraf:  { ad: 'Sarraf',  simge: '💍', gerek: ['zeka', 'karizma'],     aciklama: 'Madenlerden takı üretir' },
-  marangoz:{ ad: 'Marangoz', simge: '🪚', gerek: ['guc', 'zeka'],         aciklama: 'Keresteden sopa, sepet, kayık, kürek ve kalkan yapar' },
+  marangoz:{ ad: 'Marangoz', simge: '🪚', gerek: ['guc', 'zeka'],         aciklama: 'Odundan sopa, sepet, kayık, kürek ve kalkan yapar' },
   firinci: { ad: 'Fırıncı', simge: '🍞', gerek: ['guc', 'zeka'],          aciklama: 'Buğdaydan ekmek yapar' },
   doktor:  { ad: 'Doktor',  simge: '⚕️', gerek: ['zeka', 'karizma'],     aciklama: 'Hastalıkları iyileştirir' }
 };
@@ -96,7 +96,7 @@ async function durum(pool, playerId) {
            FROM uretim_tarifleri t JOIN items i ON i.id = t.urun_id
           WHERE t.meslek=$1 ORDER BY t.sure_gun, i.ad`, [p.meslek, playerId]);
       for (const r of rows) {
-        const malzeme = r.malzeme || {};
+        const malzeme = malzemeDuzelt(r.malzeme);
         const eksik = [];
         // Kaç adet üretilebilir? Her malzemenin eldeki miktarı / gereken miktar.
         // En kısıtlı malzeme üst sınırı belirler.
@@ -132,6 +132,19 @@ async function durum(pool, playerId) {
       mesgul: p.busy_until && new Date(p.busy_until) > new Date() ? p.busy_reason : null
     };
   } finally { c.release(); }
+}
+
+// KERESTE oyundan kaldırıldı. Eski tarif kayıtlarında kereste kalırsa
+// oduna çevrilir; böylece eski veritabanı da yeni kuralla çalışır.
+function malzemeDuzelt(malzeme) {
+  if (!malzeme || typeof malzeme !== 'object') return malzeme || {};
+  if (!Object.prototype.hasOwnProperty.call(malzeme, 'kereste')) return malzeme;
+  const yeni = {};
+  for (const [k, v] of Object.entries(malzeme)) {
+    const anahtar = (k === 'kereste') ? 'odun' : k;
+    yeni[anahtar] = Number(yeni[anahtar] || 0) + Number(v || 0);
+  }
+  return yeni;
 }
 
 // Malzemenin eldeki toplam miktarı (envanter + çadır)
@@ -235,7 +248,7 @@ async function uret(pool, playerId, urunId, adet = 1) {
       `SELECT 1 FROM calismalar WHERE player_id=$1 AND bitti=FALSE`, [playerId]);
     if (mevcut) throw new Error('Bitmemiş bir işin var');
 
-    const malzeme = t.malzeme || {};
+    const malzeme = malzemeDuzelt(t.malzeme);
     // Eldeki malzeme bu adede yetiyor mu?
     for (const [malz, gerek] of Object.entries(malzeme)) {
       const elde = await malzemeMiktar(c, playerId, malz);
