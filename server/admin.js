@@ -31,6 +31,11 @@ async function durum(pool, playerId) {
 
     const { rows: [p] } = await c.query(
       `SELECT admin FROM players WHERE id=$1`, [playerId]);
+    // Hediye adedi ayari yoksa ekle (panelde gorunur)
+    await c.query(
+      `INSERT INTO game_config (key, value, note) VALUES
+         ('admin_hediye_adet', '10', 'Yoneticiye verilecek urun adedi (her urunden)')
+       ON CONFLICT (key) DO NOTHING`).catch(() => {});
     const { rows: ayarlar } = await c.query(
       `SELECT key, value, note FROM game_config ORDER BY key`);
     const { rows: oyuncular } = await c.query(
@@ -95,9 +100,17 @@ async function durum(pool, playerId) {
     // Ürün kataloğu: yeni tarif eklerken seçilebilsin
     const { rows: urunler } = await c.query(
       `SELECT id, ad, simge, kategori FROM items ORDER BY kategori, ad`);
+    // Oyuncu envanterleri (panelde gosterilir)
+    const { rows: envanterSayi } = await c.query(
+      `SELECT p.id, p.username, COUNT(i.item_id) AS cesit,
+              COALESCE(SUM(i.qty),0) AS toplam
+         FROM players p LEFT JOIN inventory i ON i.player_id = p.id
+        GROUP BY p.id, p.username ORDER BY p.username`)
+      .catch(() => ({ rows: [] }));
 
     return { admin: p.admin, ayarlar, oyuncular, beylikler, secimler, log,
-      meslekAyarlar, dogaAyarlar, tarifler, urunler, silahlar, divan };
+      meslekAyarlar, dogaAyarlar, tarifler, urunler, silahlar, divan,
+      envanterSayi, katalogSayi: urunler.length };
   } finally { c.release(); }
 }
 
@@ -225,6 +238,53 @@ async function gorevVer(pool, playerId, hedefId, gorev) {
 }
 
 // Oyun ayarı değiştir
+// Yoneticiye oyundaki TUM urunlerden 10 ar adet ver.
+// Yalnizca admin cagirabilir; ayarlardan adet degistirilebilir.
+async function hediyeVer(pool, playerId) {
+  return tx(pool, async c => {
+    await kontrol(c, playerId);
+    const adet = sayi(duz(await ayar(c, 'admin_hediye_adet', 10)));
+
+    // Katalogdaki her urun
+    const { rows: urunler } = await c.query(`SELECT id, ad FROM items ORDER BY id`);
+    if (!urunler.length) throw new Error('Urun katalogu bos');
+
+    const { rows: [p] } = await c.query(
+      `SELECT username FROM players WHERE id=$1`, [playerId]);
+
+    // Envanter sinirini gecici olarak yok say: hediye her urunu kapsar
+    let verilen = 0, atlanan = [];
+    for (const u of urunler) {
+      try {
+        await c.query(
+          `INSERT INTO inventory (player_id, item_id, qty) VALUES ($1,$2,$3)
+           ON CONFLICT (player_id, item_id)
+           DO UPDATE SET qty = inventory.qty + EXCLUDED.qty`,
+          [playerId, u.id, adet]);
+        verilen++;
+      } catch (e) { atlanan.push(u.id); }
+    }
+
+    await kaydet(c, playerId, 'hediye', { adet, verilen, atlanan });
+    await bildirim.ekle(c, { playerId, tur: 'islem',
+      baslik: 'Yönetici hediyesi',
+      mesaj: `Katalogdaki ${verilen} üründen ${adet} ar adet envanterine eklendi` });
+
+    return { adet, verilen, toplam: urunler.length, atlanan, oyuncu: p ? p.username : '' };
+  });
+}
+
+// Oyuncunun envanterinden her seyi temizle (yönetici testi icin)
+async function envanterSifirla(pool, playerId, hedefId) {
+  return tx(pool, async c => {
+    await kontrol(c, playerId);
+    const { rowCount } = await c.query(
+      `DELETE FROM inventory WHERE player_id=$1`, [Number(hedefId)]);
+    await kaydet(c, playerId, 'envanter_sifirla', { hedef: Number(hedefId), silinen: rowCount });
+    return { silinen: rowCount || 0 };
+  });
+}
+
 async function ayarKur(pool, playerId, key, deger) {
   key = String(key || '').trim();
   if (!key) throw new Error('Ayar adı gerekli');
@@ -366,5 +426,5 @@ async function gunSonu(pool, playerId) {
   });
 }
 
-module.exports = { durum, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
+module.exports = { durum, hediyeVer, envanterSifirla, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
   secimIslem, gunSonu, tarifKaydet, tarifSil, silahKaydet, silahEkle, gorevVer, adminMi };

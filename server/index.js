@@ -287,6 +287,11 @@ app.post('/api/admin/silah', wrap(async r =>
 app.post('/api/admin/silah/ekle', wrap(async r =>
   admin.silahEkle(pool, uid(r), String((r.body && r.body.itemId) || ''))));
 // Divan görevi verme: admin istediği oyuncuya atar
+// Yöneticiye katalogdaki her üründen hediye
+app.post('/api/admin/hediye', wrap(async r => admin.hediyeVer(pool, uid(r))));
+// Bir oyuncunun envanterini boşalt (yönetici testi)
+app.post('/api/admin/envanter-sifirla', wrap(async r =>
+  admin.envanterSifirla(pool, uid(r), Number(r.body && r.body.hedef))));
 app.post('/api/admin/gorev', wrap(async r =>
   admin.gorevVer(pool, uid(r), Number(r.body && r.body.hedef),
     String((r.body && r.body.gorev) || ''))));

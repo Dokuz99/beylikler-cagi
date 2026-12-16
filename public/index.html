@@ -299,6 +299,18 @@
     </form>
     <p class="hata" id="hataDuyuru"></p>
 
+    <h3>Ürün kataloğu ve hediye</h3>
+    <p class="bos" id="adminKatalogOzet"></p>
+    <div class="satir">
+      <button id="adminHediye">Bana her üründen 10 ver</button>
+      <input id="adminHediyeAdet" type="number" min="1" max="999" value="10"
+             class="adetKutu" placeholder="Adet">
+      <select id="adminHedefOyuncu"></select>
+      <button id="adminEnvanterSifirla" class="sil">Seçili oyuncunun envanterini boşalt</button>
+    </div>
+    <p class="hata" id="hataHediye"></p>
+    <div id="adminKatalog"></div>
+
     <h3>Oyun ayarları</h3>
     <div id="adminAyarlar"></div>
     <p class="hata" id="hataAyar"></p>
@@ -2281,6 +2293,58 @@ async function adminYukle() {
 
   $('#adminOzet').innerHTML = `<p class="bos">Ayarlar: ${v.ayarlar.length} ·
     Oyuncular: ${v.oyuncular.length} · Beylikler: ${v.beylikler.length}</p>`;
+
+  // --- KATALOG VE HEDIYE -----------------------------------------------------
+  const kat = $('#adminKatalogOzet');
+  if (kat) kat.textContent = `Katalogda ${v.katalogSayi || 0} ürün var.`;
+
+  // Hedef oyuncu listesi (envanter işlemleri için)
+  const hedefKutu = $('#adminHedefOyuncu');
+  if (hedefKutu) {
+    const secili = hedefKutu.value;
+    hedefKutu.innerHTML = (v.oyuncular || [])
+      .map(o => `<option value="${o.id}">${o.username}</option>`).join('');
+    if (secili) hedefKutu.value = secili;
+  }
+
+  // Ürün kataloğu ve oyuncu envanterleri
+  const kl = $('#adminKatalog');
+  if (kl) {
+    kl.innerHTML = (v.envanterSayi || []).length
+      ? '<table><tr><th>Oyuncu</th><th>Çeşit</th><th>Toplam adet</th><th>Envanterdeki ürünler</th></tr>'
+        + (v.envanterSayi || []).map(e => `<tr><td>${e.username}</td>
+            <td>${e.cesit}</td><td>${Number(e.toplam)}</td>
+            <td class="bos" id="env-${e.id}">—</td></tr>`).join('')
+        + '</table>'
+      : '<p class="bos">Oyuncu envanteri bulunamadı.</p>';
+  }
+
+  const hb = $('#adminHediye');
+  if (hb) hb.onclick = async () => {
+    const hata = $('#hataHediye');
+    try {
+      const adet = Number($('#adminHediyeAdet') ? $('#adminHediyeAdet').value : 10);
+      const o = await api('/admin/hediye', { method: 'POST',
+        body: JSON.stringify({ adet }) });
+      hata.textContent = `${o.verilen}/${o.toplam} üründen ${o.adet} ar adet verildi`
+        + (o.atlanan && o.atlanan.length ? ` · atlanan: ${o.atlanan.join(', ')}` : '');
+      await adminYukle();
+    } catch (e) { hata.textContent = e.message; }
+  };
+
+  const sf = $('#adminEnvanterSifirla');
+  if (sf) sf.onclick = async () => {
+    const hata = $('#hataHediye');
+    const hedef = Number($('#adminHedefOyuncu') ? $('#adminHedefOyuncu').value : 0);
+    if (!hedef) { hata.textContent = 'Önce bir oyuncu seç.'; return; }
+    if (!confirm('Seçili oyuncunun envanteri tamamen boşaltılacak. Emin misin?')) return;
+    try {
+      const o = await api('/admin/envanter-sifirla', { method: 'POST',
+        body: JSON.stringify({ hedef }) });
+      hata.textContent = `${o.silinen} ürün kaydı silindi.`;
+      await adminYukle();
+    } catch (e) { hata.textContent = e.message; }
+  };
 
   // Duyuru: beylik listesi
   $('#duyuruBeylik').innerHTML = '<option value="">Herkese</option>' +
