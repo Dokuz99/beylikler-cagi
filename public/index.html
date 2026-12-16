@@ -1657,9 +1657,12 @@ async function agilYukle() {
        <p class="bos">Süre dolunca ürün kendiliğinden envanterine eklenir.</p>`
       : '<p class="bos">Bekleyen ağıl işi yok.</p>'}
     ${satirlar
-      ? `<table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>`
+      ? `<table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Gün</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>`
       : `<p class="bos">${v.yerAd === 'Kümes' ? 'Kümeste' : 'Ağılda'} hayvan yok. Aşağıdan yıkıp yenisini kurabilirsin.</p>`}
     ${yikBolum}
+    <p class="bos">Hayvan alındığı gün 0 sayılır. Ürün ancak 1 günlükken alınır; kırpma, toplama,
+      kesme ve sağma için beklemen gerekir. Bekledikçe verim artar: 1. gün ×1.00, her gün +0.35,
+      ${v.gunUst || 6}. gün ×${v.gunCarpanlari ? Number(v.gunCarpanlari[v.gunUst || 6]).toFixed(2) : '2.75'}.</p>
     <p class="bos">Süreler: yumurta 10 dk, süt–kırpma–kesim 30 dk. Çıkan miktar Güç ile ölçeklenir.
       Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>
     `;

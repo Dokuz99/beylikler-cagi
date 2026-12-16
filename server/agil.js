@@ -101,12 +101,29 @@ async function durum(pool, playerId) {
         }
       }
       if (tur && TURLER[tur]) {
-        const { rows: [mevcut] } = await c.query(
-          `SELECT COUNT(*) AS adet FROM hayvanlar
-            WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`, [agillar[0].id, tur]);
+        // Hayvanların yaşı: alındığı gün 0, her gün bir artar.
+        // Ürün ancak 1 günlükken alınır; verim günle çoğalır.
+        const { rows: hs } = await c.query(
+          `SELECT id,
+                  GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (now() - alindi)) / 86400))::int AS gun
+             FROM hayvanlar
+            WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE
+            ORDER BY alindi, id`, [agillar[0].id, tur])
+          .catch(async () => ({ rows: await c.query(
+            `SELECT id, 0 AS gun FROM hayvanlar
+              WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE ORDER BY id`,
+            [agillar[0].id, tur]).then(r => r.rows) }));
+        const enBuyukGun = hs.length ? Math.max(...hs.map(h => Number(h.gun) || 0)) : 0;
+        const ust = Math.max(1, sayi(duz(await ayar(c, `${tur}_olgun_gun`, GUN_UST))));
         hayvanlar = [{
           tur, ad: TURLER[tur].ad, simge: TURLER[tur].simge,
-          adet: Number(mevcut.adet), kapasite: kapasite[tur], secili: true
+          adet: hs.length, kapasite: kapasite[tur], secili: true,
+          gun: Math.min(enBuyukGun, ust), ust,
+          gunMetni: gunMetni(enBuyukGun, ust),
+          hazir: enBuyukGun >= 1,
+          carpan: await gunCarpan(c, Math.max(1, Math.min(enBuyukGun, ust))),
+          varislar: hs.map(h => ({ id: h.id, gun: Math.min(Number(h.gun) || 0, ust),
+            metin: gunMetni(h.gun, ust), hazir: Number(h.gun) >= 1 }))
         }];
       }
     }
@@ -149,7 +166,10 @@ async function durum(pool, playerId) {
       agilYenilemeUcret: sayi(duz(await ayar(c, 'agil_yenileme_ucret', 50))),
       agilYenilemeHak: duz(await ayar(c, 'agil_yenileme_hak', '0')) === '1',
       beylik: p.beylik_ad, beylik_id: p.beylik_id,
-      hayvanlar: hayvanlar.map(h => ({ ...h, secili: agillar.length && agillar[0].hayvan_turu === h.tur })),
+      hayvanlar: hayvanlar.map(h => ({ ...h,
+        secili: agillar.length && agillar[0].hayvan_turu === h.tur,
+        adetYazi: `${h.adet} / ${h.kapasite}`,
+        gunYazi: h.gunMetni })),
       hayvanTuruAd: agillar.length && agillar[0].hayvan_turu
         ? TURLER[agillar[0].hayvan_turu].ad : null,
       bekleyen: await bekleyenIs(c, playerId),
@@ -160,11 +180,18 @@ async function durum(pool, playerId) {
         inek: Number(f.inek || 300), dana: Number(f.dana || 250)
       },
       kapasite,
+      gunUst: GUN_UST,
+      // Gün çarpanları: 1. gün 1.00 · her gün +0.35 · 6. gün 2.75
+      gunCarpanlari: await (async () => {
+        const o = {};
+        for (let g = 1; g <= GUN_UST; g++) o[g] = await gunCarpan(c, g);
+        return o;
+      })(),
       kurallar: {
-        tavuk: 'Her gün yumurta verir',
-        koyun: 'Her gün süt, 2 günde 5 yün verir',
-        inek: 'Her gün süt verir',
-        dana: 'Kesilince et ve deri verir'
+        tavuk: 'Alındıktan 1 gün sonra yumurta; bekledikçe verim artar',
+        koyun: 'Alındıktan 1 gün sonra süt ve yün; bekledikçe verim artar',
+        inek: 'Alındıktan 1 gün sonra süt; bekledikçe verim artar',
+        dana: 'Alındıktan 1 gün sonra kesilebilir; bekledikçe et ve deri artar'
       }
     };
   } finally { c.release(); }
@@ -282,6 +309,37 @@ async function hayvanAl(pool, playerId, tur) {
   });
 }
 
+// --- HAYVAN GÜNÜ -------------------------------------------------------------
+// Hayvan alındığı gün 0 sayılır. Ertesi gün 1 olur.
+// Ürün ancak hayvan 1 günlükken alınır (kırpma, toplama, kesme, sağma).
+// Verim günle artar: her gün için ayrı bir çarpan ayardan okunur.
+const GUN_UST = 6;                       // dana için en fazla 6 gün
+
+async function hayvanGun(c, hayvanId) {
+  const { rows: [h] } = await c.query(
+    `SELECT id, tur, alindi, olgun_gun FROM hayvanlar WHERE id=$1`, [hayvanId]);
+  if (!h) return null;
+  const baslangic = h.alindi ? new Date(h.alindi) : new Date();
+  const gun = Math.max(0, Math.floor((Date.now() - baslangic.getTime()) / 86400000));
+  const ust = sayi(duz(await ayar(c, `${h.tur}_olgun_gun`, GUN_UST)));
+  return { id: h.id, tur: h.tur, gun, ust: Math.max(1, ust), alindi: h.alindi };
+}
+
+// Günün verim çarpanı: hayvan_gun_1 ... hayvan_gun_6 ayarlarından okunur.
+// Tanımlı değilse gün sayısı kadar artan doğal bir çarpan kullanılır.
+async function gunCarpan(c, gun) {
+  const g = Math.max(1, Math.min(GUN_UST, Number(gun) || 1));
+  const tanimli = duz(await ayar(c, `hayvan_gun_${g}`, null));
+  if (tanimli !== null && String(tanimli).trim() !== '')
+    return Math.max(0.1, Number(tanimli) || 1);
+  return Number((1 + (g - 1) * 0.35).toFixed(2));   // 1 → 1.00 · 6 → 2.75
+}
+
+// Hayvanın kalan gün metni: "3/6 gün"
+function gunMetni(gun, ust) {
+  return `${Math.min(Number(gun) || 0, ust)}/${ust} gün`;
+}
+
 // Güç ölçeği: 0.5 - 1.5 arası, Güç 250'ye göre
 async function gucOlcek(c, playerId) {
   const { rows: [p] } = await c.query(`SELECT guc FROM players WHERE id=$1`, [playerId]);
@@ -300,6 +358,7 @@ async function aralik(c, anahtar, yedek) {
 
 // --- SÜRELİ İŞLER ---------------------------------------------------------
 // tip: 'sut' | 'kesim' | 'kirpma' | 'yumurta'
+// Hayvan 1 günlük olmadan iş yapılmaz (admin hariç).
 
 // Hayvan çeşidini değiştir: ağıl boşsa 50 akçe karşılığında çeşit sıfırlanır
 async function cesitDegistir(pool, playerId) {
@@ -345,10 +404,24 @@ async function isBaslat(pool, playerId, tip, tur) {
     if (tip === 'sut' && !['koyun', 'inek'].includes(tur))
       throw new Error('Süt yalnızca koyun ve inekten sağılır');
 
+    // OLGUNLUK: hayvan alındıktan 1 gün sonra iş yapılır.
+    // Admin bu bekleme kuralına takılmaz (deneme için).
+    const admin = await adminMi(c, playerId);
+    const { rows: olgun } = await c.query(
+      `SELECT COUNT(*) AS n FROM hayvanlar
+        WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE
+          AND EXTRACT(EPOCH FROM (now() - alindi)) >= 86400`, [a.id, tur])
+      .catch(async () => ({ rows: await c.query(
+        `SELECT COUNT(*) AS n FROM hayvanlar
+          WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`, [a.id, tur]).then(r => r.rows) }));
     const { rows: [adet] } = await c.query(
       `SELECT COUNT(*) AS n FROM hayvanlar
         WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`, [a.id, tur]);
     if (Number(adet.n) < 1) throw new Error(`Ağılda ${TURLER[tur].ad.toLowerCase()} yok`);
+    if (!admin && Number(olgun.n) < 1)
+      throw new Error(`Bu ${TURLER[tur].ad.toLowerCase()} henüz 1 günlük olmadı. `
+        + 'Hayvan alındıktan 1 gün sonra kırpma, toplama, kesme ve sağma yapılır. '
+        + 'Bekledikçe verim artar.');
 
     // Araç: kesim ve kırpma BIÇAK, süt sağma KOVA ister.
     // Yumurta toplamada araç gerekmez; el yeterlidir.
@@ -408,13 +481,25 @@ async function isBitir(pool, playerId) {
     const olcek = await gucOlcek(c, playerId);
     const kisi = sayi(duz(await ayar(c, tur === 'tavuk' ? 'yumurta_tavuk_miktar'
       : tur === 'inek' ? 'sut_inek_miktar' : 'sut_koyun_miktar', 2)));
+
+    // GÜN ÇARPANI: hayvan ne kadar beklediyse verim o kadar artar.
+    // İşin başladığı andaki en yaşlı hayvanın günü esas alınır.
+    const { rows: [yasli] } = await c.query(
+      `SELECT GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (now() - alindi)) / 86400))::int AS gun
+         FROM hayvanlar
+        WHERE agil_id=(SELECT id FROM agillar WHERE player_id=$1)
+          AND tur=$2 AND kesildi=FALSE
+        ORDER BY alindi, id LIMIT 1`, [playerId, tur])
+      .catch(async () => ({ rows: [{ gun: 1 }] }));
+    const gun = Math.min(GUN_UST, Math.max(1, Number(yasli && yasli.gun) || 1));
+    const gunCarpani = await gunCarpan(c, gun);
     const verilen = {};
 
     if (tip === 'yumurta') {
-      const n = Math.max(1, Math.round(kisi * olcek));
+      const n = Math.max(1, Math.round(kisi * olcek * gunCarpani));
       await inv.ekle(c, playerId, 'yumurta', n); verilen.yumurta = n;
     } else if (tip === 'sut') {
-      const n = Math.max(1, Math.round(kisi * olcek));
+      const n = Math.max(1, Math.round(kisi * olcek * gunCarpani));
       await inv.ekle(c, playerId, 'sut', n); verilen.sut = n;
     } else if (tip === 'kirpma') {
       // 2 günde bir 5, 1 günde 2 — hangisi geçtiyse
@@ -426,13 +511,14 @@ async function isBitir(pool, playerId) {
       const taban = gunFarki >= 2
         ? sayi(duz(await ayar(c, 'yun_2gun', 5)))
         : sayi(duz(await ayar(c, 'yun_1gun', 2)));
-      const n = Math.max(1, Math.round(taban * olcek));
+      const n = Math.max(1, Math.round(taban * olcek * gunCarpani));
       await inv.ekle(c, playerId, 'yun', n); verilen.yun = n;
     } else if (tip === 'kesim') {
       let et = 0, deri = 0;
       if (tur === 'tavuk') {
         // Tavuk kesilince 1 adet but çıkar (tam sayı; küsurat gösterilmez)
-        const adet = Math.max(1, Math.round(sayi(duz(await ayar(c, 'tavuk_but_kg', 1)))));
+        const adet = Math.max(1, Math.round(
+          sayi(duz(await ayar(c, 'tavuk_but_kg', 1))) * gunCarpani));
         await inv.ekle(c, playerId, 'but', adet);
         verilen.but = adet;
       } else if (tur === 'koyun') deri = rast(await aralik(c, 'koyun_kesim_deri', '[1,2]'));
@@ -443,9 +529,9 @@ async function isBitir(pool, playerId) {
         et = rast(await aralik(c, 'dana_kesim_et', '[1,3]'));
         deri = rast(await aralik(c, 'dana_kesim_deri', '[1,3]'));
       }
-      et = Math.max(0, Math.round(et * olcek));
+      et = Math.max(0, Math.round(et * olcek * gunCarpani));
       // Deri yalnızca koyun, inek ve danadan çıkar; tavukta deri yoktur.
-      deri = deri > 0 ? Math.max(1, Math.round(deri * olcek)) : 0;
+      deri = deri > 0 ? Math.max(1, Math.round(deri * olcek * gunCarpani)) : 0;
       if (et) { await inv.ekle(c, playerId, 'et', et); verilen.et = et; }
       if (deri) { await inv.ekle(c, playerId, 'deri', deri); verilen.deri = deri; }
 
@@ -458,7 +544,8 @@ async function isBitir(pool, playerId) {
 
     await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
     await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [playerId]);
-    return { tip, tur, verilen, olcek: Number(olcek.toFixed(2)) };
+    return { tip, tur, verilen, olcek: Number(olcek.toFixed(2)),
+      gun, gunMetni: gunMetni(gun, GUN_UST), gunCarpani };
   });
 }
 
