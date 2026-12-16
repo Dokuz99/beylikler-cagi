@@ -168,10 +168,25 @@ async function al(pool, playerId, itemId, fiyat, adet, kaynak = 'kendi') {
       [yer.yer_id, itemId, fiyat, playerId]);
 
     const toplam = rows.reduce((s, r) => s + Number(r.adet), 0);
-    if (toplam < adet)
-      throw new Error(toplam
-        ? `Bu fiyattan sadece ${toplam} adet var`
-        : 'Stok kalmadı. Başka beyliğin malı ancak ticaret yolu açılırsa alınabilir.');
+    if (toplam < adet) {
+      if (toplam > 0) {
+        throw new Error(`Bu fiyattan sadece ${toplam} adet var; ${adet} istedin.`);
+      }
+      // Hiç satır yok: aynı beyilde mi, başka beyilde mi ayırt et.
+      const { rows: [varMi] } = await c.query(
+        `SELECT COALESCE(SUM(adet),0) AS n,
+                STRING_AGG(DISTINCT b.ad, ', ') AS beylikler
+           FROM pazar pz JOIN beyliks b ON b.id = pz.beylik_id
+          WHERE pz.item_id=$1 AND pz.fiyat=$2 AND pz.adet > 0
+            AND NOT (pz.satici='oyuncu' AND pz.player_id=$3)`,
+        [itemId, fiyat, playerId]);
+      if (Number(varMi && varMi.n) > 0) {
+        throw new Error(`Bu ilan ${varMi.beylikler} pazarında; bulunduğun beyilde değil. `
+          + 'Almak için o beyliğe gitmelisin.');
+      }
+      throw new Error(`Bu fiyattan (${fiyat} akçe) satılık ${itemId} kalmadı. `
+        + 'Fiyat değişmiş ya da ilan tükenmiş olabilir; listeyi yenile.');
+    }
 
     // Satın alma sırası karışıktır: ideal satıcı rastgele seçilir.
     let kalan = adet;
