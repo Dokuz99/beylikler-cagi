@@ -565,54 +565,17 @@ $$('#sekmeler button').forEach(b => b.onclick = () => sayfaAc(b.dataset.sayfa));
 
 
 // --- BİLDİRİMLER ------------------------------------------------------------
+// Bildirimler artık ayrı sekmede gösterilir (bildirimSayfaYukle).
+// Bu fonksiyon geriye dönük uyum için durur; yalnızca sayacı tazeler.
 async function bildirimYukle() {
   try {
     const v = await api('/bildirimler');
-    $('#bildirimSayi').textContent = v.okunmamis > 0 ? v.okunmamis : '';
-    const turAd = { islem: 'İşlem', beylik: 'Beylik', admin: 'Duyuru' };
-    $('#bildirimPanel').innerHTML = `
-      <div class="bildirimBaslik">
-        <strong>Bildirimler</strong>
-        <button id="bildirimKapat">Kapat</button>
-        <button id="bildirimOkundu">Tümünü okundu işaretle</button>
-      </div>
-      ${v.bildirimler.length
-        ? '<table><tr><th>Tür</th><th>Başlık</th><th>Ayrıntı</th><th>Zaman</th></tr>' +
-          v.bildirimler.map(b => `<tr class="${b.okundu ? '' : 'okunmamis'}">
-            <td>${turAd[b.tur] || b.tur}</td><td>${b.baslik}</td>
-            <td>${b.mesaj || '—'}</td>
-            <td>${new Date(b.at).toLocaleString('tr-TR')}</td></tr>`).join('') + '</table>'
-        : '<p class="bos">Bildirim yok.</p>'}
-      <h4>Beylik duyurusu gönder</h4>
-      <div class="satir">
-        <input id="duyuruBaslik" placeholder="Başlık" style="flex:1 1 160px">
-        <input id="duyuruMesaj" placeholder="Mesaj" style="flex:2 1 220px">
-        <button id="duyuruGonder">Gönder</button>
-      </div>
-      <p class="hata" id="hataDuyuru"></p>`;
-
-    $('#bildirimKapat').onclick = () => { $('#bildirimPanel').hidden = true; };
-    $('#bildirimOkundu').onclick = async () => {
-      await api('/bildirimler/okundu', { method: 'POST' });
-      $('#bildirimPanel').hidden = true;
-      await bildirimYukle();
-    };
-    $('#duyuruGonder').onclick = async () => {
-      try {
-        await api('/bildirimler/duyuru', { method: 'POST', body: JSON.stringify({
-          baslik: $('#duyuruBaslik').value, mesaj: $('#duyuruMesaj').value, tur: 'beylik' }) });
-        $('#hataDuyuru').textContent = 'Duyuru gönderildi.';
-        await bildirimYukle();
-      } catch (e) { $('#hataDuyuru').textContent = e.message; }
-    };
+    // Çan ve panel kaldırıldı; ekranda sayaç yok. Bildirimler sekmesi kullanılır.
+    const sayi = $('#bildirimSayi');
+    if (sayi) sayi.textContent = v.okunmamis > 0 ? v.okunmamis : '';
   } catch { /* sessiz */ }
 }
 
-$('#bildirimBtn').onclick = async () => {
-  const panel = $('#bildirimPanel');
-  panel.hidden = !panel.hidden;
-  if (!panel.hidden) await bildirimYukle();
-};
 
 async function karakterYukle() {
   const v = await api('/karakter');
@@ -3040,17 +3003,19 @@ async function adminYukle() {
   };
 }
 
-$('#formDuyuru').onsubmit = async (e) => {
+const formDuyuru = $('#formDuyuru');
+if (formDuyuru) formDuyuru.onsubmit = async (e) => {
   e.preventDefault();
-  $('#hataDuyuru').textContent = '';
+  const hd = $('#hataDuyuru');
+  if (hd) hd.textContent = '';
   const f = Object.fromEntries(new FormData(e.target));
   try {
     await api('/admin/duyuru', { method: 'POST', body: JSON.stringify({
       baslik: f.baslik, mesaj: f.mesaj,
       beylikId: f.beylikId ? Number(f.beylikId) : null }) });
-    $('#hataDuyuru').textContent = 'Duyuru gönderildi.';
+    if (hd) hd.textContent = 'Duyuru gönderildi.';
     e.target.reset();
-  } catch (err) { $('#hataDuyuru').textContent = err.message; }
+  } catch (err) { if (hd) hd.textContent = err.message; }
 };
 
 // --- ATÖLYE -----------------------------------------------------------------
