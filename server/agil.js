@@ -88,6 +88,8 @@ async function durum(pool, playerId) {
     // Hayvan sıfırlansa bile tür kaydı korunur ki liste "0 / kapasite" olarak
     // görünmeye devam etsin; yer kendiliğinden kaybolmasın.
     let hayvanlar = [];
+    // Yonetici: bekleme kuralina takilmaz (deneme icin)
+    const yonetici = await adminMi(c, playerId);
     if (agillar.length) {
       let tur = agillar[0].hayvan_turu;
       if (!tur) {
@@ -119,8 +121,13 @@ async function durum(pool, playerId) {
           tur, ad: TURLER[tur].ad, simge: TURLER[tur].simge,
           adet: hs.length, kapasite: kapasite[tur], secili: true,
           gun: Math.min(enBuyukGun, ust), ust,
+          // Gün yazısı her durumda dolu: "0/6 gün", "3/6 gün" gibi
           gunMetni: gunMetni(enBuyukGun, ust),
-          hazir: enBuyukGun >= 1,
+          gunYazi: gunMetni(enBuyukGun, ust),
+          // hazir: iş yapılabilir mi? Admin her zaman hazır.
+          hazir: yonetici || enBuyukGun >= 1,
+          beklemeMetni: enBuyukGun >= 1 ? null
+            : 'henüz olgunlaşmadı',
           carpan: await gunCarpan(c, Math.max(1, Math.min(enBuyukGun, ust))),
           varislar: hs.map(h => ({ id: h.id, gun: Math.min(Number(h.gun) || 0, ust),
             metin: gunMetni(h.gun, ust), hazir: Number(h.gun) >= 1 }))

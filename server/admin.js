@@ -69,7 +69,20 @@ async function durum(pool, playerId) {
 
     // Doğa ayarları: balık ve maden rezervi (admin panelinden düzenlenir)
     const dogaAyarlar = ayarlar.filter(a =>
-      String(a.key).startsWith('balik_') || String(a.key).startsWith('maden_'));
+      String(a.key).startsWith('balik_') || String(a.key).startsWith('maden_')
+      || String(a.key).startsWith('odun_'));
+
+    // Hayvan verim ayarları: gün çarpanları ve tür başına verim.
+    // Admin bunları panelden değiştirir; oyun anında yeni değeri okur.
+    const hayvanAyarlar = ayarlar.filter(a => {
+      const k = String(a.key);
+      return k.startsWith('hayvan_gun_')
+        || k.endsWith('_olgun_gun')
+        || k.endsWith('_miktar')
+        || k.endsWith('_kesim_et') || k.endsWith('_kesim_deri')
+        || k === 'yun_1gun' || k === 'yun_2gun' || k === 'odun_yan_urun_oran'
+        || k === 'tavuk_but_kg';
+    });
 
     // Üretim tarifleri: malzeme, süre ve gereksinimler
     const { rows: tarifler } = await c.query(
@@ -108,8 +121,16 @@ async function durum(pool, playerId) {
         GROUP BY p.id, p.username ORDER BY p.username`)
       .catch(() => ({ rows: [] }));
 
+    // Gün çarpanı özeti: panelde tek bakışta görünsün
+    const gunCarpan = {};
+    for (const a of hayvanAyarlar) {
+      const m = String(a.key).match(/^hayvan_gun_(\d)$/);
+      if (m) gunCarpan[m[1]] = Number(duz(a.value)) || 1;
+    }
+
     return { admin: p.admin, ayarlar, oyuncular, beylikler, secimler, log,
-      meslekAyarlar, dogaAyarlar, tarifler, urunler, silahlar, divan,
+      meslekAyarlar, dogaAyarlar, hayvanAyarlar, gunCarpan,
+      tarifler, urunler, silahlar, divan,
       envanterSayi, katalogSayi: urunler.length };
   } finally { c.release(); }
 }

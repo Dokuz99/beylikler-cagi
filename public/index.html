@@ -366,6 +366,11 @@
     <p class="bos">Balık ve maden rezervi buradan ayarlanır. Eşikler noktanın rengidir:
       yeşil bol, sarı azalıyor, kırmızı tükeniyor.</p>
     <div id="adminDoga"></div>
+
+    <h3>Hayvan verimi</h3>
+    <p class="bos">Gün çarpanı: hayvan ne kadar beklediyse verim o kadar artar.
+      1. gün ×1.00, her gün +0.35. Tür başına olgunlaşma günü ve verim miktarları da burada.</p>
+    <div id="adminHayvan"></div>
     <p class="hata" id="hataDoga"></p>
 
     <h4>Kaynak rezervleri (beylik · maden, orman ve balık)</h4>
@@ -1624,9 +1629,14 @@ async function agilYukle() {
       if (h.tur === 'koyun') isler.push('kirpma');
       isler.push('kesim');            // tavuk dahil her hayvan kesilebilir
     }
+    // Hayvan 1 günlük olmadan iş yapılmaz. Bekledikçe verim artar.
+    const hazir = !(h.hazir === false || (h.gun !== undefined && h.gun < 1));
+    const gunYazi = h.gunMetni || (h.gun !== undefined ? `${h.gun}/${h.ust || 6} gün` : '');
+    const carpan = Number(h.carpan) || 1;
+    const carpanYazi = carpan !== 1 ? ` · verim ×${carpan.toFixed(2)}` : '';
     const dugmeler = isler.map(tip => {
       const t2 = isTanimi[tip];
-      return `<button data-is="${tip}" data-tur="${h.tur}">${t2.ad} (${t2.dk} dk)</button>`;
+      return `<button data-is="${tip}" data-tur="${h.tur}"${hazir ? '' : ' disabled'}>${t2.ad} (${t2.dk} dk)</button>`;
     }).join('');
     // İlan kutusu: bu hayvana uygun işler ve ücret (en fazla 50 akçe)
     const ilanIsler = isler.filter(t => t !== 'kirpma' || h.tur === 'koyun');
@@ -1640,6 +1650,7 @@ async function agilYukle() {
       : '';
     return `<tr>
       <td>${h.simge} ${h.ad}</td><td>${h.adet} / ${h.kapasite}</td>
+      <td>${gunYazi ? `${gunYazi}${hazir ? carpanYazi : ' · henüz olgunlaşmadı'}` : '—'}</td>
       <td>${v.fiyatlar[h.tur]} akçe</td>
       <td class="islemHucresi">
         <button data-hayvan="${h.tur}">Satın al</button>
@@ -2585,7 +2596,19 @@ async function adminYukle() {
     tarla_limit: 'Tarla sınırı', agil_limit: 'Ağıl sınırı',
     is_gunu_saat: 'Saat başına iş günü', secim_sure_saat: 'Adaylık süresi (saat)',
     secim_katilim_akce: 'Seçim katılım ücreti', secim_ozellik_sinir: 'Aday özellik şartı',
-    pazar_ortak: 'Pazar ortak mı'
+    pazar_ortak: 'Pazar ortak mı',
+    // Hayvan verimi
+    hayvan_olgun_gun: 'Ürün için en az gün', hayvan_gun_1: '1. gün verim çarpanı',
+    hayvan_gun_2: '2. gün verim çarpanı', hayvan_gun_3: '3. gün verim çarpanı',
+    hayvan_gun_4: '4. gün verim çarpanı', hayvan_gun_5: '5. gün verim çarpanı',
+    hayvan_gun_6: '6. gün verim çarpanı',
+    tavuk_olgun_gun: 'Tavuk en fazla gün', koyun_olgun_gun: 'Koyun en fazla gün',
+    inek_olgun_gun: 'İnek en fazla gün', dana_olgun_gun: 'Dana en fazla gün',
+    yumurta_tavuk_miktar: 'Tavuk yumurta miktarı', sut_koyun_miktar: 'Koyun süt miktarı',
+    sut_inek_miktar: 'İnek süt miktarı', yun_1gun: 'Yün (1 gün)', yun_2gun: 'Yün (2 gün)',
+    koyun_kesim_deri: 'Koyun kesim derisi', inek_kesim_et: 'İnek kesim eti',
+    inek_kesim_deri: 'İnek kesim derisi', dana_kesim_et: 'Dana kesim eti',
+    dana_kesim_deri: 'Dana kesim derisi', tavuk_but_kg: 'Tavuk but adedi'
   };
   const ayarYazi = (x) => (typeof x === 'object' && x !== null)
     ? JSON.stringify(x) : String(x);
@@ -2802,6 +2825,37 @@ async function adminYukle() {
         <td class="bos">${a.note || ''}</td>
         <td><button data-daga="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>'
     : '<p class="bos">Doğa ayarı bulunamadı.</p>';
+
+  // --- HAYVAN VERİMİ ---------------------------------------------------------
+  // Gün çarpanları ve tür başına olgunlaşma/verim ayarları buradan düzenlenir.
+  const hk = $('#adminHayvan');
+  if (hk) {
+    hk.innerHTML = (v.hayvanAyarlar && v.hayvanAyarlar.length)
+      ? '<table><tr><th>Ayar</th><th>Değer</th><th>Ne işe yarar</th><th></th></tr>' +
+        v.hayvanAyarlar.map(a => `<tr>
+          <td>${hAd[a.key] || a.key}<br><span class="bos">${a.key}</span></td>
+          <td><input id="hvn-${a.key}" value="${meslekYazi(a.value)}" style="width:80px"></td>
+          <td class="bos">${a.note || ''}</td>
+          <td><button data-hvna="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>'
+      : '<p class="bos">Hayvan ayarı bulunamadı.</p>';
+
+    // Gün çarpanı kutusu: 1–6. günler tek tabloda, hızlı düzenleme
+    if (v.gunCarpan && Object.keys(v.gunCarpan).length) {
+      hk.innerHTML += '<p class="bos">Gün çarpanı özeti: '
+        + Object.entries(v.gunCarpan).map(([g, c]) => `<strong>${g}. gün ×${Number(c).toFixed(2)}</strong>`).join(' · ')
+        + '</p>';
+    }
+
+    $$('[data-hvna]').forEach(b => b.onclick = async () => {
+      try {
+        const deger = $(`#hvn-${b.dataset.hvna}`).value;
+        await api('/admin/ayar', { method: 'POST',
+          body: JSON.stringify({ key: b.dataset.hvna, deger }) });
+        $('#hataAyar').textContent = `${b.dataset.hvna} kaydedildi.`;
+        await adminYukle(); await agilYukle();
+      } catch (e) { $('#hataAyar').textContent = e.message; }
+    });
+  }
 
   // --- MADEN REZERVLERİ ------------------------------------------------------
   // Her beylik ve her maden için ayrı satır; tek tek doldurulabilir.
