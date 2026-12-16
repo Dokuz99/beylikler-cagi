@@ -170,7 +170,8 @@
     <h2>Doğa — <span id="dogaYer"></span></h2>
     <p class="bos" id="dogaBilgi"></p>
     <div class="satir" id="dogaDugmeler">
-      <button id="balikBtn">Balık tut (1 iş günü)</button>
+      <button id="balikBtn">Oltayla balık tut</button>
+      <button id="kayikBtn">Kayıkla balık tut</button>
       <button id="odunBtn">Odun kes (1 iş günü)</button>
     </div>
     <p class="bos" id="dogaYok"></p>
@@ -982,6 +983,27 @@ async function dogaYukle() {
     balikBtn.disabled = true;
     balikBtn.textContent = 'Balık tut (deniz tükendi)';
   }
+  // Balık: olta ve kayık ayrı seçenek. Yalnızca elde olan gösterilir.
+  const kb = $('#kayikBtn');
+  if (kb) {
+    const oltaVar = Number(v.olta || 0) >= 1;
+    const kayikVar = Number(v.kayik || 0) >= 1;
+    balikBtn.hidden = !v.deniz || !oltaVar;
+    kb.hidden = !v.deniz || !kayikVar;
+    if (oltaVar) balikBtn.textContent = 'Oltayla balık tut';
+    if (kayikVar) kb.textContent = 'Kayıkla balık tut';
+    // Hiçbiri yoksa uyarı
+    if (v.deniz && !oltaVar && !kayikVar) {
+      $('#dogaYok').textContent =
+        'Balık tutmak için olta ya da kayık gerekir; elinde ikisi de yok.';
+    } else {
+      $('#dogaYok').textContent = '';
+    }
+    if (v.deniz && v.balikTukendi) {
+      if (oltaVar) balikBtn.disabled = true;
+      kb.disabled = true;
+    }
+  }
   odunBtn.hidden = !v.orman;
   if (!v.deniz && !v.orman && !v.madenler.length) {
     $('#dogaCalisma').innerHTML = '<p class="bos">Bu beyliğin doğal kaynağı yok; burada yapabileceğin bir doğa işi bulunmuyor.</p>';
@@ -1020,7 +1042,9 @@ async function dogaYukle() {
   }
 }
 
-$('#balikBtn').onclick = () => dogaBasla('balik');
+$('#balikBtn').onclick = () => dogaBasla('balik', 'olta');
+const kayikBtn2 = $('#kayikBtn');
+if (kayikBtn2) kayikBtn2.onclick = () => dogaBasla('balik', 'kayik');
 $('#odunBtn').onclick = () => dogaBasla('odun');
 async function dogaBasla(tip, urunId) {
   $('#hataDoga').textContent = '';

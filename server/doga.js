@@ -114,6 +114,12 @@ async function durum(pool, playerId) {
       balta: balta ? Number(balta.qty) : 0,
       kazma: kazma ? Number(kazma.qty) : 0,
       olta: olta ? Number(olta.qty) : 0,
+      kayik: await (async () => {
+        const { rows: [k] } = await c.query(
+          `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='kayik'`, [playerId])
+          .catch(() => ({ rows: [null] }));
+        return k ? Number(k.qty) : 0;
+      })(),
       madenler,
       balikRenk,
       balikTukendi,
