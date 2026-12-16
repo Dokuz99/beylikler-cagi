@@ -725,9 +725,12 @@ async function karakterYukle() {
     const itemId = ev.currentTarget.dataset.sat;
     const elinde = Number(ev.currentTarget.dataset.adet);
     const u = v.envanter.urunler.find(x => x.item_id === itemId);
+    // Fiyat aralığı: ürünün kendi sınırı varsa o, yoksa genel sınır
+    const mn = Number(u && u.min_fiyat) || s2.min;
+    const mx = Number(u && u.max_fiyat) || s2.max;
     const secilen = await islemPenceresi({
       tetik: ev.currentTarget,
-      baslik: 'Satışa koy', urun: u, elinde, min: s2.min, max: s2.max, fiyatVar: true });
+      baslik: 'Satışa koy', urun: u, elinde, min: mn, max: mx, fiyatVar: true });
     if (!secilen) return;
     try {
       const out = await api('/envanter/sat', { method: 'POST',
@@ -916,9 +919,11 @@ async function envanterYukle() {
     const itemId = ev.currentTarget.dataset.sat;
     const elinde = Number(ev.currentTarget.dataset.adet);
     const u = v.urunler.find(x => x.item_id === itemId);
+    const mn2 = Number(u && u.min_fiyat) || s.min;
+    const mx2 = Number(u && u.max_fiyat) || s.max;
     const secilen = await islemPenceresi({
       tetik: ev.currentTarget,
-      baslik: 'Satışa koy', urun: u, elinde, min: s.min, max: s.max, fiyatVar: true });
+      baslik: 'Satışa koy', urun: u, elinde, min: mn2, max: mx2, fiyatVar: true });
     if (!secilen) return;
     try {
       const out = await api('/envanter/sat', { method: 'POST',
@@ -1101,10 +1106,11 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
     kutu.className = 'miniPencere';
     // Adet pencerenin ICINDE secilir: stok kadar secenek sunulur.
     // Sat: adet + fiyat. Eve birak / depodan al: yalnizca adet.
+    // Adet kutusu stok kadar secenekle ve STOK DEGERI SECILI gelir.
+    // Kullanici isterse azaltir; varsayilan "hepsi".
     const secenek = Array.from({ length: elinde }, (_, i) => i + 1)
-      .map(n => `<option value="${n}">${n}</option>`).join('');
-    // Adet kutusu hazir gelir: stok kadar secenek, ilk deger 1.
-    // Yaninda stok degeri yazar; kullanici ne kadar alabilecegini gorur.
+      .map(n => `<option value="${n}"${n === elinde ? ' selected' : ''}>${n}</option>`)
+      .join('');
     const adetSatiri = `<label class="miniEtiket">Adet
         <select class="miniAdet adetKutu">${secenek}</select></label>
         <span class="bos miniStok">stok ${elinde}</span>`;
@@ -1114,6 +1120,7 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
            <label class="miniEtiket">Fiyat
              <input class="miniFiyat adetKutu" type="number" min="${min}" max="${max}" value="${min}">
            </label>
+           <span class="bos miniAralik">${min}-${max} akçe</span>
            <span class="miniDugmeler">
              <button class="miniTamam">Satışa koy</button>
              <button type="button" class="miniVazgec">Vazgeç</button>
