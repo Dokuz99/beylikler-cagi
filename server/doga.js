@@ -128,9 +128,13 @@ async function durum(pool, playerId) {
   } finally { c.release(); }
 }
 
-// tip: 'balik' | 'odun' | 'maden'
+// tip: 'balik' | 'odun'
+// Maden çıkarma doğadan KALDIRILDI: madenler yalnızca beyliklerin
+// açtığı iş ilanlarıyla çıkarılır (her beylik kendi madeninde).
 async function basla(pool, playerId, tip, urunId) {
-  if (!['balik', 'odun', 'maden'].includes(tip)) throw new Error('Geçersiz iş');
+  if (!['balik', 'odun'].includes(tip))
+    throw new Error('Burada yalnızca balık tutulur ya da odun kesilir. '
+      + 'Maden çıkarmak için beyliğin iş ilanına başvur.');
   return tx(pool, async c => {
     const p = await bulunduguYer(c, playerId);
     if (!p) throw new Error('Oyuncu bulunamadı');
@@ -152,20 +156,7 @@ async function basla(pool, playerId, tip, urunId) {
     if (tip === 'odun' && !p.orman)
       throw new Error(`Bu beyliğin (${p.bulundugu_ad}) ormanı yok. Odun yalnızca Yeşilova Beyliği'nde kesilir.`);
 
-    let cikti;
-    if (tip === 'maden') {
-      const { rows: maden } = await c.query(
-        `SELECT urun_id, rezerv FROM kaynaklar
-          WHERE beylik_id=$1 AND tip='maden' AND urun_id=$2 FOR UPDATE`,
-        [p.yer_id, String(urunId || '')]);
-      if (!maden.length)
-        throw new Error('Bu maden bulunduğun beyliğin kaynağı değil. Maden çıkarmak için o beyliğe gitmelisin.');
-      if (Number(maden[0].rezerv || 0) <= 0)
-        throw new Error('Bu maden tükendi; kendine gelmesini beklemelisin.');
-      cikti = maden[0].urun_id;
-    } else {
-      cikti = tip === 'odun' ? 'odun' : 'balik';
-    }
+    const cikti = tip === 'odun' ? 'odun' : 'balik';
 
     // Araç: odun için balta, maden için kazma.
     // Balıkta araç zorunluluğu aşağıda ayrıca ele alınır (olta ya da kayık).

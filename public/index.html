@@ -178,7 +178,7 @@
     <div id="madenKutu"></div>
     <p class="hata" id="hataDoga"></p>
     <div id="dogaCalisma"></div>
-    <p class="bos">Bu işler bulunduğun beyliğe göredir. Balık yalnızca deniz kıyısındaki beyliğin
+    <p class="bos">Bu işler bulunduğun beyliğe göredir. Maden çıkarma doğada yok; beylik iş ilanıyla yapılır. Balık yalnızca deniz kıyısındaki beyliğin
       içindeyken tutulur, odun yalnızca ormanı olan beyliğin içindeyken kesilir, maden yalnızca
       o beyliğin kendi madeninde çıkarılır. Çıkan ürün senin envanterinde kalır.
       Başka beyliğin kaynağını kullanmak için oraya seyahat etmelisin.</p>
@@ -1009,25 +1009,20 @@ async function dogaYukle() {
     $('#dogaCalisma').innerHTML = '<p class="bos">Bu beyliğin doğal kaynağı yok; burada yapabileceğin bir doğa işi bulunmuyor.</p>';
   }
 
-  // Her maden ayrı satırda: simge, ad, süre ve ücret
-  $('#madenKutu').innerHTML = v.madenler.length
-    ? '<h3>Bu beyliğin madenleri</h3>' +
-      '<table><tr><th>Maden</th><th>Süre</th><th>Kazanç</th><th></th></tr>' +
-      v.madenler.map(m => `<tr>
-        <td><span class="rezerv ${m.renk}" title="${
-          m.renk === 'yesil' ? 'Rezerv bol' : m.renk === 'sari' ? 'Rezerv azalıyor' : 'Rezerv tükeniyor'
-        }"></span> ${m.simge} ${m.ad}</td>
-        <td>1 iş günü</td>
-        <td>${v.doga_ucret} akçe</td>
-        <td>${m.tukendi
-          ? `<span class="bos">tükendi${v.yonetici ? ` · yenilenme %${v.madenKendineGelme}` : ' · kendine gelmesini bekle'}</span>`
-          : `<button data-maden="${m.maden}">Çıkar</button>`}</td></tr>`).join('') + '</table>'
-      + (v.yonetici
-        ? `<p class="bos">Yönetici: madenler her iş günü rezervin %${v.madenKendineGelme} kadarını geri kazanır.
-             Bu oranı Admin panelindeki doğa ayarlarından değiştirebilirsin.</p>`
-        : '')
-    : '<p class="bos">Bu beyliğin madeni yok.</p>';
-  $$('[data-maden]').forEach(b => b.onclick = () => dogaBasla('maden', b.dataset.maden));
+  // MADEN ÇIKARMA KALDIRILDI: madenler yalnızca beyliklerin açtığı iş
+  // ilanlarıyla çıkarılır. Doğa sekmesinde yalnızca balık ve odun var.
+  const mk = $('#madenKutu');
+  if (mk) {
+    mk.innerHTML = v.madenler.length
+      ? '<h3>Bu beyliğin madenleri</h3>'
+        + '<p class="bos">Madenler doğadan kazılmaz; beylik iş ilanıyla çıkarılır. '
+        + 'İş İlanları sekmesinden başvurabilirsin.</p>'
+        + '<table><tr><th>Maden</th><th>Durum</th></tr>'
+        + v.madenler.map(m => `<tr><td><span class="rezerv ${m.renk}"></span> `
+          + `${m.simge} ${m.ad}</td><td class="bos">${m.tukendi ? 'tükendi' : 'iş ilanıyla çıkarılır'}</td></tr>`)
+          .join('') + '</table>'
+      : '';
+  }
 
   if (v.calisma) {
     const bitti = new Date(v.calisma.bitis) <= new Date();
