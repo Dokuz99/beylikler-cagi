@@ -16,7 +16,7 @@ const GIYSI = {
 };
 // Savaş aletleri ayri tutulur: onlar giyilir ama karizma vermez,
 // saldiri/savunma degerleri savas_silahlari tablosundan okunur.
-const SILAH = { kilic: 'silah', mizrak: 'silah', zirh: 'zirh', kalkan: 'kalkan' };
+const SILAH = { kilic: 'silah', mizrak: 'silah', sopa: 'silah', zirh: 'zirh', kalkan: 'kalkan' };
 const GİYİLECEK = [...Object.keys(GIYSI), ...Object.keys(SILAH)];
 
 // Özellik üst sınırı: bu değere ulaşan oyuncuda giysi etkisi üzerine eklenir
