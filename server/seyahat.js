@@ -181,7 +181,9 @@ async function sohbet(pool, playerId) {
       const r = await c.query(
         `SELECT s.id, s.mesaj, s.at, pl.username
            FROM yol_sohbet s JOIN players pl ON pl.id = s.yazan
-          WHERE s.oda_a=$1 AND s.oda_b=$2
+          WHERE (s.oda_a=$1 AND s.oda_b=$2)
+             OR (s.oda_a IS NULL AND LEAST(s.cikis_id, s.hedef_id)=$1
+                 AND GREATEST(s.cikis_id, s.hedef_id)=$2)
           ORDER BY s.at DESC LIMIT 50`, [oda.oda_a, oda.oda_b]);
       mesajlar = r.rows.reverse();
     } catch (e) { if (e.code !== '42P01') throw e; }

@@ -1971,15 +1971,21 @@ async function yolYukle() {
 
     // Haydutluk: aynı yoldaki yolcular hedef olabilir
     const hedefler = (v.yoldakiler || []).filter(y => y.username !== v.ben);
-    $('#yolHaydut').innerHTML = hedefler.length
-      ? '<div class="satir"><select id="haydutHedef">'
+    const hedefKutu = hedefler.length
+      ? '<select id="haydutHedef">'
         + hedefler.map(y => `<option value="${y.id}">${y.username}</option>`).join('')
-        + '</select><button id="haydutSal">Haydutluk yap</button></div>'
-      : '<p class="bos">Saldırabileceğin başka yolcu yok.</p>';
+        + '</select>'
+      : '<span class="bos">Aynı yolda başka yolcu yok — saldıracak kimse yok.</span>';
+
+    $('#yolHaydut').innerHTML = `<div class="satir">${hedefKutu}
+        <button id="haydutSal"${hedefler.length ? '' : ' disabled'}>Haydutluk yap</button>
+      </div>`;
 
     const salBtn = $('#haydutSal');
     if (salBtn) salBtn.onclick = async () => {
-      const hedef = Number($('#haydutHedef').value);
+      const secim = $('#haydutHedef');
+      if (!secim) { $('#hataHaydut').textContent = 'Saldıracak yolcu yok.'; return; }
+      const hedef = Number(secim.value);
       try {
         const o = await api('/yol/haydut', { method: 'POST',
           body: JSON.stringify({ hedef }) });
