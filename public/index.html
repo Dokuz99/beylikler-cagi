@@ -1411,11 +1411,17 @@ async function pazarYukle() {
   // Satıcı bilgisi yok; aynı ürün + aynı fiyat tek satırda
   $('#pazarListe').innerHTML = v.satirlar.length
     ? '<table><tr><th>Ürün</th><th>Birim fiyat</th><th>Toplam</th><th>Al</th><th></th></tr>' +
-      v.satirlar.map(s => `<tr><td>${s.simge} ${s.ad}</td><td>${s.fiyat} akçe</td>
+      v.satirlar.map(s => {
+        // Stok kadar seçenek: açılır sekmeden adet seçilir
+        const stok = Math.max(1, Number(s.toplam) || 1);
+        const secenek = Array.from({ length: stok }, (_, i) => i + 1)
+          .map(n => `<option value="${n}"${n === 1 ? ' selected' : ''}>${n}</option>`).join('');
+        return `<tr><td>${s.simge} ${s.ad}</td><td>${s.fiyat} akçe</td>
         <td>${s.toplam}</td>
-        <td><input type="number" min="1" value="1" id="al-${s.item_id}-${s.fiyat}" style="width:70px">
+        <td><select id="al-${s.item_id}-${s.fiyat}" class="adetKutu">${secenek}</select>
             <button data-al="${s.item_id}" data-fiyat="${s.fiyat}" data-toplam="${s.toplam}">Al</button></td>
-        <td><span id="secim-${s.item_id}-${s.fiyat}" class="satir" hidden></span></td></tr>`).join('') + '</table>'
+        <td><span id="secim-${s.item_id}-${s.fiyat}" class="satir" hidden></span></td></tr>`;
+      }).join('') + '</table>'
     : '<p class="bos">Pazarda ilan yok.</p>';
 
   $('#pazarIlanlarim').innerHTML = v.ilanlarim.length
