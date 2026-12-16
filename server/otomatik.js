@@ -137,6 +137,7 @@ async function dogaBitir(c, cal) {
     await inv.beylikEkle(c, yer.yer, cal.urun_id, cikti);
     if (yan && yanAdet) await inv.beylikEkle(c, yer.yer, yan, yanAdet);
   } else if (cal.tip === 'odun') {
+    // Odun isi yalnizca odun verir. Yan urun yoktur.
     cikti = sayi(duz(await ayar(c, 'odun_cikti', 5)));
     await inv.ekle(c, cal.player_id, 'odun', cikti);
   } else {

@@ -124,7 +124,7 @@ async function tarifKaydet(pool, playerId, { meslek, urunId, malzeme, sureGun, g
   if (!Number.isInteger(sure) || sure < 1 || sure > 30)
     throw new Error('Süre 1-30 iş günü arasında olmalı');
 
-  // Malzeme: {"demir": 2, "kereste": 1} biçiminde
+  // Malzeme: {"demir": 2, "odun": 1} biçiminde
   let mal = malzeme;
   if (typeof mal === 'string') {
     try { mal = JSON.parse(mal); }

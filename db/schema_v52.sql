@@ -54,7 +54,7 @@ ON CONFLICT (meslek, urun_id) DO UPDATE
 -- 4) Marangoz tarifi: kalkan
 DELETE FROM uretim_tarifleri WHERE meslek='marangoz' AND urun_id='kalkan';
 INSERT INTO uretim_tarifleri (meslek, urun_id, malzeme, sure_gun, gerek_guc, gerek_zeka) VALUES
- ('marangoz', 'kalkan', '{"kereste": 3}', 3, 40, 60)
+ ('marangoz', 'kalkan', '{"odun": 3}', 3, 40, 60)
 ON CONFLICT (meslek, urun_id) DO UPDATE
   SET malzeme = EXCLUDED.malzeme, sure_gun = EXCLUDED.sure_gun;
 

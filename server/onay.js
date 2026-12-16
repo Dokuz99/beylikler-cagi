@@ -432,7 +432,7 @@ async function uygula(c, beylikId, islem, veri) {
       const r = await c.query(
         `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan,
                               veren_id, is_turu, aktif)
-         VALUES ($1,'nobet','kereste','bicak',$2,$3,NULL,'nobet',TRUE) RETURNING id`,
+         VALUES ($1,'nobet','odun','bicak',$2,$3,NULL,'nobet',TRUE) RETURNING id`,
         [beylikId, ucret, kisi]);
       i = r.rows[0];
       await c.query('RELEASE SAVEPOINT nobet_ekle');

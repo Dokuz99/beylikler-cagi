@@ -1,6 +1,6 @@
 // BEYLİKLER ÇAĞI - Doğa işleri: balık, odun, maden
 // KURAL: Yalnızca MADEN işinde ürün beyliğin deposuna gider ve çalışana
-// akçe ödenir. Balık ve kereste oyuncunun envanterinde kalır, ücret yoktur.
+// akçe ödenir. Balık ve odun oyuncunun envanterinde kalır, ücret yoktur.
 // Ücreti beylik belirler; varsayılan 10, üst sınır 50 akçe.
 const inv = require('./inventory');
 
@@ -206,7 +206,7 @@ async function basla(pool, playerId, tip, urunId) {
   });
 }
 
-// Toplama: maden beyliğe, balık/kereste oyuncuya gider
+// Toplama: maden beyliğe, balık/odun oyuncuya gider
 async function topla(pool, playerId, calismaId) {
   return tx(pool, async c => {
     const { rows: [cal] } = await c.query(
@@ -255,6 +255,7 @@ async function topla(pool, playerId, calismaId) {
         }
       }
     } else if (cal.tip === 'odun') {
+      // Odun isi yalnizca odun verir. Yan urun yoktur.
       cikti = sayi(duz(await ayar(c, 'odun_cikti', 5)));
     } else if (cal.tip === 'balik_sandal' || cal.tip === 'balik') {
       const sandalli = cal.tip === 'balik_sandal';

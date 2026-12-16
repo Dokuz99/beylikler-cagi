@@ -338,7 +338,6 @@ async function bitir(pool, playerId, calismaId) {
     }
 
     await inv.beylikEkle(c, beylikId, cal.urun_id, cikti);
-    if (yan && yanAdet) await inv.beylikEkle(c, beylikId, yan, yanAdet);
 
     const { rows: [b] } = await c.query(
       `SELECT hazine FROM beyliks WHERE id=$1 FOR UPDATE`, [beylikId]);

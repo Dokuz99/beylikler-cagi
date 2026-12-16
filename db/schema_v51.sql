@@ -1,5 +1,5 @@
 -- BEYLİKLER ÇAĞI - Marangoz ve Fırıncı meslekleri
--- Marangoz: keresteden sopa, sepet, kayık ve kürek üretir.
+-- Marangoz: odundan sopa, sepet, kayık ve kürek üretir.
 -- Fırıncı: buğdaydan ekmek yapar (5 ekmek = 3 buğday + 1 odun).
 -- Sopa demirciden alınır, marangoza geçer.
 
@@ -29,13 +29,13 @@ UPDATE items SET simge = '🪵' WHERE id = 'sopa';
 -- 3) Sopa demirciden çıkarılır
 DELETE FROM uretim_tarifleri WHERE meslek = 'demirci' AND urun_id = 'sopa';
 
--- 4) Marangoz tarifleri: hepsi keresteden
+-- 4) Marangoz tarifleri: hepsi odundan
 DELETE FROM uretim_tarifleri WHERE meslek = 'marangoz';
 INSERT INTO uretim_tarifleri (meslek, urun_id, malzeme, sure_gun, gerek_guc, gerek_zeka) VALUES
- ('marangoz', 'sopa',  '{"kereste": 1}', 1, 40, 60),
- ('marangoz', 'sepet', '{"kereste": 1}', 1, 40, 60),
- ('marangoz', 'kurek', '{"kereste": 2}', 2, 40, 60),
- ('marangoz', 'kayik', '{"kereste": 6}', 5, 40, 60);
+ ('marangoz', 'sopa',  '{"odun": 1}', 1, 40, 60),
+ ('marangoz', 'sepet', '{"odun": 1}', 1, 40, 60),
+ ('marangoz', 'kurek', '{"odun": 2}', 2, 40, 60),
+ ('marangoz', 'kayik', '{"odun": 6}', 5, 40, 60);
 
 -- 5) Fırıncı tarifi: 5 ekmek = 3 buğday + 1 odun
 DELETE FROM uretim_tarifleri WHERE meslek = 'firinci';
