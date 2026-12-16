@@ -345,6 +345,40 @@ async function madenDoldur(pool, playerId) {
   });
 }
 
+// Urun fiyat sinirlari: katalogdaki her urun icin ayri ayri
+async function fiyatListe(pool, playerId) {
+  const c = await pool.connect();
+  try {
+    await kontrol(c, playerId);
+    const { rows } = await c.query(
+      `SELECT f.item_id, i.ad, i.simge, i.kategori, i.agirlik,
+              f.min_fiyat, f.max_fiyat
+         FROM urun_fiyat f JOIN items i ON i.id = f.item_id
+        ORDER BY i.kategori, i.ad`);
+    return { fiyatlar: rows };
+  } finally { c.release(); }
+}
+
+// Tek urunun fiyat sinirini yaz
+async function fiyatKaydet(pool, playerId, itemId, minFiyat, maxFiyat) {
+  return tx(pool, async c => {
+    await kontrol(c, playerId);
+    const mn = Number(minFiyat), mx = Number(maxFiyat);
+    if (!Number.isInteger(mn) || mn < 1) throw new Error('En alt fiyat en az 1 olmalı');
+    if (!Number.isInteger(mx) || mx < mn) throw new Error('En üst fiyat alttan küçük olamaz');
+    const { rows: [it] } = await c.query(`SELECT ad FROM items WHERE id=$1`, [String(itemId)]);
+    if (!it) throw new Error('Ürün bulunamadı');
+    await c.query(
+      `INSERT INTO urun_fiyat (item_id, min_fiyat, max_fiyat, guncellendi)
+       VALUES ($1,$2,$3,now())
+       ON CONFLICT (item_id) DO UPDATE
+         SET min_fiyat=EXCLUDED.min_fiyat, max_fiyat=EXCLUDED.max_fiyat,
+             guncellendi=now()`, [String(itemId), mn, mx]);
+    await kaydet(c, playerId, 'urun_fiyat', { item: itemId, min: mn, max: mx });
+    return { itemId, min: mn, max: mx, ad: it.ad };
+  });
+}
+
 async function ayarKur(pool, playerId, key, deger) {
   key = String(key || '').trim();
   if (!key) throw new Error('Ayar adı gerekli');
@@ -486,5 +520,6 @@ async function gunSonu(pool, playerId) {
   });
 }
 
-module.exports = { durum, hediyeVer, envanterSifirla, madenListe, madenRezerv, madenDoldur, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
+module.exports = { durum, hediyeVer, envanterSifirla, madenListe, madenRezerv, madenDoldur,
+  fiyatListe, fiyatKaydet, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
   secimIslem, gunSonu, tarifKaydet, tarifSil, silahKaydet, silahEkle, gorevVer, adminMi };
