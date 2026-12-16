@@ -87,11 +87,19 @@ async function durum(pool, playerId) {
       balikTukendi = rez <= 0;
     }
 
+    // Yonetici icin: maden yenilenme orani ve yetki bilgisi
+    const { rows: [yn] } = await c.query(
+      `SELECT admin FROM players WHERE id=$1`, [playerId])
+      .catch(() => ({ rows: [null] }));
+    const yonetici = !!(yn && yn.admin);
+    const madenKendineGelme = sayi(duz(await ayar(c, 'maden_kendine_gelme', 2)));
+
     return {
       beylik: p.bulundugu_ad,
       beylik_id: p.yer_id,
       kendi_beyligim: p.yer_id === p.beylik_id,
       deniz: p.kiyi, orman: p.orman,
+      yonetici, madenKendineGelme,
       madenVar: madenler.length > 0,
       doga_ucret: p.doga_ucret,          // beyligin belirledigi ucret
       ucret_ust_sinir: await ucretSiniri(c),

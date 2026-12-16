@@ -987,8 +987,12 @@ async function dogaYukle() {
         <td>1 iş günü</td>
         <td>${v.doga_ucret} akçe</td>
         <td>${m.tukendi
-          ? '<span class="bos">tükendi</span>'
+          ? `<span class="bos">tükendi${v.yonetici ? ` · yenilenme %${v.madenKendineGelme}` : ' · kendine gelmesini bekle'}</span>`
           : `<button data-maden="${m.maden}">Çıkar</button>`}</td></tr>`).join('') + '</table>'
+      + (v.yonetici
+        ? `<p class="bos">Yönetici: madenler her iş günü rezervin %${v.madenKendineGelme} kadarını geri kazanır.
+             Bu oranı Admin panelindeki doğa ayarlarından değiştirebilirsin.</p>`
+        : '')
     : '<p class="bos">Bu beyliğin madeni yok.</p>';
   $$('[data-maden]').forEach(b => b.onclick = () => dogaBasla('maden', b.dataset.maden));
 
