@@ -290,14 +290,15 @@ async function madenListe(pool, playerId) {
   const c = await pool.connect();
   try {
     await kontrol(c, playerId);
+    // Maden, orman ve balik: her kaynagin rezervi ayri ayri yonetilir
     const { rows } = await c.query(
       `SELECT k.id, k.beylik_id, b.ad AS beylik, k.urun_id, i.ad AS urun,
-              i.simge, k.rezerv, k.rezerv_max, k.verim
+              i.simge, k.rezerv, k.rezerv_max, k.verim, k.tip
          FROM kaynaklar k
          JOIN beyliks b ON b.id = k.beylik_id
          JOIN items i ON i.id = k.urun_id
-        WHERE k.tip = 'maden'
-        ORDER BY b.ad, i.ad`);
+        WHERE k.tip IN ('maden','orman','balik')
+        ORDER BY k.tip, b.ad, i.ad`);
     return { madenler: rows };
   } finally { c.release(); }
 }
@@ -309,7 +310,7 @@ async function madenRezerv(pool, playerId, kaynakId, deger) {
     const { rows: [k] } = await c.query(
       `SELECT id, rezerv, rezerv_max FROM kaynaklar WHERE id=$1 FOR UPDATE`,
       [Number(kaynakId)]);
-    if (!k) throw new Error('Maden bulunamadı');
+    if (!k) throw new Error('Kaynak bulunamadı');
 
     const max = Number(k.rezerv_max) || 0;
     // "dolu" ya da bos deger: rezerv_max'a esitlenir
@@ -339,7 +340,7 @@ async function madenDoldur(pool, playerId) {
     await kontrol(c, playerId);
     const { rowCount } = await c.query(
       `UPDATE kaynaklar SET rezerv = rezerv_max, tukendi = FALSE
-        WHERE tip = 'maden'`);
+        WHERE tip IN ('maden','orman','balik')`);
     await kaydet(c, playerId, 'maden_doldur', { adet: rowCount });
     return { doldurulan: rowCount || 0 };
   });

@@ -368,11 +368,12 @@
     <div id="adminDoga"></div>
     <p class="hata" id="hataDoga"></p>
 
-    <h4>Maden rezervleri (beylik ve maden bazında)</h4>
-    <p class="bos">Her madene ayrı ayrı rezerv yazılır. Boş bırakırsan o maden
-      dolu olur (üst sınırına çıkar).</p>
+    <h4>Kaynak rezervleri (beylik · maden, orman ve balık)</h4>
+    <p class="bos">Her beyliğin madeni, ormanı ve balığı ayrı ayrı yazılır.
+      Boş bırakırsan o kaynak dolu olur (üst sınırına çıkar).
+      Yeşil bol, sarı azalıyor, kırmızı tükeniyor demektir.</p>
     <div class="satir">
-      <button id="madenDoldurBtn">Bütün madenleri doldur</button>
+      <button id="madenDoldurBtn">Bütün kaynakları doldur</button>
     </div>
     <div id="adminMadenler"></div>
     <p class="hata" id="hataMaden"></p>
@@ -2793,14 +2794,17 @@ async function adminYukle() {
     api('/admin/maden').then(mv => {
       const liste = (mv && mv.madenler) || [];
       if (!liste.length) { mk.innerHTML = '<p class="bos">Maden bulunamadı.</p>'; return; }
-      mk.innerHTML = '<table><tr><th>Beylik</th><th>Maden</th>'
+      const tipAd = { maden: 'Maden', orman: 'Orman', balik: 'Balık' };
+      mk.innerHTML = '<table><tr><th>Beylik</th><th>Tür</th><th>Kaynak</th>'
         + '<th>Rezerv</th><th>Üst sınır</th><th>Durum</th><th></th></tr>'
         + liste.map(m => {
             const rez = Number(m.rezerv || 0), max = Number(m.rezerv_max || 0) || 1;
             const oran = Math.round((rez / max) * 100);
             const renk = oran >= 60 ? 'yesil' : (oran >= 25 ? 'sari' : 'kirmizi');
             return `<tr>
-              <td>${m.beylik}</td><td>${m.simge || ''} ${m.urun}</td>
+              <td>${m.beylik}</td>
+              <td class="bos">${tipAd[m.tip] || m.tip}</td>
+              <td>${m.simge || ''} ${m.urun}</td>
               <td><input id="mz-${m.id}" class="adetKutu" value="${rez}"></td>
               <td class="bos">${max}</td>
               <td><span class="rezerv ${renk}"></span> %${oran}</td>
