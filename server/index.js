@@ -287,6 +287,12 @@ app.post('/api/admin/silah', wrap(async r =>
 app.post('/api/admin/silah/ekle', wrap(async r =>
   admin.silahEkle(pool, uid(r), String((r.body && r.body.itemId) || ''))));
 // Divan görevi verme: admin istediği oyuncuya atar
+// Maden rezervleri: listele, tek madene yaz, hepsini doldur
+app.get('/api/admin/maden', wrap(async r => admin.madenListe(pool, uid(r))));
+app.post('/api/admin/maden/rezerv', wrap(async r =>
+  admin.madenRezerv(pool, uid(r), Number(r.body && r.body.kaynak),
+    r.body && r.body.deger)));
+app.post('/api/admin/maden/doldur', wrap(async r => admin.madenDoldur(pool, uid(r))));
 // Yöneticiye katalogdaki her üründen hediye
 app.post('/api/admin/hediye', wrap(async r => admin.hediyeVer(pool, uid(r))));
 // Bir oyuncunun envanterini boşalt (yönetici testi)

@@ -285,6 +285,66 @@ async function envanterSifirla(pool, playerId, hedefId) {
   });
 }
 
+// Maden rezervleri: her beylik ve her maden icin ayri ayri.
+async function madenListe(pool, playerId) {
+  const c = await pool.connect();
+  try {
+    await kontrol(c, playerId);
+    const { rows } = await c.query(
+      `SELECT k.id, k.beylik_id, b.ad AS beylik, k.urun_id, i.ad AS urun,
+              i.simge, k.rezerv, k.rezerv_max, k.verim
+         FROM kaynaklar k
+         JOIN beyliks b ON b.id = k.beylik_id
+         JOIN items i ON i.id = k.urun_id
+        WHERE k.tip = 'maden'
+        ORDER BY b.ad, i.ad`);
+    return { madenler: rows };
+  } finally { c.release(); }
+}
+
+// Tek bir madene rezerv yaz (dolu ya da belirli deger)
+async function madenRezerv(pool, playerId, kaynakId, deger) {
+  return tx(pool, async c => {
+    await kontrol(c, playerId);
+    const { rows: [k] } = await c.query(
+      `SELECT id, rezerv, rezerv_max FROM kaynaklar WHERE id=$1 FOR UPDATE`,
+      [Number(kaynakId)]);
+    if (!k) throw new Error('Maden bulunamadı');
+
+    const max = Number(k.rezerv_max) || 0;
+    // "dolu" ya da bos deger: rezerv_max'a esitlenir
+    let yeni = max;
+    if (deger !== undefined && deger !== null && String(deger).trim() !== ''
+        && String(deger).trim().toLowerCase() !== 'dolu') {
+      yeni = Number(deger);
+      if (!Number.isFinite(yeni) || yeni < 0)
+        throw new Error('Rezerv 0 ya da daha büyük olmalı');
+    }
+    if (yeni > max) {
+      // Ust siniri da yukselt: yoksa tukenme hesabi bozulur
+      await c.query(`UPDATE kaynaklar SET rezerv=$1, rezerv_max=$1, tukendi=FALSE WHERE id=$2`,
+        [yeni, k.id]);
+    } else {
+      await c.query(`UPDATE kaynaklar SET rezerv=$1, tukendi=($1 <= 0) WHERE id=$2`,
+        [yeni, k.id]);
+    }
+    await kaydet(c, playerId, 'maden_rezerv', { kaynak: k.id, rezerv: yeni });
+    return { kaynak: k.id, rezerv: yeni, rezerv_max: Math.max(max, yeni) };
+  });
+}
+
+// Butun madenleri doldur
+async function madenDoldur(pool, playerId) {
+  return tx(pool, async c => {
+    await kontrol(c, playerId);
+    const { rowCount } = await c.query(
+      `UPDATE kaynaklar SET rezerv = rezerv_max, tukendi = FALSE
+        WHERE tip = 'maden'`);
+    await kaydet(c, playerId, 'maden_doldur', { adet: rowCount });
+    return { doldurulan: rowCount || 0 };
+  });
+}
+
 async function ayarKur(pool, playerId, key, deger) {
   key = String(key || '').trim();
   if (!key) throw new Error('Ayar adı gerekli');
@@ -426,5 +486,5 @@ async function gunSonu(pool, playerId) {
   });
 }
 
-module.exports = { durum, hediyeVer, envanterSifirla, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
+module.exports = { durum, hediyeVer, envanterSifirla, madenListe, madenRezerv, madenDoldur, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
   secimIslem, gunSonu, tarifKaydet, tarifSil, silahKaydet, silahEkle, gorevVer, adminMi };

@@ -334,6 +334,15 @@
     <div id="adminDoga"></div>
     <p class="hata" id="hataDoga"></p>
 
+    <h4>Maden rezervleri (beylik ve maden bazında)</h4>
+    <p class="bos">Her madene ayrı ayrı rezerv yazılır. Boş bırakırsan o maden
+      dolu olur (üst sınırına çıkar).</p>
+    <div class="satir">
+      <button id="madenDoldurBtn">Bütün madenleri doldur</button>
+    </div>
+    <div id="adminMadenler"></div>
+    <p class="hata" id="hataMaden"></p>
+
     <h3>Savaş eşyaları (saldırı / savunma katkısı)</h3>
     <p class="bos">Kılıç, mızrak, kalkan ve zırhın savaşa katkısı. Savaşta bu değerler kullanılır.</p>
     <div id="adminSilahlar"></div>
@@ -2503,6 +2512,53 @@ async function adminYukle() {
         <td class="bos">${a.note || ''}</td>
         <td><button data-daga="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>'
     : '<p class="bos">Doğa ayarı bulunamadı.</p>';
+
+  // --- MADEN REZERVLERİ ------------------------------------------------------
+  // Her beylik ve her maden için ayrı satır; tek tek doldurulabilir.
+  const mk = $('#adminMadenler');
+  if (mk) {
+    mk.innerHTML = '<p class="bos">Yükleniyor…</p>';
+    api('/admin/maden').then(mv => {
+      const liste = (mv && mv.madenler) || [];
+      if (!liste.length) { mk.innerHTML = '<p class="bos">Maden bulunamadı.</p>'; return; }
+      mk.innerHTML = '<table><tr><th>Beylik</th><th>Maden</th>'
+        + '<th>Rezerv</th><th>Üst sınır</th><th>Durum</th><th></th></tr>'
+        + liste.map(m => {
+            const rez = Number(m.rezerv || 0), max = Number(m.rezerv_max || 0) || 1;
+            const oran = Math.round((rez / max) * 100);
+            const renk = oran >= 60 ? 'yesil' : (oran >= 25 ? 'sari' : 'kirmizi');
+            return `<tr>
+              <td>${m.beylik}</td><td>${m.simge || ''} ${m.urun}</td>
+              <td><input id="mz-${m.id}" class="adetKutu" value="${rez}"></td>
+              <td class="bos">${max}</td>
+              <td><span class="rezerv ${renk}"></span> %${oran}</td>
+              <td><button data-mz="${m.id}">Kaydet</button></td></tr>`;
+          }).join('') + '</table>';
+
+      $$('[data-mz]').forEach(b => b.onclick = async () => {
+        const hata = $('#hataMaden');
+        try {
+          const deger = $(`#mz-${b.dataset.mz}`).value;
+          const o = await api('/admin/maden/rezerv', { method: 'POST',
+            body: JSON.stringify({ kaynak: Number(b.dataset.mz), deger }) });
+          hata.textContent = `Rezerv ${o.rezerv} olarak ayarlandı.`;
+          await adminYukle();
+        } catch (e) { hata.textContent = e.message; }
+      });
+    }).catch(e => {
+      mk.innerHTML = '<p class="bos">Maden listesi alınamadı.</p>';
+    });
+  }
+
+  const md = $('#madenDoldurBtn');
+  if (md) md.onclick = async () => {
+    const hata = $('#hataMaden');
+    try {
+      const o = await api('/admin/maden/doldur', { method: 'POST' });
+      hata.textContent = `${o.doldurulan} maden dolduruldu.`;
+      await adminYukle();
+    } catch (e) { hata.textContent = e.message; }
+  };
 
   $$('[data-daga]').forEach(b => b.onclick = async () => {
     try {
