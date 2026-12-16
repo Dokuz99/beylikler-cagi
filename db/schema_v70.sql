@@ -4,7 +4,7 @@
 
 UPDATE game_config SET value = '50' WHERE key = 'envanter_limit';
 
-INSERT INTO game_config (key, value, aciklama) VALUES
+INSERT INTO game_config (key, value, note) VALUES
   ('envanter_limit', '50', 'Oyuncunun taşıyabildiği toplam birim (kg)')
 ON CONFLICT (key) DO UPDATE SET value = '50';
 

@@ -12,7 +12,7 @@ UPDATE kaynaklar SET rezerv_max = 2000 WHERE rezerv_max IS DISTINCT FROM 2000;
 UPDATE kaynaklar SET rezerv = 2000 WHERE rezerv > 2000;
 
 -- 2) Odunun yan ürünü kereste: 3 işte 1 kez, çıkan odunun yarısı kadar
-INSERT INTO game_config (key, value, aciklama) VALUES
+INSERT INTO game_config (key, value, note) VALUES
   ('odun_yan_urun_oran', '3', 'Odun keserken kaç işte bir kereste çıkar (3 = 3 işte 1)'),
   ('odun_yan_urun',      'kereste', 'Odun işinin yan ürünü'),
   ('kumes_fiyat',        '0',  'Kümes fiyatı (0 = ağıl fiyatının yarısı)'),

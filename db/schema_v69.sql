@@ -7,7 +7,7 @@ ALTER TABLE hayvanlar ADD COLUMN IF NOT EXISTS alindi TIMESTAMPTZ NOT NULL DEFAU
 CREATE INDEX IF NOT EXISTS idx_hayvanlar_alindi ON hayvanlar (agil_id, tur, alindi);
 
 -- 2) Olgunlaşma: tür başına en fazla kaç gün sayılır
-INSERT INTO game_config (key, value, aciklama) VALUES
+INSERT INTO game_config (key, value, note) VALUES
   ('tavuk_olgun_gun', '6', 'Tavuğun sayılan en fazla günü'),
   ('koyun_olgun_gun', '6', 'Koyunun sayılan en fazla günü'),
   ('inek_olgun_gun',  '6', 'İneğin sayılan en fazla günü'),
@@ -16,7 +16,7 @@ INSERT INTO game_config (key, value, aciklama) VALUES
 ON CONFLICT (key) DO NOTHING;
 
 -- 3) Gün verim çarpanı: 1. gün 1.00 · her gün +0.35 · 6. gün 2.75
-INSERT INTO game_config (key, value, aciklama) VALUES
+INSERT INTO game_config (key, value, note) VALUES
   ('hayvan_gun_1', '1.00', '1 günlük hayvanın verim çarpanı'),
   ('hayvan_gun_2', '1.35', '2 günlük hayvanın verim çarpanı'),
   ('hayvan_gun_3', '1.70', '3 günlük hayvanın verim çarpanı'),

@@ -3,9 +3,10 @@
 -- Yan ürün mekaniği iptal edildi: odun işi yalnızca odun verir.
 
 -- 1) Malzeme olarak kereste geçen tarifler odun kullanır
+-- malzeme sutunu jsonb olabilir; once metne cevirip ceviririz
 UPDATE uretim_tarifleri
-   SET malzeme = REPLACE(malzeme, '"kereste"', '"odun"')
- WHERE malzeme LIKE '%"kereste"%';
+   SET malzeme = REPLACE(malzeme::text, '"kereste"', '"odun"')::jsonb
+ WHERE malzeme::text LIKE '%"kereste"%';
 
 -- Emin olmak için tek tek (JSON sözdizimi bozulmuşsa diye)
 UPDATE uretim_tarifleri SET malzeme = '{"odun": 1}' WHERE urun_id IN ('sopa', 'sepet');
@@ -35,10 +36,19 @@ DELETE FROM game_config WHERE key IN ('odun_yan_urun_oran', 'odun_yan_urun');
 
 -- 6) Yeşilova ve kaynak tanımları odun üzerinden güncellenir
 UPDATE kaynaklar SET urun_id = 'odun' WHERE tip = 'orman' AND urun_id = 'kereste';
-UPDATE beyliks SET aciklama = REPLACE(aciklama, 'Kereste', 'Odun')
- WHERE aciklama LIKE '%Kereste%';
-UPDATE beyliks SET aciklama = REPLACE(aciklama, 'kereste', 'odun')
- WHERE aciklama LIKE '%kereste%';
+
+-- beyliks.aciklama sutunu her kurulumda olmayabilir; varsa cevirilir.
+-- Sutun yoksa bu blok sessizce atlanir (hata vermez).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+              WHERE table_name = 'beyliks' AND column_name = 'aciklama') THEN
+    UPDATE beyliks SET aciklama = REPLACE(aciklama, 'Kereste', 'Odun')
+     WHERE aciklama LIKE '%Kereste%';
+    UPDATE beyliks SET aciklama = REPLACE(aciklama, 'kereste', 'odun')
+     WHERE aciklama LIKE '%kereste%';
+  END IF;
+END $$;
 
 DO $$
 DECLARE kalan INT; tarif INT; env INT;
