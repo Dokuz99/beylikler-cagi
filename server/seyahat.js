@@ -2,6 +2,7 @@
 // Kurallar: seyahat 1 saat sürer, meşgulken çıkılmaz, yolda iş yapılmaz.
 // Kendi konutunun bulunduğu beyliğe gidişte han ücreti alınmaz; başkasında alınır.
 const inv = require('./inventory');
+const bildirim = require('./bildirim');
 
 async function adminMi(c, playerId) {
   const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
@@ -295,22 +296,37 @@ async function savasDegeri(c, playerId) {
   };
 }
 
-async function haydutluk(pool, playerId, hedefId) {
-  hedefId = Number(hedefId);
-  if (!hedefId) throw new Error('Hedef seçilmedi');
-  if (hedefId === Number(playerId)) throw new Error('Kendine saldıramazsın');
+// Hedefi sistem seçer: aynı güzergâhta yolda olan başka bir oyuncu.
+async function hedefBul(c, playerId, cikis_id, hedef_id) {
+  const oda = odaSirala(cikis_id, hedef_id);
+  const { rows } = await c.query(
+    `SELECT o.id, o.username
+       FROM (
+         SELECT pl.id, pl.username,
+                COALESCE(pl.bulundugu_beylik, pl.beylik_id) AS cikis_id,
+                pl.seyahat_hedef AS hedef_id
+           FROM players pl
+          WHERE pl.id <> $3
+            AND pl.seyahat_bitis IS NOT NULL AND pl.seyahat_bitis > now()
+            AND pl.seyahat_hedef IS NOT NULL
+       ) o
+      WHERE LEAST(o.cikis_id, o.hedef_id) = $1
+        AND GREATEST(o.cikis_id, o.hedef_id) = $2
+      ORDER BY random() LIMIT 1`, [oda.oda_a, oda.oda_b, Number(playerId)])
+    .catch(() => ({ rows: [] }));
+  return rows[0] || null;
+}
 
+async function haydutluk(pool, playerId, hedefId) {
   return tx(pool, async c => {
     const g = await güzergah(c, playerId);
     if (!g.yolda) throw new Error('Haydutluk yalnızca yolda yapılır');
 
-    // Hedef de aynı güzergâhta ve yolda mı?
-    const h = await güzergah(c, hedefId);
-    if (!h.yolda) throw new Error('Hedef yolda değil');
-    const oda = odaSirala(g.cikis_id, g.hedef_id);
-    if (oda.oda_a !== odaSirala(h.cikis_id, h.hedef_id).oda_a
-        || oda.oda_b !== odaSirala(h.cikis_id, h.hedef_id).oda_b)
-      throw new Error('Hedef aynı yolda değil');
+    // Hedefi sistem seçer: aynı güzergâhta başka bir yolcu.
+    // Elden hedef verilse bile yok sayılır.
+    const secilen = await hedefBul(c, playerId, g.cikis_id, g.hedef_id);
+    if (!secilen) throw new Error('Aynı yolda saldırabileceğin kimse yok');
+    hedefId = Number(secilen.id);
 
     const { rows: [b] } = await c.query(
       `SELECT akce, username FROM players WHERE id=$1 FOR UPDATE`, [hedefId]);
@@ -380,7 +396,8 @@ async function haydutluk(pool, playerId, hedefId) {
           + ` · saldırısı ${ben.saldiri}, savunman ${o.savunma}` });
     }
 
-    return { basarili, akce: alinanAkce, esyaAdet, esyalar: alinanEsya, sans };
+    return { basarili, hedef: b.username, akce: alinanAkce,
+      esyaAdet, esyalar: alinanEsya, sans };
   });
 }
 
