@@ -53,12 +53,25 @@ async function liste(pool, playerId) {
       beylik: p.beylik_id,
       yer: p.yer_id,
       gorev, kadıMi: kadı,
-      // Kadı yalnızca kendi beyliğinin bekleyen davalarına karar verir
-      davalar: davalar.map(d => ({
-        ...d,
-        benim: Number(d.sikayetci) === Number(playerId) || Number(d.sanik) === Number(playerId),
-        kararVerebilir: kadı && Number(d.beylik_id) === Number(p.beylik_id) && d.durum === 'bekliyor'
-      })),
+      // Kadı yalnızca kendi beyliğinin bekleyen davalarına karar verir.
+      // Şikâyet edilen mesajın içeriği YALNIZCA kadıya gönderilir;
+      // herkes açık listede konu ve tarafları görür, mesajı görmez.
+      davalar: davalar.map(d => {
+        const acik = String(d.aciklama || '');
+        const i = acik.indexOf('Şikâyet edilen mesaj:');
+        const mesajKismi = i >= 0 ? acik.slice(i) : '';
+        const kadıGorecek = kadı && Number(d.beylik_id) === Number(p.beylik_id);
+        return {
+          ...d,
+          // Kadı değilse mesaj kısmı ve ham açıklama gönderilmez
+          aciklama: kadıGorecek
+            ? acik
+            : (i > 0 ? acik.slice(0, i).trim() : acik),
+          sikayetMesaji: kadıGorecek ? mesajKismi.replace('Şikâyet edilen mesaj:', '').trim() : null,
+          benim: Number(d.sikayetci) === Number(playerId) || Number(d.sanik) === Number(playerId),
+          kararVerebilir: kadıGorecek && d.durum === 'bekliyor'
+        };
+      }),
       kurallar: {
         zindanMin: sayi(duz(await ayar(c, 'zindan_min_gun', 1))),
         zindanMax: sayi(duz(await ayar(c, 'zindan_max_gun', 3))),

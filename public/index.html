@@ -2054,6 +2054,48 @@ async function kadiSayfaAc() {
 
 // --- KADILIK ----------------------------------------------------------------
 // Davalar ve sonuclari HERKESE acik. Karar verme yalnizca kadiya.
+// Şikâyet penceresi: neden seçeneklerden seçilir, açıklama isteğe bağlı.
+// Şikâyet edilen mesaj yalnızca kadıya gider.
+const SIKAYET_NEDENLERI = [
+  'Hakaret', 'Küfür', 'Tehdit', 'Spam / reklam', 'Oyun bozma', 'Diğer'
+];
+
+function sikayetPenceresi(yazan) {
+  return new Promise((cozum) => {
+    const eski = document.querySelector('.sikayetPencere');
+    if (eski) eski.remove();
+    const kutu = document.createElement('div');
+    kutu.className = 'sikayetPencere';
+    kutu.innerHTML = `<div class="sikayetIcerik">
+      <b>${yazan} adlı oyuncuyu şikâyet et</b>
+      <label>Neden
+        <select id="skNeden">
+          ${SIKAYET_NEDENLERI.map(n => `<option value="${n}">${n}</option>`).join('')}
+        </select>
+      </label>
+      <label>Açıklama (isteğe bağlı)
+        <input id="skAciklama" maxlength="300" placeholder="Kısaca yaz">
+      </label>
+      <p class="bos">Şikâyet, mesajın içeriğiyle birlikte YALNIZCA kadıya iletilir.</p>
+      <div class="sikayetDugmeler">
+        <button id="skGonder">Şikâyeti gönder</button>
+        <button id="skVazgec" class="sil">Vazgeç</button>
+      </div>
+    </div>`;
+    document.body.appendChild(kutu);
+    const kapat = (deger) => {
+      kutu.remove();
+      cozum(deger);
+    };
+    kutu.querySelector('#skVazgec').onclick = () => kapat(null);
+    kutu.querySelector('#skGonder').onclick = () => {
+      const neden = kutu.querySelector('#skNeden').value;
+      const aciklama = kutu.querySelector('#skAciklama').value || '';
+      kapat({ konu: neden, aciklama });
+    };
+  });
+}
+
 // --- HAN SOHBETİ -------------------------------------------------------------
 // Han, bulunduğun beyliğin sohbet yeridir. Herkes yazar.
 // Her mesajın yanında "Kadıya şikâyet et" düğmesi çıkar (kendi mesajların hariç).
@@ -2071,28 +2113,30 @@ async function hanYukle() {
   const hb = $('#hanBeylik');
   if (hb) hb.textContent = v.beylik || '';
 
-  // Seyahat sohbetiyle aynı görünüm: her mesaj tek satır.
-  // Şikâyet düğmesi küçük ve satır sonunda, göze batmaz.
+  // Sohbet: kaydırılabilir kutu içinde satır satır mesajlar.
+  // Şikâyet düğmesi mesajın ALTINDA, ayrı küçük bir bağlantıdır;
+  // sohbet metnine bitişik durmaz.
   kutu.innerHTML = (v.mesajlar || []).length
-    ? v.mesajlar.map(m => `<div><b>${m.username}:</b> `
-        + `${String(m.mesaj).replace(/</g, '&lt;')}`
+    ? v.mesajlar.map(m => `<div class="sohbetSatir">`
+        + `<div><b>${m.username}:</b> `
+        + `${String(m.mesaj).replace(/</g, '&lt;')}</div>`
         + (m.benim ? ''
-          : ` <button class="mini" data-sikayet="${m.id}" data-yazan="${m.username}">`
-            + `şikâyet</button>`)
+          : `<div><button class="sikayetKucuk" data-sikayet="${m.id}"`
+            + ` data-yazan="${m.username}">Kadıya şikâyet et</button></div>`)
         + `</div>`).join('')
     : '<p class="bos">Hande henüz mesaj yok. İlk yazan sen ol.</p>';
   kutu.scrollTop = kutu.scrollHeight;
 
-  // Şikâyet: onay istenir, konu ve açıklama sorulur, sonra kadıya gider
+  // Şikâyet: NEDEN seçeneklerden seçilir. Şikâyet edilen mesaj
+  // yalnızca kadıya gider, herkese açık listede görünmez.
   $$('[data-sikayet]').forEach(b => b.onclick = async () => {
     const mesajId = Number(b.dataset.sikayet);
     const yazan = b.dataset.yazan;
-    const konu = prompt(`${yazan} adlı oyuncuyu şikâyet ediyorsun.\nKısa konu:`, '');
-    if (konu === null) return;
-    const aciklama = prompt('Açıklama (isteğe bağlı):', '') || '';
+    const secilen = await sikayetPenceresi(yazan);
+    if (!secilen) return;
     try {
       const o = await api('/dava/mesaj', { method: 'POST',
-        body: JSON.stringify({ mesajId, konu, aciklama }) });
+        body: JSON.stringify({ mesajId, konu: secilen.konu, aciklama: secilen.aciklama }) });
       const hy = $('#hataHan');
       if (hy) hy.textContent = `Şikâyet kadıya iletildi: ${o.sanik} · ${o.konu}`;
     } catch (e) {
@@ -2167,14 +2211,14 @@ async function davaYukle() {
                  <input id="cm-${d.id}" maxlength="500" placeholder="Karar metni" style="width:150px">
                  <button data-karar="${d.id}">Karar ver</button>`
               : '<span class="bos">—</span>';
-            // Şikâyet edilen mesajın içeriği konunun altında görünür.
-            const acik = String(d.aciklama || '');
-            const mesajIdx = acik.indexOf('Şikâyet edilen mesaj:');
-            const mesajKismi = mesajIdx >= 0 ? acik.slice(mesajIdx) : '';
-            const aciklamaKismi = mesajIdx > 0 ? acik.slice(0, mesajIdx).trim() : acik;
+            // Şikâyet edilen mesajın içeriği YALNIZCA kadıya gösterilir.
+            const aciklamaKismi = String(d.aciklama || '').trim();
+            const mesajKismi = d.sikayetMesaji
+              ? 'Şikâyet edilen mesaj: ' + String(d.sikayetMesaji).replace(/</g, '&lt;')
+              : '';
             const detay = [
-              aciklamaKismi ? `<div>${aciklamaKismi}</div>` : '',
-              mesajKismi ? `<div class="bos">${mesajKismi.replace(/</g, '&lt;')}</div>` : ''
+              aciklamaKismi ? `<div>${aciklamaKismi.replace(/</g, '&lt;')}</div>` : '',
+              mesajKismi ? `<div class="bos">${mesajKismi}</div>` : ''
             ].filter(Boolean).join('');
             return `<tr>
               <td>${d.konu}${detay ? '<br><span class="bos">' + detay + '</span>' : ''}</td>
