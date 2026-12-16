@@ -370,17 +370,35 @@ async function haydutluk(pool, playerId, hedefId) {
       for (const e of esyalar) {
         const pay = Math.floor(Number(e.qty) * oran / 100);
         if (pay < 1) continue;
-        await inv.dus(c, hedefId, e.item_id, pay).catch(() => {});
-        await inv.ekle(c, playerId, e.item_id, pay).catch(() => {});
-        alinanEsya[e.item_id] = pay;
+        // Transfer SAVEPOINT icinde: biri patlarsa yalnizca o adim geri
+        // alinir, islem blogu "aborted" durumuna dusmez.
+        let alindi = false;
+        await c.query('SAVEPOINT yagma');
+        try {
+          await inv.dus(c, hedefId, e.item_id, pay);
+          await inv.ekle(c, playerId, e.item_id, pay);
+          await c.query('RELEASE SAVEPOINT yagma');
+          alindi = true;
+        } catch (err) {
+          await c.query('ROLLBACK TO SAVEPOINT yagma');
+        }
+        if (alindi) alinanEsya[e.item_id] = pay;
       }
     }
 
-    await c.query(
-      `INSERT INTO haydutluk (haydut, hedef, basarili, akce, esyalar, guc_haydut, guc_hedef)
-       VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7)`,
-      [playerId, hedefId, basarili, alinanAkce, JSON.stringify(alinanEsya),
-       ben.saldiri, o.savunma]).catch(e => { if (e.code !== '42P01') throw e; });
+    // Kayit: tablo yoksa (42P01) savepoint ile geri alinir, islem devam eder.
+    await c.query('SAVEPOINT kayit');
+    try {
+      await c.query(
+        `INSERT INTO haydutluk (haydut, hedef, basarili, akce, esyalar, guc_haydut, guc_hedef)
+         VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7)`,
+        [playerId, hedefId, basarili, alinanAkce, JSON.stringify(alinanEsya),
+         ben.saldiri, o.savunma]);
+      await c.query('RELEASE SAVEPOINT kayit');
+    } catch (e) {
+      await c.query('ROLLBACK TO SAVEPOINT kayit');
+      if (e.code !== '42P01') throw e;
+    }
 
     const esyaAdet = Object.values(alinanEsya).reduce((t, n) => t + n, 0);
 
@@ -400,6 +418,7 @@ async function haydutluk(pool, playerId, hedefId) {
         + ` · saldırısı ${ben.saldiri}, savunman ${o.savunma}`;
 
     let kuyrugaYazildi = false;
+    await c.query('SAVEPOINT kuyruk');
     try {
       await c.query(
         `INSERT INTO yol_bildirim_kuyruk (player_id, baslik, mesaj)
@@ -407,8 +426,12 @@ async function haydutluk(pool, playerId, hedefId) {
         [playerId, basarili ? 'Haydutluk başarılı' : 'Haydutluk gerçekleşmedi',
          haydutMesaj, hedefId, basarili ? 'Soyuldun' : 'Saldırıya direndin',
          hedefMesaj]);
+      await c.query('RELEASE SAVEPOINT kuyruk');
       kuyrugaYazildi = true;
-    } catch (e) { if (e.code !== '42P01') throw e; }
+    } catch (e) {
+      await c.query('ROLLBACK TO SAVEPOINT kuyruk');
+      if (e.code !== '42P01') throw e;
+    }
 
     if (!kuyrugaYazildi) {
       await bildirim.ekle(c, { playerId, tur: 'islem',
