@@ -48,6 +48,13 @@ async function durum(pool, playerId) {
         ORDER BY it.kategori, it.ad`, [playerId]);
     const yemekIdler = new Set(yemekler.map(y => y.id));
 
+    // Savaş eşyaları listesi: sopa gibi 'parca' kategorisindeki aletler
+    // de giyilebilsin diye kategoriye ek olarak bu liste de kontrol edilir.
+    const { rows: savasRows } = await c.query(
+      `SELECT item_id FROM savas_silahlari`)
+      .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
+    const savasAletleri = new Set(savasRows.map(r => r.item_id));
+
     const { rows: [agirlik] } = await c.query(
       `SELECT COALESCE(SUM(i.qty * it.agirlik),0)::float8 AS w
          FROM inventory i JOIN items it ON it.id = i.item_id
@@ -77,10 +84,13 @@ async function durum(pool, playerId) {
       },
       yemekler,
       envanter: {
-        // Giyilebilir eşyalar: envanter listesinde "Giy" düğmesi çıkar
-        // Giyilebilir: giysi, taki ve savas esyalari (silah, zirh, kalkan)
+        // Giyilebilir eşyalar: envanter listesinde "Giy" düğmesi çıkar.
+        // Kategori giysi/taki/savas olanlar + savaş listesindeki aletler.
+        // Sopa 'parca' kategorisinde olduğu için kategoriye ek olarak
+        // savas_silahlari listesine de bakılır.
         giyilebilir: urunler
-          .filter(u => ['giysi', 'taki', 'savas'].includes(String(u.kategori)))
+          .filter(u => ['giysi', 'taki', 'savas'].includes(String(u.kategori))
+            || savasAletleri.has(u.item_id))
           .map(u => u.item_id),
         urunler: urunler.map(u => ({
           ...u,
