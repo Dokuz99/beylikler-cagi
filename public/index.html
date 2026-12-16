@@ -689,7 +689,6 @@ async function karakterYukle() {
           ${((v.giyilebilir && v.giyilebilir.includes(u.item_id))
              || ['giysi','taki','savas'].includes(String(u.kategori)))
             ? `<button data-giykisa="${u.item_id}">Giy</button>` : ''}
-          <select id="adet-${u.item_id}" class="adetKutu">${secenekler}</select>
           <button data-sat="${u.item_id}" data-adet="${u.qty}">Sat</button>
           ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}
         </td></tr>`;
@@ -864,7 +863,7 @@ async function envanterYukle() {
          ? '<table><tr><th>Depodaki ürün</th><th>Adet</th><th>Ağırlık</th><th></th></tr>' +
            d.urunler.map(x => `<tr><td>${x.simge} ${x.ad}</td><td>${adetYazi(x.adet)}</td>
              <td>${x.toplam_agirlik}</td>
-             <td><button data-depoal="${x.item_id}">Yanıma al</button></td></tr>`).join('') + '</table>'
+             <td><button data-depoal="${x.item_id}" data-adet="${x.adet}">Yanıma al</button></td></tr>`).join('') + '</table>'
          : '<p class="bos">Depo boş.</p>'}`
     : `<p class="bos">Çadırın henüz kurulu değil. Envanter listesinden
        "Çadırı kur" dersen ${d.kapasite} birimlik depo açılır.</p>`;
@@ -881,8 +880,6 @@ async function envanterYukle() {
         <td class="islemHucresi">
           ${u.cadir_esya && !v.cadirKurulu ? `<button data-kur="1">Çadırı kur</button>` : ''}
           ${u.yenilebilir ? `<button data-ye2="${u.item_id}">Ye</button>` : ''}
-          <button data-sat="${u.item_id}" data-adet="${u.qty}">Sat</button>
-          ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}
         </td></tr>`).join('') +
       '</table>'
     : '<p class="bos">Envanterin boş.</p>';
@@ -939,10 +936,17 @@ async function envanterYukle() {
     } catch (e) { $('#hataIslem').textContent = e.message; }
   });
 
+  // Yanıma al: adet pencerede secilir, depodaki miktar kadar
   b('[data-depoal]', async (ev) => {
     const itemId = ev.currentTarget.dataset.depoal;
+    const elinde = Math.max(1, Math.floor(Number(ev.currentTarget.dataset.adet) || 1));
+    const u = v.urunler.find(x => x.item_id === itemId) || { item_id: itemId, ad: itemId };
+    const secilen = await islemPenceresi({
+      tetik: ev.currentTarget, baslik: 'Yanıma al', urun: u, elinde });
+    if (!secilen) return;
     try {
-      const out = await api('/depo/al', { method: 'POST', body: JSON.stringify({ itemId, adet: 1 }) });
+      await api('/depo/al', { method: 'POST',
+        body: JSON.stringify({ itemId, adet: secilen.adet }) });
       await envanterYukle();
     } catch (e) { $('#hataDepo').textContent = e.message; }
   });
@@ -1083,19 +1087,30 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
 
     const kutu = document.createElement('div');
     kutu.className = 'miniPencere';
+    // Adet pencerenin ICINDE secilir: stok kadar secenek sunulur.
+    // Sat: adet + fiyat. Eve birak / depodan al: yalnizca adet.
     const secenek = Array.from({ length: elinde }, (_, i) => i + 1)
       .map(n => `<option value="${n}">${n}</option>`).join('');
-    // Sat: yalnızca fiyat kutusu · Eve bırak: yalnızca Onayla
-    // Adet, tablodaki açılır kutudan (Sat satırındaki) okunur.
+    const adetSatiri = `<label class="miniEtiket">Adet
+        <select class="miniAdet adetKutu">${secenek}</select></label>`;
     kutu.innerHTML = fiyatVar
       ? `<div class="miniSatir">
-           <span class="bos">Fiyat</span>
-           <input class="miniFiyat" type="number" min="${min}" max="${max}" value="${min}">
-           <button class="miniTamam">Satışa koy</button>
+           ${adetSatiri}
+           <label class="miniEtiket">Fiyat
+             <input class="miniFiyat adetKutu" type="number" min="${min}" max="${max}" value="${min}">
+           </label>
+           <span class="miniDugmeler">
+             <button class="miniTamam">Satışa koy</button>
+             <button type="button" class="miniVazgec">Vazgeç</button>
+           </span>
          </div>
          <div class="hata miniHata"></div>`
       : `<div class="miniSatir">
-           <button class="miniTamam">Onayla</button>
+           ${adetSatiri}
+           <span class="miniDugmeler">
+             <button class="miniTamam">Onayla</button>
+             <button type="button" class="miniVazgec">Vazgeç</button>
+           </span>
          </div>
          <div class="hata miniHata"></div>`;
 
@@ -1109,14 +1124,19 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
     const kapat = (sonuc) => { kutu.remove(); coz(sonuc); };
     const iptal = kutu.querySelector('.miniIptal');
     if (iptal) iptal.onclick = () => kapat(null);
+    const vazgec = kutu.querySelector('.miniVazgec');
+    if (vazgec) vazgec.onclick = () => kapat(null);
     const tamam = kutu.querySelector('.miniTamam');
     if (!tamam) { kapat(null); return; }
     tamam.onclick = () => {
       const hata = kutu.querySelector('.miniHata');
       // Adet: satırdaki açılır kutudan okunur (Satır başındaki adet seçimi).
       // Ürün kimliği islemPenceresi'ne verilen urun nesnesinden gelir.
-      const adetKutu = document.querySelector(`#adet-${urun.item_id}`);
-      let adet = adetKutu ? Number(adetKutu.value) : elinde;
+      // Adet, pencerenin ICINDEKI secim kutusundan okunur
+      const icAdet = kutu.querySelector('.miniAdet');
+      const eskiAdet = document.querySelector(`#adet-${urun.item_id}`);
+      let adet = icAdet ? Number(icAdet.value)
+        : (eskiAdet ? Number(eskiAdet.value) : elinde);
       if (!Number.isInteger(adet) || adet < 1 || adet > elinde) {
         hata.textContent = `Adet 1-${elinde} arasında olmalı`; return;
       }
