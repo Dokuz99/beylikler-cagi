@@ -227,10 +227,17 @@ async function mesajdanSikayet(pool, playerId, mesajId, konu, aciklama) {
     // Konu yazılmadıysa mesajın ilk kısmından türetilir
     if (!konu) konu = ('Sohbet mesajı: ' + String(m.mesaj).slice(0, 80));
 
+    // Şikâyet edilen mesajın TAM METNİ davaya yazılır; kadı içeriği görür.
+    const mesajMetni = String(m.mesaj || '').slice(0, 500);
+    const aciklamaTam = [
+      aciklama,
+      `Şikâyet edilen mesaj: "${mesajMetni}"`
+    ].filter(Boolean).join('\n').slice(0, 1000);
+
     const { rows: [d] } = await c.query(
       `INSERT INTO davalar (beylik_id, sikayetci, sanik, konu, aciklama)
        VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-      [p.beylik_id, playerId, m.player_id, konu, aciklama]);
+      [p.beylik_id, playerId, m.player_id, konu, aciklamaTam]);
 
     // Mesaj bağlantısı ve kaynak: şemalar eskiyse sessizce atlanır
     await c.query(`UPDATE davalar SET mesaj_id=$2, kaynak='sohbet' WHERE id=$1`,
@@ -244,7 +251,8 @@ async function mesajdanSikayet(pool, playerId, mesajId, konu, aciklama) {
     for (const k of kadilar) {
       await bildirim.ekle(c, { playerId: k.player_id, tur: 'islem',
         baslik: 'Yeni şikâyet (Han)',
-        mesaj: `${p.username} → ${m.username}: ${konu}` });
+        mesaj: `${p.username} → ${m.username}: ${konu}`
+          + ` · mesaj: "${String(m.mesaj || '').slice(0, 120)}"` });
     }
 
     // DİVANA rapor: beylik duyurusu ve divan üyeleri

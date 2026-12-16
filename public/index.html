@@ -292,11 +292,10 @@
       Rahatsız edici bir mesaj olursa yanındaki <strong>Kadıya şikâyet et</strong>
       düğmesini kullan; şikâyet kadıya ve beyliğin divanına rapor edilir.</p>
 
-    <div id="hanSohbet"></div>
+    <div id="hanSohbet" class="kutu"></div>
     <div class="satir">
-      <input id="hanMesaj" maxlength="300" placeholder="Bir şeyler yaz…" style="width:320px">
+      <input id="hanMesaj" maxlength="300" placeholder="Mesaj yaz">
       <button id="hanGonder">Gönder</button>
-      <button id="hanYenile">Yenile</button>
     </div>
     <p class="hata" id="hataHan"></p>
   </section>
@@ -2072,17 +2071,17 @@ async function hanYukle() {
   const hb = $('#hanBeylik');
   if (hb) hb.textContent = v.beylik || '';
 
+  // Seyahat sohbetiyle aynı görünüm: her mesaj tek satır.
+  // Şikâyet düğmesi küçük ve satır sonunda, göze batmaz.
   kutu.innerHTML = (v.mesajlar || []).length
-    ? v.mesajlar.map(m => `<div class="satir" style="align-items:flex-start">
-        <div style="flex:1">
-          <strong>${m.username}</strong>
-          <span class="bos">${new Date(m.at).toLocaleString('tr-TR')}</span><br>
-          ${String(m.mesaj).replace(/</g, '&lt;')}
-        </div>
-        ${m.benim ? '<span class="bos">senin mesajın</span>'
-          : `<button data-sikayet="${m.id}" data-yazan="${m.username}">Kadıya şikâyet et</button>`}
-      </div>`).join('')
+    ? v.mesajlar.map(m => `<div><b>${m.username}:</b> `
+        + `${String(m.mesaj).replace(/</g, '&lt;')}`
+        + (m.benim ? ''
+          : ` <button class="mini" data-sikayet="${m.id}" data-yazan="${m.username}">`
+            + `şikâyet</button>`)
+        + `</div>`).join('')
     : '<p class="bos">Hande henüz mesaj yok. İlk yazan sen ol.</p>';
+  kutu.scrollTop = kutu.scrollHeight;
 
   // Şikâyet: onay istenir, konu ve açıklama sorulur, sonra kadıya gider
   $$('[data-sikayet]').forEach(b => b.onclick = async () => {
@@ -2117,9 +2116,6 @@ async function hanYukle() {
     }
   };
 
-  const yenile = $('#hanYenile');
-  if (yenile) yenile.onclick = () => hanYukle();
-
   // Enter ile gönder
   const ha = $('#hanMesaj');
   if (ha) ha.onkeydown = (ev) => {
@@ -2132,22 +2128,6 @@ async function davaYukle() {
   if (!kutu) return;
   try {
     const v = await api('/dava');
-
-    // Sanik listesi: kendi beyliğindeki oyuncular (kendisi haric)
-    const sec = $('#davaSanik');
-    if (sec) {
-      const onceki = sec.value;
-      const { player } = await api('/ben').catch(() => ({ player: null }));
-      const bv = await api('/beylik2').catch(() => null);
-      const oyuncular = (bv && bv.oyuncular) || [];
-      const digerleri = oyuncular.filter(o =>
-        o && o.id !== undefined && (!player || o.username !== player.username));
-      sec.innerHTML = digerleri.length
-        ? '<option value="">— şikâyet edilecek kişi —</option>'
-          + digerleri.map(o => `<option value="${o.id}">${o.username}</option>`).join('')
-        : '<option value="">— şikâyet edilecek oyuncu yok —</option>';
-      if (onceki) sec.value = onceki;
-    }
 
     const kb = $('#kadiBeylik');
     if (kb && v.beylik) kb.textContent = v.beylik.ad || '';
@@ -2187,8 +2167,18 @@ async function davaYukle() {
                  <input id="cm-${d.id}" maxlength="500" placeholder="Karar metni" style="width:150px">
                  <button data-karar="${d.id}">Karar ver</button>`
               : '<span class="bos">—</span>';
+            // Şikâyet edilen mesajın içeriği konunun altında görünür.
+            const acik = String(d.aciklama || '');
+            const mesajIdx = acik.indexOf('Şikâyet edilen mesaj:');
+            const mesajKismi = mesajIdx >= 0 ? acik.slice(mesajIdx) : '';
+            const aciklamaKismi = mesajIdx > 0 ? acik.slice(0, mesajIdx).trim() : acik;
+            const detay = [
+              aciklamaKismi ? `<div>${aciklamaKismi}</div>` : '',
+              mesajKismi ? `<div class="bos">${mesajKismi.replace(/</g, '&lt;')}</div>` : ''
+            ].filter(Boolean).join('');
             return `<tr>
-              <td>${d.konu}</td><td>${d.sikayetci_ad}</td><td>${d.sanik_ad}</td>
+              <td>${d.konu}${detay ? '<br><span class="bos">' + detay + '</span>' : ''}</td>
+              <td>${d.sikayetci_ad}</td><td>${d.sanik_ad}</td>
               <td>${durum}</td><td class="bos">${karar}</td>
               <td>${kadıKolu}</td></tr>`;
           }).join('') + '</table>'
