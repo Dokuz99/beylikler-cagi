@@ -126,7 +126,7 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
       `SELECT * FROM ilanlar WHERE id=$1 AND aktif=TRUE FOR UPDATE`, [ilanId]);
     if (!i) throw new Error('İlan bulunamadı');
     // Sur iş ilanı tip='maden', is_turu='sur' ile açılır.
-    const surIlani = String(i.is_turu || '') === 'sur';
+    const surIlani = String(i.is_turu || '') === 'sur' || String(i.tip) === 'sur';
     if (!surIlani && !['tarla', 'agil'].includes(i.tip))
       throw new Error('Bu ilan tarla/ağıl ilanı değil');
     if (i.dolu >= i.kontenjan) throw new Error('İlan kontenjanı doldu');
@@ -174,7 +174,7 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, bitis`,
       [playerId, i.id, i.tip, urunId, aracId, i.ucret, bitis]);
     // Sur ilanı çok kişilik: dolunca kapanır, sur bitene kadar açık kalır.
-    if (String(i.is_turu || '') === 'sur') {
+    if (String(i.is_turu || '') === 'sur' || String(i.tip) === 'sur') {
       await c.query(
         `UPDATE ilanlar SET dolu = dolu + 1,
                 aktif = (dolu + 1 < kontenjan) WHERE id=$1`, [i.id]);
@@ -212,7 +212,7 @@ async function tarlaAgilBitir(pool, playerId, calismaId) {
 
     // SUR İŞ İLANI: her işçi 50 taş harcar. 10 işçi dolunca sur tamamlanır.
     // İşçiler aynı anda başlamak zorunda değil; sayaç dolunca sur biter.
-    const surIlaniBitir = String(i.is_turu || '') === 'sur';
+    const surIlaniBitir = String(i.is_turu || '') === 'sur' || String(i.tip) === 'sur';
     if (surIlaniBitir) {
       const TAS_ISCI = sayi(duz(await ayar(c, 'sur_tas_isci', 50)));
       const ISCI = sayi(duz(await ayar(c, 'sur_iscileri', 10)));

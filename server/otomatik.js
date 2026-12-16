@@ -201,7 +201,7 @@ async function ilanBitir(c, cal) {
   if (!i) return 'ilan bulunamadı';
   const beylikId = i.beylik_id;
   // SUR İŞ İLANI: madencilik sayılmaz, kendi yolu vardır.
-  const surIlani = String(i.is_turu || '') === 'sur';
+  const surIlani = String(i.is_turu || '') === 'sur' || String(i.tip) === 'sur';
   const beylikIlani = !surIlani && (i.tip === 'odun' || i.tip === 'maden');
 
   if (beylikIlani) {
@@ -268,7 +268,7 @@ async function ilanBitir(c, cal) {
   await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
 
   // SUR İŞ İLANI: her işçi 50 taş harcar, 10 işçi dolunca sur tamamlanır.
-  if (String(i.is_turu || '') === 'sur') {
+  if (String(i.is_turu || '') === 'sur' || String(i.tip) === 'sur') {
     const TAS_ISCI = sayi(duz(await ayar(c, 'sur_tas_isci', 50)));
     const ISCI = sayi(duz(await ayar(c, 'sur_iscileri', 10)));
     const SAVUNMA_EK = sayi(duz(await ayar(c, 'sur_savunma', 100)));

@@ -460,15 +460,18 @@ async function uygula(c, beylikId, islem, veri) {
 
     // Açık sur ilanı var mı?
     const { rows: [acik] } = await c.query(
-      `SELECT id FROM ilanlar WHERE beylik_id=$1 AND is_turu='sur' AND aktif=TRUE`,
+      `SELECT id FROM ilanlar
+        WHERE beylik_id=$1 AND aktif=TRUE
+          AND (tip='sur' OR is_turu='sur')`,
       [beylikId]).catch(() => ({ rows: [null] }));
     if (acik) throw new Error('Zaten açık bir sur iş ilanı var.');
 
-    // 10 kişilik iş ilanı: ürün 'tas', araç 'kazma'
+    // 10 kişilik iş ilanı: tip='sur' (kısıt schema_v79 ile genişletildi).
+    // is_turu da yazılır: eski kurulumlarda sütun varsa oradan da okunur.
     const { rows: [i] } = await c.query(
       `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan,
                             veren_id, is_turu, aktif)
-       VALUES ($1,'maden','tas','kazma',$2,$3,NULL,'sur',TRUE) RETURNING id`,
+       VALUES ($1,'sur','tas','kazma',$2,$3,NULL,'sur',TRUE) RETURNING id`,
       [beylikId, TAS_ISCI, ISCI]);
 
     await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Sur iş ilanı',
