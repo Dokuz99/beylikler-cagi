@@ -97,7 +97,7 @@ async function durum(pool, playerId) {
       }
       if (tur && TURLER[tur]) {
         // Hayvanların yaşı: alındığı gün 0, her gün bir artar.
-        // Ürün ancak 1 günlükken alınır; verim günle çoğalır.
+        // Gün yalnızca verim çarpanı için sayılır; bekleme zorunlu değil.
         const hs = await hayvanGunleri(c, agillar[0].id, tur);
         const enBuyukGun = hs.length ? Math.max(...hs.map(h => Number(h.gun) || 0)) : 0;
         const ust = Math.max(1, sayi(duz(await ayar(c, `${tur}_olgun_gun`, GUN_UST))));
@@ -108,14 +108,11 @@ async function durum(pool, playerId) {
           // Gün yazısı her durumda dolu: "0/6 gün", "3/6 gün" gibi
           gunMetni: gunMetni(enBuyukGun, ust),
           gunYazi: gunMetni(enBuyukGun, ust),
-          // hazir: iş yapılabilir mi? Gün okunamadıysa (0) engel değil;
-          // yalnızca gerçekten 1 günü dolmamış hayvan varsa beklenir.
-          hazir: !(hs.length && hs.every(x => Number(x.gun) < 1)),
-          beklemeMetni: enBuyukGun >= 1 ? null
-            : 'henüz olgunlaşmadı',
+          // Bekleme kuralı kaldırıldı: hayvan varsa iş her zaman yapılabilir.
+          hazir: hs.length > 0,
           carpan: await gunCarpan(c, Math.max(1, Math.min(enBuyukGun, ust))),
           varislar: hs.map(h => ({ id: h.id, gun: Math.min(Number(h.gun) || 0, ust),
-            metin: gunMetni(h.gun, ust), hazir: Number(h.gun) >= 1 }))
+            metin: gunMetni(h.gun, ust), hazir: true }))
         }];
       }
     }
@@ -323,7 +320,7 @@ async function hayvanGunleri(c, agilId, tur) {
 }
 
 // Hayvan alındığı gün 0 sayılır. Ertesi gün 1 olur.
-// Ürün ancak hayvan 1 günlükken alınır (kırpma, toplama, kesme, sağma).
+// Bekleme kuralı yok; gün yalnızca verim çarpanı için sayılır.
 // Verim günle artar: her gün için ayrı bir çarpan ayardan okunur.
 const GUN_UST = 6;                       // dana için en fazla 6 gün
 
@@ -370,7 +367,7 @@ async function aralik(c, anahtar, yedek) {
 
 // --- SÜRELİ İŞLER ---------------------------------------------------------
 // tip: 'sut' | 'kesim' | 'kirpma' | 'yumurta'
-// Hayvan 1 günlük olmadan iş yapılmaz (admin hariç).
+// Bekleme kuralı yok: hayvan varsa iş yapılır.
 
 // Hayvan çeşidini değiştir: ağıl boşsa 50 akçe karşılığında çeşit sıfırlanır
 async function cesitDegistir(pool, playerId) {
@@ -416,24 +413,14 @@ async function isBaslat(pool, playerId, tip, tur) {
     if (tip === 'sut' && !['koyun', 'inek'].includes(tur))
       throw new Error('Süt yalnızca koyun ve inekten sağılır');
 
-    // OLGUNLUK: hayvan alındıktan 1 gün sonra iş yapılır.
-    const { rows: olgun } = await c.query(
-      `SELECT COUNT(*) AS n FROM hayvanlar
-        WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE
-          AND EXTRACT(EPOCH FROM (now() - alindi)) >= 86400`, [a.id, tur])
-      .catch(async () => ({ rows: await c.query(
-        `SELECT COUNT(*) AS n FROM hayvanlar
-          WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`, [a.id, tur]).then(r => r.rows) }));
+    // Bekleme kuralı YOK: hayvan alınır alınmaz iş yapılabilir.
+    // Yalnızca hayvanın gerçekten ağılda olması yeterli.
     const { rows: [adet] } = await c.query(
       `SELECT COUNT(*) AS n FROM hayvanlar
         WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`, [a.id, tur]);
     if (Number(adet.n) < 1)
       throw new Error(`Ağılda ${TURLER[tur].ad.toLowerCase()} yok. `
         + 'Önce Beylik Merkezi\'nden hayvan al.');
-    if (Number(olgun.n) < 1)
-      throw new Error(`Bu ${TURLER[tur].ad.toLowerCase()} henüz 1 günlük olmadı. `
-        + 'Hayvan alındıktan 1 gün sonra kırpma, toplama, kesme ve sağma yapılır. '
-        + 'Bekledikçe verim artar.');
 
     // Araç: kesim ve kırpma BIÇAK, süt sağma KOVA ister.
     // Yumurta toplamada araç gerekmez; el yeterlidir.

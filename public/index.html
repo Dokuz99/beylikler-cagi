@@ -1629,10 +1629,9 @@ async function agilYukle() {
       if (h.tur === 'koyun') isler.push('kirpma');
       isler.push('kesim');            // tavuk dahil her hayvan kesilebilir
     }
-    // Hayvan 1 günlük olmadan iş yapılmaz. Bekledikçe verim artar.
-    // Kilit YALNIZCA sunucu acikca hazir=false dediginde uygulanir.
-    // Gun bilgisi okunamazsa dugme kilitlenmez (eski kurulumlarda takilmasin).
-    const hazir = (h.hazir === false) ? false : true;
+    // Bekleme kuralı kaldırıldı: hayvan varsa iş hemen yapılabilir.
+    // Gün yalnızca verim çarpanını belirler.
+    const hazir = h.adet > 0;
     const gunYazi = h.gunMetni || (h.gun !== undefined ? `${h.gun}/${h.ust || 6} gün` : '');
     const carpan = Number(h.carpan) || 1;
     const carpanYazi = carpan !== 1 ? ` · verim ×${carpan.toFixed(2)}` : '';
@@ -1642,20 +1641,18 @@ async function agilYukle() {
     }).join('');
     // İlan kutusu: bu hayvana uygun işler ve ücret (en fazla 50 akçe)
     const ilanIsler = isler.filter(t => t !== 'kirpma' || h.tur === 'koyun');
-    // İlan kutusu: hayvan 1 günlük olduktan sonra da görünür kalır.
-    // (hazir=false ise yalnızca "İş ilanı ver" düğmesi kilitli olur.)
+    // İlan kutusu: hayvan varsa görünür.
     const ilanKutu = h.adet > 0
       ? `<select id="agilIs-${h.tur}" class="adetKutu">
            ${ilanIsler.map(tip => `<option value="${tip}">${isTanimi[tip].ad}</option>`).join('')}
          </select>
          <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
            id="agilUcret-${h.tur}" class="adetKutu" style="width:56px">
-         <button data-agililan="${h.tur}"${hazir ? '' : ' disabled'}
-           title="${hazir ? '' : 'Hayvan 1 günlük olmadan iş ilanı açılmaz'}">İş ilanı ver</button>`
+         <button data-agililan="${h.tur}"${hazir ? '' : ' disabled'}>İş ilanı ver</button>`
       : '';
     return `<tr>
       <td>${h.simge} ${h.ad}</td><td>${h.adet} / ${h.kapasite}</td>
-      <td>${gunYazi ? `${gunYazi}${hazir ? carpanYazi : ' · henüz olgunlaşmadı'}` : '—'}</td>
+      <td>${gunYazi ? `${gunYazi}${carpanYazi}` : '—'}</td>
       <td>${v.fiyatlar[h.tur]} akçe</td>
       <td class="islemHucresi">
         <button data-hayvan="${h.tur}">Satın al</button>
@@ -1679,8 +1676,8 @@ async function agilYukle() {
       ? `<table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Gün</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>`
       : `<p class="bos">${v.yerAd === 'Kümes' ? 'Kümeste' : 'Ağılda'} hayvan yok. Aşağıdan yıkıp yenisini kurabilirsin.</p>`}
     ${yikBolum}
-    <p class="bos">Hayvan alındığı gün 0 sayılır. Ürün ancak 1 günlükken alınır; kırpma, toplama,
-      kesme ve sağma için beklemen gerekir. Bekledikçe verim artar: 1. gün ×1.00, her gün +0.35,
+    <p class="bos">Bekleme kuralı yok: hayvan aldığın anda kırpma, toplama, kesme ve sağma yapılır.
+      Gün yalnızca verimi belirler — bekledikçe artar: 1. gün ×1.00, her gün +0.35,
       ${v.gunUst || 6}. gün ×${v.gunCarpanlari ? Number(v.gunCarpanlari[v.gunUst || 6]).toFixed(2) : '2.75'}.</p>
     <p class="bos">Süreler: yumurta 10 dk, süt–kırpma–kesim 30 dk. Çıkan miktar Güç ile ölçeklenir.
       Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>

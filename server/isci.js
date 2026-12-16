@@ -62,32 +62,6 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
       }
     }
 
-    // OLGUNLUK: hayvan alındıktan 1 gün sonra ilan açılır.
-    if (tip === 'agil') {
-      const hedefTur = String(body.hedefUrun || body.urun || '').trim();
-      if (hedefTur) {
-        const { rows: [olgun] } = await c.query(
-          `SELECT COUNT(*) AS n FROM hayvanlar h
-             JOIN agillar a ON a.id = h.agil_id
-            WHERE a.id=$1 AND h.tur=$2 AND h.kesildi=FALSE
-              AND EXTRACT(EPOCH FROM (now() - h.alindi)) >= 86400`,
-          [Number(body.agilId), hedefTur])
-          .catch(async () => {
-            const r = await c.query(
-              `SELECT COUNT(*) AS n FROM hayvanlar
-                WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`,
-              [Number(body.agilId), hedefTur]);
-            return { rows: r.rows };
-          });
-        if (Number(olgun.n) < 1) {
-          const m = `Bu ${hedefTur} henüz 1 günlük olmadı. `
-            + 'Hayvan alındıktan 1 gün sonra iş ilanı açılır. Bekledikçe verim artar.';
-          await notlar.not(c, playerId, 'agil', m);
-          throw new Error(m);
-        }
-      }
-    }
-
     let yerId, kilitli;
     if (tip === 'tarla') {
       const { rows: [t] } = await c.query(
