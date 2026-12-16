@@ -27,11 +27,6 @@ async function yerindeMi(c, playerId) {
   return Number(p.beylik_id) === Number(p.yer_id);
 }
 async function yerKontrol(c, playerId) {
-  // Yonetici her yerden calisir: konum ve zindan kontrolu uygulanmaz
-  const { rows: [yn] } = await c.query(
-    `SELECT admin FROM players WHERE id=$1`, [playerId])
-    .catch(() => ({ rows: [null] }));
-  if (yn && yn.admin) return;
   // Zindan: ceza suresi boyunca agil islemi yapilamaz
   try {
     const hukuk = require('./hukuk');
@@ -88,8 +83,6 @@ async function durum(pool, playerId) {
     // Hayvan sıfırlansa bile tür kaydı korunur ki liste "0 / kapasite" olarak
     // görünmeye devam etsin; yer kendiliğinden kaybolmasın.
     let hayvanlar = [];
-    // Yonetici: bekleme kuralina takilmaz (deneme icin)
-    const yonetici = await adminMi(c, playerId);
     if (agillar.length) {
       let tur = agillar[0].hayvan_turu;
       if (!tur) {
@@ -125,7 +118,7 @@ async function durum(pool, playerId) {
           gunMetni: gunMetni(enBuyukGun, ust),
           gunYazi: gunMetni(enBuyukGun, ust),
           // hazir: iş yapılabilir mi? Admin her zaman hazır.
-          hazir: yonetici || enBuyukGun >= 1,
+          hazir: enBuyukGun >= 1,
           beklemeMetni: enBuyukGun >= 1 ? null
             : 'henüz olgunlaşmadı',
           carpan: await gunCarpan(c, Math.max(1, Math.min(enBuyukGun, ust))),
@@ -412,8 +405,6 @@ async function isBaslat(pool, playerId, tip, tur) {
       throw new Error('Süt yalnızca koyun ve inekten sağılır');
 
     // OLGUNLUK: hayvan alındıktan 1 gün sonra iş yapılır.
-    // Admin bu bekleme kuralına takılmaz (deneme için).
-    const admin = await adminMi(c, playerId);
     const { rows: olgun } = await c.query(
       `SELECT COUNT(*) AS n FROM hayvanlar
         WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE
@@ -427,7 +418,7 @@ async function isBaslat(pool, playerId, tip, tur) {
     if (Number(adet.n) < 1)
       throw new Error(`Ağılda ${TURLER[tur].ad.toLowerCase()} yok. `
         + 'Önce Beylik Merkezi\'nden hayvan al.');
-    if (!admin && Number(olgun.n) < 1)
+    if (Number(olgun.n) < 1)
       throw new Error(`Bu ${TURLER[tur].ad.toLowerCase()} henüz 1 günlük olmadı. `
         + 'Hayvan alındıktan 1 gün sonra kırpma, toplama, kesme ve sağma yapılır. '
         + 'Bekledikçe verim artar.');
@@ -453,7 +444,7 @@ async function isBaslat(pool, playerId, tip, tur) {
                   : tip === 'kirpma' ? 'kirpma_dk' : 'yumurta_dk';
     const yedek = tip === 'yumurta' ? 10 : 30;
     const dk = sayi(duz(await ayar(c, anahtar, yedek)));
-    // Admin 1 saniyede bitirir
+    // Admin 1 saniyede bitirir; diğerleri normal süreyi bekler
     const bitis = (await adminMi(c, playerId))
       ? new Date(Date.now() + 1000)
       : new Date(Date.now() + dk * 60 * 1000);

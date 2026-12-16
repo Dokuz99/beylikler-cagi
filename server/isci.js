@@ -63,11 +63,9 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
     }
 
     // OLGUNLUK: hayvan alındıktan 1 gün sonra ilan açılır.
-    // Admin bu bekleme kuralına takılmaz (deneme için).
     if (tip === 'agil') {
       const hedefTur = String(body.hedefUrun || body.urun || '').trim();
-      const admin = await adminMi(c, playerId);
-      if (hedefTur && !admin) {
+      if (hedefTur) {
         const { rows: [olgun] } = await c.query(
           `SELECT COUNT(*) AS n FROM hayvanlar h
              JOIN agillar a ON a.id = h.agil_id
