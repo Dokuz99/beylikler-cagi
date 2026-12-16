@@ -194,6 +194,18 @@ async function basla(pool, playerId, tip, urunId) {
     const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
     const bitis = new Date(Date.now() + await sureHesapla(c, playerId, gun * saat));
 
+    // urun_id items tablosuna bağlıdır. Katalogda yoksa kayıt patlar;
+    // önce kontrol edip, gerekirse ürünü katalogda oluştururuz.
+    await c.query(
+      `INSERT INTO items (id, ad, simge, kategori, agirlik)
+       VALUES ($1, $2, '🪵', 'hammadde', 3)
+       ON CONFLICT (id) DO NOTHING`,
+      [cikti, cikti === 'odun' ? 'Odun' : cikti]).catch(() => {});
+    const { rows: [kalem] } = await c.query(`SELECT id FROM items WHERE id=$1`, [cikti]);
+    if (!kalem)
+      throw new Error(`Çıkacak ürün katalogda tanımlı değil: ${cikti}. `
+        + 'Yöneticiye bildir.');
+
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, bitis`,
