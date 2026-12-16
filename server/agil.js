@@ -424,7 +424,9 @@ async function isBaslat(pool, playerId, tip, tur) {
     const { rows: [adet] } = await c.query(
       `SELECT COUNT(*) AS n FROM hayvanlar
         WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE`, [a.id, tur]);
-    if (Number(adet.n) < 1) throw new Error(`Ağılda ${TURLER[tur].ad.toLowerCase()} yok`);
+    if (Number(adet.n) < 1)
+      throw new Error(`Ağılda ${TURLER[tur].ad.toLowerCase()} yok. `
+        + 'Önce Beylik Merkezi\'nden hayvan al.');
     if (!admin && Number(olgun.n) < 1)
       throw new Error(`Bu ${TURLER[tur].ad.toLowerCase()} henüz 1 günlük olmadı. `
         + 'Hayvan alındıktan 1 gün sonra kırpma, toplama, kesme ve sağma yapılır. '
@@ -463,10 +465,14 @@ async function isBaslat(pool, playerId, tip, tur) {
       const { rows: [it] } = await c.query(`SELECT id FROM items WHERE id=$1`, [arac]);
       aracKayit = it ? arac : null;
     }
+    // urun_id items tablosuna baglidir: hayvan urunu katalogda yoksa
+    // kayit patlamasin diye once katalog kontrol edilir.
+    const { rows: [varMi] } = await c.query(`SELECT id FROM items WHERE id=$1`, [tur]);
+    const calUrun = varMi ? tur : null;
     const { rows: [cal] } = await c.query(
       `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,$4,0,$5) RETURNING id, bitis`,
-      [playerId, tip + '_' + tur, tur, aracKayit, bitis]);
+      [playerId, tip + '_' + tur, calUrun, aracKayit, bitis]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, `Ağıl işi: ${tip} (${tur}) → ${cal.id}`]);
     return { calismaId: cal.id, tip, tur, dk, bitis };
