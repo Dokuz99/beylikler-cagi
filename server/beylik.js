@@ -46,8 +46,10 @@ async function durum(pool, playerId) {
       `SELECT t.player_id, pl.username FROM taht t
         LEFT JOIN players pl ON pl.id = t.player_id
         WHERE t.beylik_id=$1`, [p.beylik_id]);
+    // id alani da gonderilir: kadilik sikayet listesi oyuncu secmek icin kullanir
     const { rows: oyuncu } = await c.query(
-      `SELECT username, akce FROM players WHERE beylik_id=$1 ORDER BY akce DESC LIMIT 10`,
+      `SELECT id, username, akce FROM players WHERE beylik_id=$1
+        ORDER BY akce DESC LIMIT 50`,
       [p.beylik_id]);
     const { rows: log } = await c.query(
       `SELECT degisim, sebep, yeni_deger, at FROM sayginlik_log

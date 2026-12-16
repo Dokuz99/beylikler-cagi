@@ -1894,9 +1894,12 @@ async function davaYukle() {
       const { player } = await api('/ben').catch(() => ({ player: null }));
       const bv = await api('/beylik2').catch(() => null);
       const oyuncular = (bv && bv.oyuncular) || [];
-      sec.innerHTML = '<option value="">— şikâyet edilecek kişi —</option>'
-        + oyuncular.filter(o => !player || o.username !== player.username)
-            .map(o => `<option value="${o.id}">${o.username}</option>`).join('');
+      const digerleri = oyuncular.filter(o =>
+        o && o.id !== undefined && (!player || o.username !== player.username));
+      sec.innerHTML = digerleri.length
+        ? '<option value="">— şikâyet edilecek kişi —</option>'
+          + digerleri.map(o => `<option value="${o.id}">${o.username}</option>`).join('')
+        : '<option value="">— şikâyet edilecek oyuncu yok —</option>';
       if (onceki) sec.value = onceki;
     }
 
@@ -1950,6 +1953,10 @@ async function davaYukle() {
     if (acBtn) acBtn.onclick = async () => {
       const hata = $('#hataDava');
       const sanik = Number($('#davaSanik') ? $('#davaSanik').value : 0);
+      if (!sanik) {
+        $('#hataDava').textContent = 'Önce şikâyet edeceğin oyuncuyu seç.';
+        return;
+      }
       try {
         const o = await api('/dava/ac', { method: 'POST', body: JSON.stringify({
           sanik, konu: $('#davaKonu').value, aciklama: $('#davaAciklama').value }) });
