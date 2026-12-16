@@ -191,7 +191,9 @@ app.post('/api/tarim/topla', wrap(async r =>
 
 // --- AĞIL -------------------------------------------------------------------
 app.get('/api/agil', wrap(async r => agil.durum(pool, uid(r))));
-app.post('/api/agil/al', wrap(async r => agil.agilAl(pool, uid(r))));
+// tur: 'agil' ya da 'kumes' — ayri alinir
+app.post('/api/agil/al', wrap(async r =>
+  agil.agilAl(pool, uid(r), String((r.body && r.body.tur) || 'agil'))));
 app.post('/api/agil/hayvan', wrap(async r =>
   agil.hayvanAl(pool, uid(r), String(r.body.tur || ''))));
 // Süreli ağıl işleri: yumurta (10 dk), süt / kırpma / kesim (30 dk)

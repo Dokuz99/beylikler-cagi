@@ -63,7 +63,8 @@ async function durum(pool, playerId) {
 
     const limit = {
       tarla: sayi(duz(await ayar(c, 'tarla_limit', 2))),
-      agil: sayi(duz(await ayar(c, 'agil_limit', 1)))
+      agil: sayi(duz(await ayar(c, 'agil_limit', 1))),
+      kumes: sayi(duz(await ayar(c, 'kumes_limit', 1)))
     };
 
     const beylikEnvanter = await inv.beylikListele(c, b.id).catch(() => []);
@@ -137,7 +138,10 @@ async function durum(pool, playerId) {
         tavuk: Number(f.tavuk || 30),
         koyun: Number(f.koyun || 120),
         inek: Number(f.inek || 300),
-        dana: Number(f.dana || 250)
+        dana: Number(f.dana || 250),
+        // Kumes ayri alinir; tanimli degilse agil fiyatinin yarisi
+        kumes_fiyat: sayi(duz(await ayar(c, 'kumes_fiyat',
+          Math.max(1, Math.floor(Number(b.agil_fiyat) / 2)))))
       },
       adet,
       madenler,

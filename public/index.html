@@ -1748,6 +1748,8 @@ async function merkezYukle() {
         <td><button id="mTarla">Al</button></td></tr>
       <tr><td>🏠 Ağıl</td><td>${v.fiyatlar.agil_fiyat} akçe</td>
         <td><button id="mAgil">Al</button></td></tr>
+      <tr><td>🐓 Kümes</td><td>${v.fiyatlar.kumes_fiyat} akçe</td>
+        <td><button id="mKumes">Al</button></td></tr>
       <tr><td>🐔 Tavuk</td><td>${v.fiyatlar.tavuk} akçe</td>
         <td><button data-mhayvan="tavuk"${v.adet.tavuk < 1 ? ' disabled' : ''}>Al</button></td></tr>
       <tr><td>🐑 Koyun</td><td>${v.fiyatlar.koyun} akçe</td>
@@ -1767,8 +1769,17 @@ async function merkezYukle() {
     } catch (e) { $('#hataSatin').textContent = e.message; }
   };
   $('#mAgil').onclick = async () => {
-    try { const o = await api('/agil/al', { method: 'POST' });
+    try { const o = await api('/agil/al', { method: 'POST',
+        body: JSON.stringify({ tur: 'agil' }) });
       alert(`Ağıl alındı. Ödenen: ${o.fiyat} akçe.`);
+      await merkezYukle(); await karakterYukle();
+    } catch (e) { $('#hataSatin').textContent = e.message; }
+  };
+  const mkBtn = $('#mKumes');
+  if (mkBtn) mkBtn.onclick = async () => {
+    try { const o = await api('/agil/al', { method: 'POST',
+        body: JSON.stringify({ tur: 'kumes' }) });
+      alert(`Kümes alındı. Ödenen: ${o.fiyat} akçe. Kümese yalnızca tavuk alınır.`);
       await merkezYukle(); await karakterYukle();
     } catch (e) { $('#hataSatin').textContent = e.message; }
   };

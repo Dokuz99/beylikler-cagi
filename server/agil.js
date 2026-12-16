@@ -27,6 +27,11 @@ async function yerindeMi(c, playerId) {
   return Number(p.beylik_id) === Number(p.yer_id);
 }
 async function yerKontrol(c, playerId) {
+  // Yonetici her yerden calisir: konum ve zindan kontrolu uygulanmaz
+  const { rows: [yn] } = await c.query(
+    `SELECT admin FROM players WHERE id=$1`, [playerId])
+    .catch(() => ({ rows: [null] }));
+  if (yn && yn.admin) return;
   // Zindan: ceza suresi boyunca agil islemi yapilamaz
   try {
     const hukuk = require('./hukuk');
@@ -166,38 +171,60 @@ async function durum(pool, playerId) {
 }
 
 // Beylikten ağıl satın al
-async function agilAl(pool, playerId) {
+// tur: 'agil' | 'kumes'. Kumes kucuk ve ucuzdur; ikisi ayri alinir.
+async function agilAl(pool, playerId, tur) {
+  tur = (tur === 'kumes') ? 'kumes' : 'agil';
+  const kumesMi = tur === 'kumes';
+  const limitAnahtar = kumesMi ? 'kumes_limit' : 'agil_limit';
+  const fiyatAnahtar = kumesMi ? 'kumes_fiyat' : 'agil_fiyat';
+  const yenilemeAnahtar = kumesMi ? 'kumes_yenileme_hak' : 'agil_yenileme_hak';
+  const yenilemeUcretAnahtar = kumesMi ? 'kumes_yenileme_ucret' : 'agil_yenileme_ucret';
+
   return tx(pool, async c => {
     await yerKontrol(c, playerId);
-    const limit = sayi(duz(await ayar(c, 'agil_limit', 1)));
+    const limit = sayi(duz(await ayar(c, limitAnahtar, 1)));
     const { rows: [p] } = await c.query(
       `SELECT p.akce, p.beylik_id, b.agil_fiyat, b.ad AS beylik_ad
          FROM players p JOIN beyliks b ON b.id=p.beylik_id WHERE p.id=$1 FOR UPDATE`, [playerId]);
+    // Kümes fiyatı ayrı ayarla belirlenir; tanımlı değilse ağıl fiyatının yarısı
+    const kumesFiyat = kumesMi
+      ? sayi(duz(await ayar(c, 'kumes_fiyat', Math.max(1, Math.floor(Number(p.agil_fiyat) / 2)))))
+      : Number(p.agil_fiyat);
     const { rows: [mevcut] } = await c.query(
-      `SELECT COUNT(*) AS n FROM agillar WHERE player_id=$1`, [playerId]);
-    if (Number(mevcut.n) >= limit) throw new Error(`En fazla ${limit} ağıl alabilirsin`);
+      `SELECT COUNT(*) AS n FROM agillar WHERE player_id=$1 AND COALESCE(hayvan_turu,'agil') = $2`,
+      [playerId, kumesMi ? 'tavuk' : 'x']).catch(() => ({ rows: [{ n: 0 }] }));
+    if (Number(mevcut.n) >= limit)
+      throw new Error(`En fazla ${limit} ${kumesMi ? 'kümes' : 'ağıl'} alabilirsin`);
 
     // Ağıl daha önce yıkıldıysa yenileme ücreti alınır; ilk kurulumda tam fiyat
-    const yenilemeHak = duz(await ayar(c, 'agil_yenileme_hak', '0')) === '1';
-    const yenilemeUcret = sayi(duz(await ayar(c, 'agil_yenileme_ucret', 50)));
-    const fiyat = yenilemeHak ? yenilemeUcret : Number(p.agil_fiyat);
+    const yenilemeHak = duz(await ayar(c, yenilemeAnahtar, '0')) === '1';
+    const yenilemeUcret = sayi(duz(await ayar(c, yenilemeUcretAnahtar, 50)));
+    const fiyat = yenilemeHak ? yenilemeUcret : kumesFiyat;
     const { rowCount } = await c.query(
       `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [fiyat, playerId]);
     if (!rowCount) throw new Error(`Ağıl fiyatı ${fiyat} akçe, kasanda ${p.akce} var`);
     await c.query(`UPDATE beyliks SET hazine = hazine + $1 WHERE id=$2`, [fiyat, p.beylik_id]);
     const { rows: [a] } = await c.query(
-      `INSERT INTO agillar (player_id, beylik_id) VALUES ($1,$2) RETURNING id`,
-      [playerId, p.beylik_id]);
-    await merkez.satisKaydet(c, p.beylik_id, 'agil');
+      `INSERT INTO agillar (player_id, beylik_id, hayvan_turu) VALUES ($1,$2,$3) RETURNING id`,
+      [playerId, p.beylik_id, kumesMi ? 'tavuk' : null])
+      .catch(async () => {
+        // hayvan_turu sutunu yoksa sutunsuz ekle
+        const r = await c.query(
+          `INSERT INTO agillar (player_id, beylik_id) VALUES ($1,$2) RETURNING id`,
+          [playerId, p.beylik_id]);
+        return r;
+      });
+    await merkez.satisKaydet(c, p.beylik_id, kumesMi ? 'kumes' : 'agil');
 
     // Yenileme hakkı kullanıldı; bir sonraki kurulum yine tam fiyattır
     if (yenilemeHak) {
       await c.query(
-        `INSERT INTO game_config (key, value) VALUES ('agil_yenileme_hak', '0')
-         ON CONFLICT (key) DO UPDATE SET value = '0'`)
+        `INSERT INTO game_config (key, value) VALUES ($1, '0')
+         ON CONFLICT (key) DO UPDATE SET value = '0'`, [yenilemeAnahtar])
         .catch(e => { if (e.code !== '42P01') throw e; });
     }
-    return { agilId: a.id, fiyat, beylik: p.beylik_ad, yenilendi: yenilemeHak };
+    return { agilId: a.id, fiyat, beylik: p.beylik_ad, yenilendi: yenilemeHak,
+      tur, yerAd: kumesMi ? 'Kümes' : 'Ağıl' };
   });
 }
 
