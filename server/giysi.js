@@ -12,11 +12,12 @@ const { tx, ayar, sayi, duz } = inv;
 const GIYSI = {
   eldiven: 1, kemer: 1, corap: 1, sapka: 1, gomlek: 1, salvar: 1,
   pantalon: 2, ayakkabi: 1, bot: 2, kaftan: 3,
-  yuzuk: 2, kolye: 4, kupe: 6, taki_kemer: 10,
-  // Savaş eşyaları: karizma vermez, savaş değeri taşır
-  kilic: 0, mizrak: 0, zirh: 0, kalkan: 0
+  yuzuk: 2, kolye: 4, kupe: 6, taki_kemer: 10
 };
-const GİYİLECEK = Object.keys(GIYSI);
+// Savaş aletleri ayri tutulur: onlar giyilir ama karizma vermez,
+// saldiri/savunma degerleri savas_silahlari tablosundan okunur.
+const SILAH = { kilic: 'silah', mizrak: 'silah', zirh: 'zirh', kalkan: 'kalkan' };
+const GİYİLECEK = [...Object.keys(GIYSI), ...Object.keys(SILAH)];
 
 // Özellik üst sınırı: bu değere ulaşan oyuncuda giysi etkisi üzerine eklenir
 const UST_SINIR = 250;
@@ -26,7 +27,7 @@ const SLOT = {
   eldiven: 'el', kemer: 'bel', taki_kemer: 'bel',
   yuzuk: 'takı', kolye: 'takı', kupe: 'takı',
   // Savaş yerleri: sağ elde saldırı silahı, solda kalkan, gövdede zırh
-  kilic: 'silah', mizrak: 'silah', zirh: 'zırh', kalkan: 'kalkan'
+  ...SILAH
 };
 
 // Karakter ekranı: cinsiyet, giyilenler, karizma toplamı

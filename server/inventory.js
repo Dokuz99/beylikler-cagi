@@ -19,9 +19,17 @@ async function tx(pool, fn) {
   finally { c.release(); }
 }
 
-async function limit(c) {
+async function limit(c, playerId) {
   const ham = await ayar(c, LIMIT_ANAHTAR, 250);
-  return sayi(duz(ham));
+  const normal = sayi(duz(ham));
+  // Yonetici icin envanter siniri yok: hediye ve test icin gerekli.
+  if (playerId) {
+    const { rows: [p] } = await c.query(
+      `SELECT admin FROM players WHERE id=$1`, [playerId])
+      .catch(() => ({ rows: [null] }));
+    if (p && p.admin) return Number.MAX_SAFE_INTEGER;
+  }
+  return normal;
 }
 
 async function agirlik(c, playerId) {
@@ -37,7 +45,7 @@ async function ekle(c, playerId, itemId, adet) {
   if (!Number.isFinite(adet) || adet <= 0) throw new Error('Geçersiz adet');
   const { rows: [it] } = await c.query(`SELECT id, agirlik FROM items WHERE id=$1`, [itemId]);
   if (!it) throw new Error('Bilinmeyen ürün: ' + itemId);
-  const s = await limit(c);
+  const s = await limit(c, playerId);
   const w = await agirlik(c, playerId);
   if (w + Number(it.agirlik) * adet > s)
     throw new Error(`Envanter dolu (${w.toFixed(0)}/${s} birim)`);
@@ -66,7 +74,11 @@ async function listele(c, playerId) {
             ROUND(i.qty * it.agirlik, 2) AS toplam_agirlik
        FROM inventory i JOIN items it ON it.id = i.item_id
       WHERE i.player_id=$1 ORDER BY it.kategori, it.ad`, [playerId]);
-  return { urunler: rows, agirlik: await agirlik(c, playerId), limit: await limit(c) };
+  const s = await limit(c, playerId);
+  return { urunler: rows, agirlik: await agirlik(c, playerId),
+    // Admin icin sinirsiz: ekranda 0 gostermek yerine buyuk deger
+    limit: s === Number.MAX_SAFE_INTEGER ? 0 : s,
+    sinirsiz: s === Number.MAX_SAFE_INTEGER };
 }
 
 // --- BEYLİK ENVANTERİ -------------------------------------------------------

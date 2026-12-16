@@ -628,9 +628,13 @@ async function karakterYukle() {
   // Sunucudan gelen değer metin olabilir; sayıya çevirip yazıyoruz
   const envAgirlik = Number(v.envanter.agirlik) || 0;
   const envLimit = Number(v.envanter.limit) || 200;
-  $('#envDoluluk').style.width = Math.min(100, (envAgirlik / envLimit) * 100) + '%';
+  // Admin icin limit 0 gelir: sinirsiz demektir, cubuk dolu kalir
+  $('#envDoluluk').style.width = envLimit > 0
+    ? Math.min(100, (envAgirlik / envLimit) * 100) + '%' : '100%';
   // Taşınan ağırlık / kapasite: örn. 2.0 / 200 birim
-  $('#envYazi').textContent = `${envAgirlik.toFixed(1)} / ${envLimit} birim`;
+  $('#envYazi').textContent = envLimit > 0
+    ? `${envAgirlik.toFixed(1)} / ${envLimit} birim`
+    : `${envAgirlik.toFixed(1)} birim · sınırsız (yönetici)`;
   // --- KARAKTER FİGÜRÜ VE GİYİLENLER ---
   // Figür her durumda çizilir: giysi verisi gelmezse yalnızca cinsiyetle.
   let gv = { cinsiyet: v.cinsiyet || 'erkek', giyilen: [], cikarilabilir: [] };

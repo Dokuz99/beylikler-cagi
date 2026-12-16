@@ -52,7 +52,12 @@ async function durum(pool, playerId) {
       `SELECT COALESCE(SUM(i.qty * it.agirlik),0) AS w
          FROM inventory i JOIN items it ON it.id = i.item_id
         WHERE i.player_id=$1`, [playerId]);
-    const envanterLimit = sayi(duz(await ayar(c, 'envanter_limit', 200)));
+    // Yonetici icin envanter siniri yok (0 = sinirsiz gosterimi)
+    const { rows: [yn] } = await c.query(
+      `SELECT admin FROM players WHERE id=$1`, [playerId]);
+    const envanterLimit = (yn && yn.admin)
+      ? 0
+      : sayi(duz(await ayar(c, 'envanter_limit', 200)));
     const { rows: cadir } = await c.query(
       `SELECT 1 FROM cadirlar WHERE player_id=$1`, [playerId]);
 
@@ -71,8 +76,9 @@ async function durum(pool, playerId) {
       yemekler,
       envanter: {
         // Giyilebilir eşyalar: envanter listesinde "Giy" düğmesi çıkar
+        // Giyilebilir: giysi, taki ve savas esyalari (silah, zirh, kalkan)
         giyilebilir: urunler
-          .filter(u => ['giysi', 'taki'].includes(String(u.kategori)))
+          .filter(u => ['giysi', 'taki', 'savas'].includes(String(u.kategori)))
           .map(u => u.item_id),
         urunler: urunler.map(u => ({
           ...u,
