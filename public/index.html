@@ -2273,19 +2273,35 @@ async function davaYukle() {
 
     // Şikâyet artık Han sekmesindeki sohbet üzerinden açılır.
 
-    // Kadı kararı: ANINDA uygulanır
+    // Kadı kararı: ANINDA uygulanır.
+    // Sayfa yenilenmez; satır yerinde güncellenir ve düğme kalkar.
     $$('[data-karar]').forEach(b => b.onclick = async () => {
       const id = b.dataset.karar;
       const hata = $('#hataDava');
+      const satir = b.closest('tr');
+      b.disabled = true;
       try {
         const tur = $(`#cz-${id}`).value;
         const deger = Number($(`#cd-${id}`).value);
         const karar = $(`#cm-${id}`).value;
         const o = await api('/dava/karar', { method: 'POST', body: JSON.stringify({
           davaId: Number(id), cezaTur: tur, cezaDeger: deger, karar }) });
-        hata.textContent = `Karar uygulandı: ${o.ozet}`;
-        await davaYukle();
-      } catch (e) { hata.textContent = e.message; }
+        if (hata) hata.textContent = `Karar uygulandı: ${o.ozet}`;
+        // Satırı yerinde güncelle: durum, karar ve işlem sütunları
+        if (satir) {
+          const ceza = tur === 'zindan' ? `${deger} gün zindan`
+            : tur === 'akce' ? `${deger} akçe ceza` : 'beraat';
+          const hucre = satir.querySelectorAll('td');
+          if (hucre[3]) hucre[3].textContent = 'karara bağlandı';
+          if (hucre[4]) hucre[4].textContent = [ceza, karar].filter(Boolean).join(' · ');
+          if (hucre[5]) hucre[5].innerHTML = '<span class="bos">—</span>';
+        } else {
+          await davaYukle();
+        }
+      } catch (e) {
+        if (hata) hata.textContent = e.message;
+        b.disabled = false;
+      }
     });
   } catch (e) {
     kutu.innerHTML = '<p class="bos">Dava listesi alınamadı.</p>';
