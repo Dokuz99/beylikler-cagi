@@ -610,13 +610,16 @@ async function karakterYukle() {
 
   // --- ENVANTER: yalnızca üzerinde taşıdıkların (depodakiler burada görünmez) ---
   const s2 = v.satisSiniri || { min: 1, max: 20 };
-  // Sunucudan gelen değer metin olabilir; sayıya çevirip yazıyoruz
+  // Sunucudan gelen değer metin olabilir; sayıya çevrilir.
+  // limit 0 gelirse yonetici demektir (sinirsiz).
   const envAgirlik = Number(v.envanter.agirlik) || 0;
-  const envLimit = Number(v.envanter.limit) || 200;
+  const envLimitHam = v.envanter.limit;
+  const envLimit = (envLimitHam === 0 || envLimitHam === '0')
+    ? 0 : (Number(envLimitHam) || 50);
   // Admin icin limit 0 gelir: sinirsiz demektir, cubuk dolu kalir
   $('#envDoluluk').style.width = envLimit > 0
     ? Math.min(100, (envAgirlik / envLimit) * 100) + '%' : '100%';
-  // Taşınan ağırlık / kapasite: örn. 2.0 / 200 birim
+  // Taşınan ağırlık / kapasite: örn. 7.0 / 50 birim
   $('#envYazi').textContent = envLimit > 0
     ? `${envAgirlik.toFixed(1)} / ${envLimit} birim`
     : `${envAgirlik.toFixed(1)} birim · sınırsız (yönetici)`;
@@ -841,7 +844,7 @@ async function envanterYukle() {
     ? `<div class="kartlar">
          <div class="kart"><span class="etiket">Çadırım</span><strong>Kurulu</strong></div>
          <div class="kart"><span class="etiket">Bulunduğu beylik</span><strong>${d.cadir.beylik_ad}</strong></div>
-         <div class="kart"><span class="etiket">Depo</span><strong>${d.agirlik.toFixed(1)} / ${d.kapasite}</strong></div>
+         <div class="kart"><span class="etiket">Depo</span><strong>${Number(d.agirlik).toFixed(1)} / ${d.kapasite}</strong></div>
        </div>
        <div class="cubuk"><div style="width:${Math.min(100, d.doluluk)}%"></div></div>
        ${d.urunler.length

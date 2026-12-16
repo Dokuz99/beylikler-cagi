@@ -20,7 +20,7 @@ async function tx(pool, fn) {
 }
 
 async function limit(c, playerId) {
-  const ham = await ayar(c, LIMIT_ANAHTAR, 250);
+  const ham = await ayar(c, LIMIT_ANAHTAR, 50);
   const normal = sayi(duz(ham));
   // Yonetici icin envanter siniri yok: hediye ve test icin gerekli.
   if (playerId) {
@@ -34,7 +34,7 @@ async function limit(c, playerId) {
 
 async function agirlik(c, playerId) {
   const { rows } = await c.query(
-    `SELECT COALESCE(SUM(i.qty * it.agirlik),0) AS w
+    `SELECT COALESCE(SUM(i.qty * it.agirlik),0)::float8 AS w
        FROM inventory i JOIN items it ON it.id = i.item_id
       WHERE i.player_id=$1`, [playerId]);
   return rows.length ? Number(rows[0].w) : 0;

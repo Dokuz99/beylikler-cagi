@@ -49,7 +49,7 @@ async function durum(pool, playerId) {
     const yemekIdler = new Set(yemekler.map(y => y.id));
 
     const { rows: [agirlik] } = await c.query(
-      `SELECT COALESCE(SUM(i.qty * it.agirlik),0) AS w
+      `SELECT COALESCE(SUM(i.qty * it.agirlik),0)::float8 AS w
          FROM inventory i JOIN items it ON it.id = i.item_id
         WHERE i.player_id=$1`, [playerId]);
     // Yonetici icin envanter siniri yok (0 = sinirsiz gosterimi)
@@ -57,7 +57,7 @@ async function durum(pool, playerId) {
       `SELECT admin FROM players WHERE id=$1`, [playerId]);
     const envanterLimit = (yn && yn.admin)
       ? 0
-      : sayi(duz(await ayar(c, 'envanter_limit', 200)));
+      : sayi(duz(await ayar(c, 'envanter_limit', 50)));
     const { rows: cadir } = await c.query(
       `SELECT 1 FROM cadirlar WHERE player_id=$1`, [playerId]);
 
