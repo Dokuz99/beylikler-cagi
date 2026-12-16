@@ -2054,6 +2054,53 @@ async function kadiSayfaAc() {
 
 // --- KADILIK ----------------------------------------------------------------
 // Davalar ve sonuclari HERKESE acik. Karar verme yalnizca kadiya.
+// Kişi menüsü: sohbette bir kullanıcı adına tıklayınca açılır.
+// Seçenekler: arkadaş ekle, kadıya şikâyet et.
+function kisiMenusu(hedefId, ad, mesajId) {
+  return new Promise((cozum) => {
+    const eski = document.querySelector('.kisiPencere');
+    if (eski) eski.remove();
+    const kutu = document.createElement('div');
+    kutu.className = 'kisiPencere';
+    kutu.innerHTML = `<div class="kisiIcerik">
+      <b>${ad}</b>
+      <div class="kisiDugmeler">
+        <button id="kiArkadas">Arkadaş ekle</button>
+        <button id="kiSikayet">Kadıya şikâyet et</button>
+        <button id="kiKapat" class="sil">Kapat</button>
+      </div>
+      <p class="hata" id="kiHata"></p>
+    </div>`;
+    document.body.appendChild(kutu);
+
+    const kapat = () => { kutu.remove(); cozum(); };
+    kutu.querySelector('#kiKapat').onclick = kapat;
+
+    kutu.querySelector('#kiArkadas').onclick = async () => {
+      try {
+        const o = await api('/arkadas/ekle', { method: 'POST',
+          body: JSON.stringify({ hedefId }) });
+        kutu.querySelector('#kiHata').textContent = `${o.eklenen} arkadaş listene eklendi.`;
+      } catch (e) { kutu.querySelector('#kiHata').textContent = e.message; }
+    };
+
+    kutu.querySelector('#kiSikayet').onclick = async () => {
+      kapat();
+      const secilen = await sikayetPenceresi(ad);
+      if (!secilen) return;
+      try {
+        const o = await api('/dava/mesaj', { method: 'POST',
+          body: JSON.stringify({ mesajId, konu: secilen.konu, aciklama: secilen.aciklama }) });
+        const hy = $('#hataHan');
+        if (hy) hy.textContent = `Şikâyet kadıya iletildi: ${o.sanik} · ${o.konu}`;
+      } catch (e) {
+        const hy = $('#hataHan');
+        if (hy) hy.textContent = e.message;
+      }
+    };
+  });
+}
+
 // Şikâyet penceresi: neden seçeneklerden seçilir, açıklama isteğe bağlı.
 // Şikâyet edilen mesaj yalnızca kadıya gider.
 const SIKAYET_NEDENLERI = [
@@ -2099,6 +2146,8 @@ function sikayetPenceresi(yazan) {
 // --- HAN SOHBETİ -------------------------------------------------------------
 // Han, bulunduğun beyliğin sohbet yeridir. Herkes yazar.
 // Her mesajın yanında "Kadıya şikâyet et" düğmesi çıkar (kendi mesajların hariç).
+let hanZaman = null;   // sohbet tazeleme zamanlayıcısı
+
 async function hanYukle() {
   const kutu = $('#hanSohbet');
   if (!kutu) return;
@@ -2116,34 +2165,28 @@ async function hanYukle() {
   // Sohbet: kaydırılabilir kutu içinde satır satır mesajlar.
   // Şikâyet düğmesi mesajın ALTINDA, ayrı küçük bir bağlantıdır;
   // sohbet metnine bitişik durmaz.
+  // Kullanıcı adı tıklanabilir: arkadaş ekle / şikâyet et seçenekleri açılır.
   kutu.innerHTML = (v.mesajlar || []).length
     ? v.mesajlar.map(m => `<div class="sohbetSatir">`
-        + `<div><b>${m.username}:</b> `
+        + `<div><button class="kisiAd" data-kisi="${m.player_id}"`
+        + ` data-kisiad="${m.username}" data-mesaj="${m.id}">`
+        + `${m.username}</button>: `
         + `${String(m.mesaj).replace(/</g, '&lt;')}</div>`
-        + (m.benim ? ''
-          : `<div><button class="sikayetKucuk" data-sikayet="${m.id}"`
-            + ` data-yazan="${m.username}">Kadıya şikâyet et</button></div>`)
         + `</div>`).join('')
     : '<p class="bos">Hande henüz mesaj yok. İlk yazan sen ol.</p>';
   kutu.scrollTop = kutu.scrollHeight;
 
-  // Şikâyet: NEDEN seçeneklerden seçilir. Şikâyet edilen mesaj
-  // yalnızca kadıya gider, herkese açık listede görünmez.
-  $$('[data-sikayet]').forEach(b => b.onclick = async () => {
-    const mesajId = Number(b.dataset.sikayet);
-    const yazan = b.dataset.yazan;
-    const secilen = await sikayetPenceresi(yazan);
-    if (!secilen) return;
-    try {
-      const o = await api('/dava/mesaj', { method: 'POST',
-        body: JSON.stringify({ mesajId, konu: secilen.konu, aciklama: secilen.aciklama }) });
-      const hy = $('#hataHan');
-      if (hy) hy.textContent = `Şikâyet kadıya iletildi: ${o.sanik} · ${o.konu}`;
-    } catch (e) {
-      const hy = $('#hataHan');
-      if (hy) hy.textContent = e.message;
-    }
+  // Kişi adına tıkla: arkadaş ekle / şikâyet et
+  $$('[data-kisi]').forEach(b => b.onclick = async () => {
+    kisiMenusu(b.dataset.kisi, b.dataset.kisiad, Number(b.dataset.mesaj));
   });
+
+  // Sohbet kendiliğinden tazelenir: sayfayı yenilemeye gerek yok.
+  // Sekme kapalıysa sayfa gizli olduğu için zamanlayıcı durur.
+  if (!hanZaman) hanZaman = setInterval(() => {
+    const kutu2 = $('#sayfaHan');
+    if (kutu2 && !kutu2.hidden) hanYukle().catch(() => {});
+  }, 5000);
 
   const gonder = $('#hanGonder');
   if (gonder) gonder.onclick = async () => {

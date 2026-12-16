@@ -267,6 +267,14 @@ app.get('/api/divan', wrap(async r => onay.divanListesi(pool, uid(r))));
 
 // --- KADILIK: davalar, cezalar ve zindan ------------------------------------
 // Davalari ve sonuclarini HERKES gorebilir.
+// --- ARKADAŞLIK --------------------------------------------------------------
+const arkadas = require('./arkadas');
+app.get('/api/arkadas', wrap(async r => arkadas.listele(pool, uid(r))));
+app.post('/api/arkadas/ekle', wrap(async r =>
+  arkadas.ekle(pool, uid(r), Number(r.body && r.body.hedefId))));
+app.post('/api/arkadas/cikar', wrap(async r =>
+  arkadas.cikar(pool, uid(r), Number(r.body && r.body.hedefId))));
+
 // --- HAN SOHBETİ -------------------------------------------------------------
 const han = require('./han');
 app.get('/api/han', wrap(async r => han.durum(pool, uid(r))));
