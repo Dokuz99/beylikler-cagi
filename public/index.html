@@ -740,7 +740,9 @@ async function haritaYukle() {
           ? await api('/seyahat/don', { method: 'POST' })
           : await api('/seyahat/git', { method: 'POST', body: JSON.stringify({ beylikId: b.id }) });
         alert(`Yola çıktın: ${out.hedef}. Varış: ${new Date(out.bitis).toLocaleString('tr-TR')}`);
-        await haritaYukle(); await karakterYukle();
+        // Yolculuk basladi: ayri seyahat sayfasina gec
+        sayfaAc('yol');
+        await karakterYukle();
       } catch (e) { $('#hataSeyahat').textContent = e.message; }
     };
   });
