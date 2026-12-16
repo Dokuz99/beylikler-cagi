@@ -440,6 +440,21 @@ async function haydutluk(pool, playerId, hedefId) {
       await bildirim.ekle(c, { playerId: hedefId, tur: 'islem',
         baslik: basarili ? 'Soyuldun' : 'Saldırıya direndin', mesaj: hedefMesaj });
     }
+
+    // KADIYA İLET: haydutluk bir suçtur, cezayı kadı belirler.
+    // Beyliğin kadısına kişisel bildirim gider; kadı karar verir.
+    try {
+      const { rows: kadilar } = await c.query(
+        `SELECT player_id FROM offices
+          WHERE beylik_id=$1 AND gorev='kadi' AND aktif=TRUE`, [g.beylik_id]);
+      for (const kd of kadilar) {
+        await bildirim.ekle(c, { playerId: kd.player_id, tur: 'islem',
+          baslik: 'Haydutluk ihbarı',
+          mesaj: `${a.username}, ${b.username} kişisine haydutluk yaptı`
+            + (basarili ? ` ve ${alinanAkce} akçe aldı` : ' ama başaramadı')
+            + '. Cezayı sen belirle.' });
+      }
+    } catch (e) { /* offices yoksa sessiz */ }
     return { basarili, hedef: b.username, akce: alinanAkce,
       esyaAdet, esyalar: alinanEsya, sans,
       sonuc: basarili

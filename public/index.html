@@ -19,6 +19,7 @@
     <button data-sayfa="merkez">Beylik Merkezi</button>
     <button data-sayfa="beylikler">Beylikler</button>
     <button data-sayfa="atolye">Atölye</button>
+    <button data-sayfa="bildirim">Bildirimler</button>
     <button data-sayfa="admin" id="sekmeAdmin" hidden>Admin</button>
   </nav>
   <div id="sagUst">
@@ -292,6 +293,26 @@
     <div id="zindanListe"></div>
   </section>
 
+  <section id="sayfaBildirim" class="sayfa" hidden>
+    <h2>Bildirimler</h2>
+    <p class="bos">Bildirimler kişiye özeldir: yalnızca sana gelenler görünür.</p>
+
+    <div class="satir">
+      <button id="bildirimOkundu2">Tümünü okundu işaretle</button>
+    </div>
+    <p class="hata" id="hataBildirim"></p>
+    <div id="bildirimListe"></div>
+
+    <h3>Beylik duyurusu gönder</h3>
+    <p class="bos">Yalnızca divan görevlileri ve bey duyuru gönderebilir.</p>
+    <div class="satir">
+      <input id="duyuruBaslik2" placeholder="Başlık" maxlength="80">
+      <input id="duyuruMesaj2" placeholder="Mesaj" maxlength="500" style="width:280px">
+      <button id="duyuruGonder2">Gönder</button>
+    </div>
+    <p class="hata" id="hataDuyuru2"></p>
+  </section>
+
   <section id="sayfaBeylikler" class="sayfa" hidden>
     <h2>Beylikler ve Doğa Yapısı</h2>
     <div id="beylikListe"></div>
@@ -537,6 +558,7 @@ function sayfaAc(ad) {
     haritaYukle();
     yolPaneliKur();
   }
+  if (ad === 'bildirim') bildirimSayfaAc();
   if (ad === 'divan') divanSayfaAc(window.divanVeri);
   if (ad === 'kadi') kadiSayfaAc();
   if (ad === 'merkez') {
@@ -1092,6 +1114,54 @@ function kalanSure(bitis) {
 // --- İŞLEM PENCERESİ --------------------------------------------------------
 // Sat ve Eve bırak için açılır pencere: ürün, adet ve (satışta) birim fiyat.
 // Satışta fiyat 1-20 akçe arasında seçilir; pencere içinde gösterilir.
+// --- BİLDİRİMLER SEKMESİ -----------------------------------------------------
+// Bildirimler kişiye özeldir: yalnızca oyuncunun kendisine gelenler.
+async function bildirimSayfaAc() {
+  $$('.sayfa').forEach(s => s.hidden = true);
+  const kutu = $('#sayfaBildirim');
+  if (kutu) kutu.hidden = false;
+  await bildirimSayfaYukle();
+}
+
+async function bildirimSayfaYukle() {
+  const kutu = $('#bildirimListe');
+  if (!kutu) return;
+  try {
+    const v = await api('/bildirimler');
+    const turAd = { islem: 'İşlem', beylik: 'Beylik', admin: 'Duyuru' };
+    kutu.innerHTML = (v.bildirimler || []).length
+      ? '<table><tr><th>Tür</th><th>Başlık</th><th>Ayrıntı</th><th>Zaman</th></tr>'
+        + v.bildirimler.map(b => `<tr class="${b.okundu ? '' : 'okunmamis'}">
+            <td>${turAd[b.tur] || b.tur}</td><td>${b.baslik}</td>
+            <td>${b.mesaj || '—'}</td>
+            <td class="bos">${new Date(b.at).toLocaleString('tr-TR')}</td></tr>`).join('')
+        + '</table>'
+      : '<p class="bos">Sana gelen bildirim yok.</p>';
+  } catch (e) {
+    kutu.innerHTML = '<p class="bos">Bildirimler alınamadı.</p>';
+  }
+}
+
+const bOkundu = $('#bildirimOkundu2');
+if (bOkundu) bOkundu.onclick = async () => {
+  try {
+    await api('/bildirimler/okundu', { method: 'POST' });
+    $('#hataBildirim').textContent = 'Tümü okundu olarak işaretlendi.';
+    await bildirimSayfaYukle();
+    await bildirimYukle();
+  } catch (e) { $('#hataBildirim').textContent = e.message; }
+};
+
+const bDuyuru = $('#duyuruGonder2');
+if (bDuyuru) bDuyuru.onclick = async () => {
+  try {
+    await api('/bildirimler/duyuru', { method: 'POST', body: JSON.stringify({
+      baslik: $('#duyuruBaslik2').value, mesaj: $('#duyuruMesaj2').value, tur: 'beylik' }) });
+    $('#hataDuyuru2').textContent = 'Duyuru gönderildi.';
+    await bildirimSayfaYukle();
+  } catch (e) { $('#hataDuyuru2').textContent = e.message; }
+};
+
 // --- İŞLEM PENCERESİ (mini) -------------------------------------------------
 // Sat / Eve bırak düğmesinin hemen altında açılan küçük pencere.
 // Adet ve (satışta) birim fiyat buradan seçilir.
