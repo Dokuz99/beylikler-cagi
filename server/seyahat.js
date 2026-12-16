@@ -161,7 +161,8 @@ async function güzergah(c, playerId) {
        FROM players WHERE id=$1`, [playerId]);
   if (!p) throw new Error('Oyuncu bulunamadı');
   const yolda = p.seyahat_bitis && new Date(p.seyahat_bitis) > new Date() && p.seyahat_hedef;
-  if (!yolda) return { yolda: false, cikis_id: p.cikis_id, hedef_id: null };
+  if (!yolda) return { yolda: false, cikis_id: p.cikis_id, hedef_id: null,
+                       username: p.username };
   return { yolda: true, cikis_id: p.cikis_id, hedef_id: Number(p.seyahat_hedef),
            bitis: p.seyahat_bitis, username: p.username };
 }
@@ -206,6 +207,7 @@ async function sohbet(pool, playerId) {
 
     return {
       yolda: true,
+      ben: g.username,
       cikis: cikis ? cikis.ad : null,
       hedef: hedef ? hedef.ad : null,
       bitis: g.bitis,
