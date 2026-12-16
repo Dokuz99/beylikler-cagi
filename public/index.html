@@ -366,6 +366,12 @@
     <div id="adminMadenler"></div>
     <p class="hata" id="hataMaden"></p>
 
+    <h4>Ürün fiyat sınırları (en alt / en üst akçe)</h4>
+    <p class="bos">Her ürünün pazarda satılabileceği en düşük ve en yüksek fiyat.
+      Değeri ağırlığına ve türüne göre biçilmiştir; buradan değiştirebilirsin.</p>
+    <div id="adminFiyatlar"></div>
+    <p class="hata" id="hataFiyat"></p>
+
     <h3>Savaş eşyaları (saldırı / savunma katkısı)</h3>
     <p class="bos">Kılıç, mızrak, kalkan ve zırhın savaşa katkısı. Savaşta bu değerler kullanılır.</p>
     <div id="adminSilahlar"></div>
@@ -1091,8 +1097,11 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
     // Sat: adet + fiyat. Eve birak / depodan al: yalnizca adet.
     const secenek = Array.from({ length: elinde }, (_, i) => i + 1)
       .map(n => `<option value="${n}">${n}</option>`).join('');
+    // Adet kutusu hazir gelir: stok kadar secenek, ilk deger 1.
+    // Yaninda stok degeri yazar; kullanici ne kadar alabilecegini gorur.
     const adetSatiri = `<label class="miniEtiket">Adet
-        <select class="miniAdet adetKutu">${secenek}</select></label>`;
+        <select class="miniAdet adetKutu">${secenek}</select></label>
+        <span class="bos miniStok">stok ${elinde}</span>`;
     kutu.innerHTML = fiyatVar
       ? `<div class="miniSatir">
            ${adetSatiri}
@@ -2770,6 +2779,44 @@ async function adminYukle() {
       });
     }).catch(e => {
       mk.innerHTML = '<p class="bos">Maden listesi alınamadı.</p>';
+    });
+  }
+
+  // --- ÜRÜN FİYAT SINIRLARI ---------------------------------------------------
+  // Her ürünün en alt ve en üst fiyatı; buradan değiştirilir.
+  const fk = $('#adminFiyatlar');
+  if (fk) {
+    fk.innerHTML = '<p class="bos">Yükleniyor…</p>';
+    api('/admin/fiyat').then(fv => {
+      const liste = (fv && fv.fiyatlar) || [];
+      if (!liste.length) {
+        fk.innerHTML = '<p class="bos">Fiyat tanımı bulunamadı. '
+          + 'schema_v65 uygulanmamış olabilir.</p>';
+        return;
+      }
+      fk.innerHTML = '<table><tr><th>Ürün</th><th>Tür</th><th>Ağırlık</th>'
+        + '<th>En alt</th><th>En üst</th><th></th></tr>'
+        + liste.map(f => `<tr>
+            <td>${f.simge || ''} ${f.ad}</td>
+            <td class="bos">${f.kategori}</td>
+            <td class="bos">${f.agirlik}</td>
+            <td><input id="fn-${f.item_id}" class="adetKutu" value="${f.min_fiyat}"></td>
+            <td><input id="fx-${f.item_id}" class="adetKutu" value="${f.max_fiyat}"></td>
+            <td><button data-fiyat="${f.item_id}">Kaydet</button></td></tr>`).join('')
+        + '</table>';
+      $$('[data-fiyat]').forEach(b => b.onclick = async () => {
+        const hata = $('#hataFiyat');
+        const id = b.dataset.fiyat;
+        try {
+          const mn = Number($(`#fn-${id}`).value);
+          const mx = Number($(`#fx-${id}`).value);
+          const o = await api('/admin/fiyat/kaydet', { method: 'POST',
+            body: JSON.stringify({ itemId: id, minFiyat: mn, maxFiyat: mx }) });
+          hata.textContent = `${o.ad}: ${o.min}-${o.max} akçe olarak kaydedildi.`;
+        } catch (e) { hata.textContent = e.message; }
+      });
+    }).catch(() => {
+      fk.innerHTML = '<p class="bos">Fiyat listesi alınamadı.</p>';
     });
   }
 
