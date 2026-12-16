@@ -1,5 +1,8 @@
 // BEYLİKLER ÇAĞI - Admin paneli
 // Yönetici işlemleri: oyun ayarları, oyuncu düzenleme, duyuru,
+const karakter = require('./karakter');
+const beylik = require('./beylik');
+const otomatik = require('./otomatik');
 // beylik hazinesi ve seçim yönetimi. Her işlem admin_log'a yazılır.
 const inv = require('./inventory');
 const bildirim = require('./bildirim');
@@ -539,13 +542,46 @@ async function secimIslem(pool, playerId, secimId, islem) {
   });
 }
 
-// Gün sonunu elle çalıştır (test için)
+// Gün sonunu elle çalıştır (test için).
+// Üç iş birlikte yapılır:
+//   1) Süresi dolmuş işler tamamlanır (ağıl, tarla, doğa, üretim)
+//   2) Karakter gün sonu: karnı doymayanlar özellik kaybeder
+//   3) Beylik gün sonu: vergi toplanır, saygınlık güncellenir
 async function gunSonu(pool, playerId) {
-  return tx(pool, async c => {
-    await kontrol(c, playerId);
-    await kaydet(c, playerId, 'gunsonu', {});
-    return { tetiklendi: true };
+  await tx(pool, async c => { await kontrol(c, playerId); });
+
+  const rapor = {};
+
+  // 1) Otomatik işler: süresi dolanları bitir
+  try {
+    rapor.isler = await otomatik.tick(pool);
+  } catch (e) {
+    rapor.isler = { hata: e.message };
+  }
+
+  // 2) Karakter gün sonu
+  try {
+    rapor.karakter = await karakter.gunSonu(pool);
+  } catch (e) {
+    rapor.karakter = { hata: e.message };
+  }
+
+  // 3) Beylik gün sonu: vergi ve saygınlık
+  try {
+    rapor.beylik = await beylik.gunSonu(pool);
+  } catch (e) {
+    rapor.beylik = { hata: e.message };
+  }
+
+  await tx(pool, async c => {
+    await kaydet(c, playerId, 'gunsonu', {
+      isler: rapor.isler && rapor.isler.bitti,
+      karakter: rapor.karakter && rapor.karakter.oyuncu,
+      beylik: rapor.beylik && rapor.beylik.rapor ? rapor.beylik.rapor.length : 0
+    });
   });
+
+  return { tetiklendi: true, ...rapor, rapor };
 }
 
 module.exports = { durum, hediyeVer, envanterSifirla, madenListe, madenRezerv, madenDoldur,

@@ -3082,11 +3082,24 @@ async function adminYukle() {
     } catch (e) { $('#hataIlanSifirla').textContent = e.message; }
   };
 
-  $('#gunSonuTikla').onclick = async () => {
+  // Gün sonu: üç iş birden yapılır — ağıl/tarla yetişmesi, karakter cezası,
+  // beylik vergisi ve saygınlık. Rapor uyarı penceresinde gösterilir.
+  const gunSonuBtn = $('#gunSonuTikla');
+  if (gunSonuBtn) gunSonuBtn.onclick = async () => {
+    gunSonuBtn.disabled = true;
     try {
-      await api('/admin/gunsonu', { method: 'POST' });
-      alert('Gün sonu tetiklendi. Sonucu sunucu loglarında görebilirsin.');
-    } catch (e) { alert(e.message); }
+      const out = await api('/admin/gunsonu', { method: 'POST' });
+      const satir = [];
+      satir.push(`Biten iş: ${out.isler && out.isler.bitti !== undefined ? out.isler.bitti : '—'}`);
+      satir.push(`Karnı doyan: ${out.karakter && out.karakter.oyuncu !== undefined ? out.karakter.oyuncu : '—'}`);
+      if (out.beylik && out.beylik.rapor) {
+        satir.push('Beylikler: ' + out.beylik.rapor.map(b =>
+          `${b.beylik} (vergi ${b.vergi}, saygınlık ${b.sayginlik})`).join(' · '));
+      }
+      alert('Gün sonu çalıştırıldı.\n' + satir.join('\n'));
+      await adminYukle();
+    } catch (e) { alert('Gün sonu hatası: ' + e.message); }
+    finally { gunSonuBtn.disabled = false; }
   };
 }
 
