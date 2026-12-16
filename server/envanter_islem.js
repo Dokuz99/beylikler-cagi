@@ -44,8 +44,10 @@ async function sat(pool, playerId, itemId, fiyat, adet) {
     if (fiyat < s.min || fiyat > s.max)
       throw new Error(`Fiyat ${s.min}-${s.max} akçe arasında olmalı`);
 
+    // İlan, OYUNCUNUN BULUNDUĞU beyliğe düşer: pazar orayı gösterir.
     const { rows: [p] } = await c.query(
-      `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
+      `SELECT COALESCE(bulundugu_beylik, beylik_id) AS yer_id
+         FROM players WHERE id=$1`, [playerId]);
     const { rows: [elde] } = await c.query(
       `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, itemId]);
     if (!elde || Number(elde.qty) < adet)
@@ -55,7 +57,7 @@ async function sat(pool, playerId, itemId, fiyat, adet) {
     const { rows: [r] } = await c.query(
       `INSERT INTO pazar (beylik_id, satici, player_id, item_id, fiyat, adet)
        VALUES ($1,'oyuncu',$2,$3,$4,$5) RETURNING id`,
-      [p.beylik_id, playerId, itemId, fiyat, adet]);
+      [p.yer_id, playerId, itemId, fiyat, adet]);
     return { ilanId: r.id, itemId, adet, fiyat };
   });
 }

@@ -81,11 +81,14 @@ async function beylikSat(pool, playerId, itemId, fiyat, adet) {
   if (!Number.isInteger(fiyat) || fiyat < 1) throw new Error('Geçersiz fiyat');
   if (!Number.isInteger(adet) || adet < 1) throw new Error('Geçersiz adet');
   return tx(pool, async c => {
-    const { rows: [p] } = await c.query(`SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
+    // Kasa kendi beyliğinden düşer; ilan bulunduğun beyliğin pazarına düşer.
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id, COALESCE(bulundugu_beylik, beylik_id) AS yer_id
+         FROM players WHERE id=$1`, [playerId]);
     await inv.beylikDus(c, p.beylik_id, itemId, adet);
     const { rows: [r] } = await c.query(
       `INSERT INTO pazar (beylik_id, satici, item_id, fiyat, adet)
-       VALUES ($1,'beylik',$2,$3,$4) RETURNING id`, [p.beylik_id, itemId, fiyat, adet]);
+       VALUES ($1,'beylik',$2,$3,$4) RETURNING id`, [p.yer_id, itemId, fiyat, adet]);
     return { ilanId: r.id };
   });
 }
@@ -95,12 +98,15 @@ async function oyuncuSat(pool, playerId, itemId, fiyat, adet) {
   if (!Number.isInteger(fiyat) || fiyat < 1) throw new Error('Geçersiz fiyat');
   if (!Number.isInteger(adet) || adet < 1) throw new Error('Geçersiz adet');
   return tx(pool, async c => {
-    const { rows: [p] } = await c.query(`SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
+    // İlan BULUNDUĞUN beyliğe düşer; pazar o beyliği gösterir.
+    const { rows: [p] } = await c.query(
+      `SELECT COALESCE(bulundugu_beylik, beylik_id) AS yer_id
+         FROM players WHERE id=$1`, [playerId]);
     await inv.dus(c, playerId, itemId, adet);
     const { rows: [r] } = await c.query(
       `INSERT INTO pazar (beylik_id, satici, player_id, item_id, fiyat, adet)
        VALUES ($1,'oyuncu',$2,$3,$4,$5) RETURNING id`,
-      [p.beylik_id, playerId, itemId, fiyat, adet]);
+      [p.yer_id, playerId, itemId, fiyat, adet]);
     await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Ürün satışa kondu',
       mesaj: `${adet} adet · ${fiyat} akçe` });
     return { ilanId: r.id };
