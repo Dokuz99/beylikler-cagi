@@ -14,16 +14,17 @@ const GOREV_AD = {
 // Hangi görev hangi işlemi yapabilir (schema_v58 ile aynı).
 // Bey hiçbir işlemi doğrudan yapmaz: yalnızca gelen talebe onay ya da red verir.
 const YETKI = {
-  defterdar:  ['vergi', 'fiyat', 'envanter'],
-  sancakbeyi: ['savas', 'nobet', 'sur'],
-  kadi:       ['hukuk'],
-  beylerbeyi: ['ilan']
+  defterdar:  ['vergi', 'fiyat', 'envanter', 'ilan', 'surilan'],
+  sancakbeyi: ['savas', 'nobet'],
+  kadi:       ['hukuk']
+  // beylerbeyi görevi defterdara aktarıldı: 'ilan' yetkisi artık onda.
 };
 
 const ISLEM_AD = {
   vergi: 'Vergi oranı', fiyat: 'Fiyat (tarla, ağıl, hayvan)', ilan: 'Beylik ilanı',
   savas: 'Savaş kararı', nobet: 'Nöbetçi ilanı', hukuk: 'Hukuk / şikayet',
   sur: 'Sur inşası',
+  surilan: 'Sur iş ilanı',
   envanter: 'Beylik envanteri satışı'
 };
 
@@ -429,14 +430,17 @@ async function uygula(c, beylikId, islem, veri) {
   }
 
   if (islem === 'sur') {
-    // SUR İNŞASI: beylik envanterinden 500 TAŞ alınır,
-    // şehrin savunmasına 100 savunma eklenir. Sancakbeyi önerir, bey onaylar.
-    const TAS_GEREK = sayi(duz(await ayar(c, 'sur_tas', 500)));
+    // SUR İŞ İLANI: bey onaylayınca 10 kişilik iş ilanı açılır.
+    // Her işçi 50 taş harcar; 10 işçi tamamlanınca sur biter (+100 savunma).
+    // İşçiler aynı anda başlamak zorunda değil.
+    const TAS = sayi(duz(await ayar(c, 'sur_tas', 500)));
+    const ISCI = sayi(duz(await ayar(c, 'sur_iscileri', 10)));
+    const TAS_ISCI = sayi(duz(await ayar(c, 'sur_tas_isci', 50)));
     const SAVUNMA_EK = sayi(duz(await ayar(c, 'sur_savunma', 100)));
 
-    // Zaten sur var mı? İkinci sur yapılmaz.
+    // Zaten sur var mı?
     const { rows: [varMi] } = await c.query(
-      `SELECT sur FROM beyliks WHERE id=$1 FOR UPDATE`, [beylikId])
+      `SELECT sur FROM beyliks WHERE id=$1`, [beylikId])
       .catch(async () => {
         const r = await c.query(`SELECT * FROM beyliks WHERE id=$1`, [beylikId]);
         return { rows: [{ sur: r.rows[0] && r.rows[0].sur }] };
@@ -444,25 +448,30 @@ async function uygula(c, beylikId, islem, veri) {
     if (varMi && Number(varMi.sur) > 0)
       throw new Error('Bu beyliğin suru zaten var.');
 
-    // Taş beylik deposundan düşülür.
-    // beylikDus kullanılır: sıfır koruması ve "bu kadar yok" denetimi onda.
-    // Doğrudan UPDATE, yarış durumunda qty'yi sıfırın altına indirebiliyordu.
+    // Taş yeterli mi? İnşa başlamadan depoda olmalı.
     const { rows: [stok] } = await c.query(
       `SELECT qty FROM beylik_envanter WHERE beylik_id=$1 AND item_id='tas'`,
       [beylikId]);
-    if (!stok || Number(stok.qty) < TAS_GEREK)
+    if (!stok || Number(stok.qty) < TAS)
       throw new Error(`Beylik deposunda ${stok ? stok.qty : 0} taş var, `
-        + `sur için ${TAS_GEREK} taş gerekiyor.`);
-    await inv.beylikDus(c, beylikId, 'tas', TAS_GEREK);
+        + `sur için ${TAS} taş gerekiyor.`);
 
-    // Savunmayı artır
-    await c.query(
-      `UPDATE beyliks SET sur = COALESCE(sur,0) + $2 WHERE id=$1`,
-      [beylikId, SAVUNMA_EK]);
+    // Açık sur ilanı var mı?
+    const { rows: [acik] } = await c.query(
+      `SELECT id FROM ilanlar WHERE beylik_id=$1 AND is_turu='sur' AND aktif=TRUE`,
+      [beylikId]).catch(() => ({ rows: [null] }));
+    if (acik) throw new Error('Zaten açık bir sur iş ilanı var.');
 
-    await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Sur inşa edildi',
-      mesaj: `${TAS_GEREK} taş harcandı · şehir savunması +${SAVUNMA_EK}` });
-    return { ozet: `sur inşa edildi · savunma +${SAVUNMA_EK} (${TAS_GEREK} taş)` };
+    // 10 kişilik iş ilanı: ürün 'tas', araç 'kazma'
+    const { rows: [i] } = await c.query(
+      `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan,
+                            veren_id, is_turu, aktif)
+       VALUES ($1,'maden','tas','kazma',$2,$3,NULL,'sur',TRUE) RETURNING id`,
+      [beylikId, TAS_ISCI, ISCI]);
+
+    await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Sur iş ilanı',
+      mesaj: `Sur için ${ISCI} işçi aranıyor · her işçi ${TAS_ISCI} taş harcar` });
+    return { ozet: `sur iş ilanı açıldı · ${ISCI} işçi · işçi başı ${TAS_ISCI} taş` };
   }
 
   if (islem === 'nobet') {

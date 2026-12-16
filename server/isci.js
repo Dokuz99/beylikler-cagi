@@ -125,7 +125,10 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
     const { rows: [i] } = await c.query(
       `SELECT * FROM ilanlar WHERE id=$1 AND aktif=TRUE FOR UPDATE`, [ilanId]);
     if (!i) throw new Error('İlan bulunamadı');
-    if (!['tarla', 'agil'].includes(i.tip)) throw new Error('Bu ilan tarla/ağıl ilanı değil');
+    // Sur iş ilanı tip='maden', is_turu='sur' ile açılır.
+    const surIlani = String(i.is_turu || '') === 'sur';
+    if (!surIlani && !['tarla', 'agil'].includes(i.tip))
+      throw new Error('Bu ilan tarla/ağıl ilanı değil');
     if (i.dolu >= i.kontenjan) throw new Error('İlan kontenjanı doldu');
     if (i.veren_id === playerId) throw new Error('Kendi ilanına giremezsin');
 
@@ -170,7 +173,14 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
       `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, bitis`,
       [playerId, i.id, i.tip, urunId, aracId, i.ucret, bitis]);
-    await c.query(`UPDATE ilanlar SET dolu = dolu + 1, aktif = FALSE WHERE id=$1`, [i.id]);
+    // Sur ilanı çok kişilik: dolunca kapanır, sur bitene kadar açık kalır.
+    if (String(i.is_turu || '') === 'sur') {
+      await c.query(
+        `UPDATE ilanlar SET dolu = dolu + 1,
+                aktif = (dolu + 1 < kontenjan) WHERE id=$1`, [i.id]);
+    } else {
+      await c.query(`UPDATE ilanlar SET dolu = dolu + 1, aktif = FALSE WHERE id=$1`, [i.id]);
+    }
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, 'İş: ' + i.tip]);
     await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'İşe girdin',
@@ -199,6 +209,51 @@ async function tarlaAgilBitir(pool, playerId, calismaId) {
       `SELECT akce FROM players WHERE id=$1 FOR UPDATE`, [i.veren_id]);
     if (!veren || Number(veren.akce) < i.ucret)
       throw new Error('İlanı veren oyuncunun akçesi yeterli değil');
+
+    // SUR İŞ İLANI: her işçi 50 taş harcar. 10 işçi dolunca sur tamamlanır.
+    // İşçiler aynı anda başlamak zorunda değil; sayaç dolunca sur biter.
+    const surIlaniBitir = String(i.is_turu || '') === 'sur';
+    if (surIlaniBitir) {
+      const TAS_ISCI = sayi(duz(await ayar(c, 'sur_tas_isci', 50)));
+      const ISCI = sayi(duz(await ayar(c, 'sur_iscileri', 10)));
+      const SAVUNMA_EK = sayi(duz(await ayar(c, 'sur_savunma', 100)));
+
+      // İşçi ücreti beylik kasasından ödenir (ilan sahibi yoksa)
+      const { rows: [b] } = await c.query(
+        `SELECT hazine FROM beyliks WHERE id=$1 FOR UPDATE`, [i.beylik_id]);
+      if (Number(b.hazine) < i.ucret)
+        throw new Error('Beyliğin kasasında işçi ücreti için akçe yok');
+      await c.query(`UPDATE beyliks SET hazine = hazine - $1 WHERE id=$2`,
+        [i.ucret, i.beylik_id]);
+      await c.query(`UPDATE players SET akce = akce + $1, busy_until=NULL, busy_reason=NULL
+                      WHERE id=$2`, [i.ucret, playerId]);
+      await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+
+      // 50 taş beylik deposundan düşülür
+      await inv.beylikDus(c, i.beylik_id, 'tas', TAS_ISCI);
+
+      // Sayaç: kaç işçi tamamladı
+      const { rows: [sayac] } = await c.query(
+        `SELECT COUNT(*) AS n FROM calismalar
+          WHERE ilan_id=$1 AND bitti=TRUE`, [i.id]);
+      const tamam = Number(sayac.n);
+
+      await bildirim.ekle(c, { beylikId: i.beylik_id, tur: 'beylik',
+        baslik: 'Sur işçisi çalıştı',
+        mesaj: `${tamam}/${ISCI} işçi tamam · ${TAS_ISCI} taş harcandı` });
+
+      if (tamam >= ISCI) {
+        await c.query(`UPDATE beyliks SET sur = COALESCE(sur,0) + $2 WHERE id=$1`,
+          [i.beylik_id, SAVUNMA_EK]);
+        await c.query(`UPDATE ilanlar SET aktif=FALSE WHERE id=$1`, [i.id]);
+        await bildirim.ekle(c, { beylikId: i.beylik_id, tur: 'beylik',
+          baslik: 'Sur tamamlandı',
+          mesaj: `${ISCI} işçi suru bitirdi · şehir savunması +${SAVUNMA_EK}` });
+        return { ucret: i.ucret, tip: i.tip, tamamlandi: true,
+          isci: tamam, sur: SAVUNMA_EK };
+      }
+      return { ucret: i.ucret, tip: i.tip, isci: tamam, gereken: ISCI };
+    }
 
     await c.query(`UPDATE players SET akce = akce - $1 WHERE id=$2`, [i.ucret, i.veren_id]);
     await c.query(`UPDATE players SET akce = akce + $1, busy_until=NULL, busy_reason=NULL
