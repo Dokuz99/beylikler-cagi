@@ -278,7 +278,10 @@ async function iseGir(pool, playerId, ilanId) {
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, bitis`,
       [playerId, i.id, i.tip, calismaUrun(i), await calismaArac(c, i, beylikIlani),
        i.ucret, bitis]);
-    await c.query(`UPDATE ilanlar SET dolu = dolu + 1 WHERE id=$1`, [i.id]);
+    // Kontenjan dolunca ilan kaldırılır: tek kaynak 'dolu' (girişte artar).
+    await c.query(
+      `UPDATE ilanlar SET dolu = dolu + 1,
+              aktif = (dolu + 1 < kontenjan) WHERE id=$1`, [i.id]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, 'İş: ' + i.tip]);
 
@@ -295,9 +298,7 @@ async function iseGir(pool, playerId, ilanId) {
          VALUES ($1,$2,1,$3,$4, now(), $5)`,
         [i.beylik_id, playerId, nA, nS, bitis])
         .catch(e => { if (e.code !== '42P01') throw e; });
-      await c.query(
-        `UPDATE ilanlar SET aktif = (dolu + 1 < kontenjan) WHERE id=$1`, [i.id])
-        .catch(() => {});
+
     }
     await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'İşe girdin',
       mesaj: `${i.tip} işi · bitiş ${bitis.toLocaleString('tr-TR')} · ücret ${i.ucret} akçe` });

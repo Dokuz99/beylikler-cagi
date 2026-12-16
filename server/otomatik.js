@@ -281,9 +281,11 @@ async function ilanBitir(c, cal) {
       `SELECT COUNT(*) AS n FROM calismalar WHERE ilan_id=$1 AND bitti=TRUE`, [i.id]);
     const tamam = Number(sayac.n);
 
+    // DİKKAT: 'dolu' alanı işçi İLANA GİRERKEN artırılır. Burada tekrar
+    // artırmak çift saymaya yol açıyordu. Sur ilanında yalnızca
+    // tamamlanma sayacı ve ilanın açık/kapalı durumu güncellenir.
     await c.query(
-      `UPDATE ilanlar SET dolu = dolu + 1,
-              aktif = ($1 < kontenjan) WHERE id=$2`, [tamam, i.id]);
+      `UPDATE ilanlar SET aktif = ($1 < kontenjan) WHERE id=$2`, [tamam, i.id]);
 
     await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Sur işçisi çalıştı',
       mesaj: `${tamam}/${ISCI} işçi tamam · ${TAS_ISCI} taş harcandı` });
@@ -307,8 +309,8 @@ async function ilanBitir(c, cal) {
     return `sur işçisi ${tamam}/${ISCI} · ${TAS_ISCI} taş`;
   }
 
-  await c.query(`UPDATE ilanlar SET dolu = dolu + 1 WHERE id=$1`, [i.id])
-    .catch(() => {});
+  // 'dolu' YALNIZCA işe girişte artar. Burada tekrar artırmak çift
+  // saymaya yol açıyordu; kaldırıldı.
   await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'İş tamamlandı',
     mesaj: `${i.tip} işi bitti, ${i.ucret} akçe ödendi` });
   return `ilan ${i.id} → ${i.ucret} akçe`;
