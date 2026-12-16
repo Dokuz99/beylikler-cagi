@@ -152,6 +152,12 @@ app.get('/api/seyahat', wrap(async r => seyahat.durum(pool, uid(r))));
 app.post('/api/seyahat/git', wrap(async r => seyahat.git(pool, uid(r), Number(r.body.beylikId))));
 app.post('/api/seyahat/varis', wrap(async r => seyahat.varis(pool, uid(r))));
 app.post('/api/seyahat/don', wrap(async r => seyahat.don(pool, uid(r))));
+// Yolculuk: sohbet ve haydutluk
+app.get('/api/yol/sohbet', wrap(async r => seyahat.sohbet(pool, uid(r))));
+app.post('/api/yol/sohbet/yaz', wrap(async r =>
+  seyahat.sohbetYaz(pool, uid(r), String((r.body && r.body.mesaj) || ''))));
+app.post('/api/yol/haydut', wrap(async r =>
+  seyahat.haydutluk(pool, uid(r), Number(r.body && r.body.hedef))));
 
 // --- DOĞA: bulunduğun beyliğin işleri ---------------------------------------
 app.get('/api/doga', wrap(async r => doga.durum(pool, uid(r))));

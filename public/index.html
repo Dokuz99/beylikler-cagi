@@ -204,6 +204,30 @@
     <p class="hata" id="hataMerkez"></p>
   </section>
 
+  <section id="sayfaYol" class="sayfa" hidden>
+    <h2>Yoldasın — <span id="yolBaslik"></span></h2>
+    <p class="bos" id="yolBilgi"></p>
+    <p class="hata" id="hataYol"></p>
+
+    <h3>Yoldakiler</h3>
+    <div id="yolYoldakiler"></div>
+
+    <h3>Yol Sohbeti</h3>
+    <p class="bos">Aynı güzergâhta olanlar burada konuşur. Gidiş ve dönüş aynı odadır.</p>
+    <div id="yolSohbet" class="kutu"></div>
+    <div class="satir">
+      <input id="yolMesaj" maxlength="300" placeholder="Mesaj yaz">
+      <button id="yolGonder">Gönder</button>
+    </div>
+
+    <h3>Haydutluk</h3>
+    <p class="bos">Yolda olduğun için aynı güzergâhtaki bir yolcuya saldırabilirsin.
+      Kazanırsan soyulandan pay alırsın; kaybedersen hiçbir şey alamazsın.
+      Yolculuk bitince kendiliğinden hedef beyliğe varırsın.</p>
+    <div id="yolHaydut"></div>
+    <p class="hata" id="hataHaydut"></p>
+  </section>
+
   <section id="sayfaDivan" class="sayfa" hidden>
     <h2>Divan Merkezi — <span id="divanAd"></span></h2>
     <p class="bos" id="divanKimlik"></p>
@@ -425,6 +449,7 @@ function sayfaAc(ad) {
   if (ad === 'doga') dogaYukle();
   if (ad === 'ilanlar') ilanYukle();
   if (ad === 'pazar') pazarYukle();
+  if (ad === 'yol') yolYukle();
   if (ad === 'divan') divanSayfaAc(window.divanVeri);
   if (ad === 'merkez') {
     // Kapı kapalı başlar; içerik düğmeye basılınca açılır.
@@ -678,18 +703,13 @@ async function haritaYukle() {
     `Şu an: ${haritaVeri.beylikler.find(b => b.bulundugum)?.ad || '—'} · ` +
     `Seyahat süresi: ${haritaVeri.seyahat_sure} saat · Han ücreti: ${haritaVeri.han_ucreti} akçe`;
 
-  // Mesgulken veya yoldayken seyahat edilemez
+  // Yolculuk sürerken yalnızca kalan süre gösterilir.
+  // Süre dolunca oyuncu kendiliğinden hedef beyliğe geçer; düğme yok.
   if (haritaVeri.yolda) {
-    $('#seyahatKutu').innerHTML = `<p class="bos">Yoldasın. Varış:
+    $('#seyahatKutu').innerHTML = `<p class="bos">Yoldasın →
+      <strong>${haritaVeri.yolda.hedef || ''}</strong>. Varış:
       ${new Date(haritaVeri.yolda.bitis).toLocaleString('tr-TR')}
-      <button id="varisBtn">Yolculuğu tamamla</button></p>`;
-    $('#varisBtn').onclick = async () => {
-      try {
-        const out = await api('/seyahat/varis', { method: 'POST' });
-        alert(`Vardın: ${out.varildi}.` + (out.han_ucreti ? ` Han ücreti ${out.han_ucreti} akçe ödedin.` : ''));
-        await haritaYukle(); await karakterYukle();
-      } catch (e) { $('#hataSeyahat').textContent = e.message; }
-    };
+      <br>Yolculuk bitince kendiliğinden varırsın.</p>`;
   } else {
     $('#seyahatKutu').innerHTML = '<p class="bos">Gitmek istediğin beyliğe haritada tıkla.</p>';
   }
@@ -1906,6 +1926,86 @@ async function divanListeKur(v) {
     kutu.innerHTML = '<p class="bos">Divan listesi alınamadı.</p>';
   }
 }
+
+// --- SEYAHAT SAYFASI --------------------------------------------------------
+// Yolda olan oyuncu bu sayfada bekler: yoldaşlar, sohbet ve haydutluk.
+let yolZaman = null;
+
+async function yolYukle() {
+  const kutu = $('#yolSohbet');
+  if (!kutu) return;
+  try {
+    const v = await api('/yol/sohbet');
+
+    // Yolda değilse sayfa boş kalmasın; bilgi ver ve haritaya dön
+    if (!v.yolda) {
+      $('#yolBaslik').textContent = '';
+      $('#yolBilgi').textContent = 'Yolda değilsin. Haritadan bir beyliğe seyahat başlat.';
+      $('#yolSohbet').innerHTML = '';
+      $('#yolYoldakiler').innerHTML = '';
+      $('#yolHaydut').innerHTML = '';
+      if (yolZaman) { clearInterval(yolZaman); yolZaman = null; }
+      return;
+    }
+
+    $('#yolBaslik').textContent = `${v.cikis} → ${v.hedef}`;
+    $('#yolBilgi').textContent = `Yoldasın. Varış: `
+      + new Date(v.bitis).toLocaleString('tr-TR')
+      + ' · Yolculuk bitince kendiliğinden varırsın.';
+
+    // Yoldaşlar
+    $('#yolYoldakiler').innerHTML = (v.yoldakiler || []).length
+      ? '<table><tr><th>Yolcu</th><th>Güzergâh</th></tr>'
+        + v.yoldakiler.map(y => `<tr><td>${y.username}</td>
+            <td class="bos">${v.cikis} → ${y.hedef_ad}</td></tr>`).join('')
+        + '</table>'
+      : '<p class="bos">Şu an yolda başka yolcu yok.</p>';
+
+    // Sohbet
+    kutu.innerHTML = (v.mesajlar || []).length
+      ? v.mesajlar.map(m => `<div><b>${m.username}:</b> ${m.mesaj}</div>`).join('')
+      : '<p class="bos">Henüz mesaj yok. İlk mesajı sen yaz.</p>';
+    kutu.scrollTop = kutu.scrollHeight;
+
+    // Haydutluk: aynı yoldaki yolcular hedef olabilir
+    const hedefler = (v.yoldakiler || []).filter(y => y.username !== v.ben);
+    $('#yolHaydut').innerHTML = hedefler.length
+      ? '<div class="satir"><select id="haydutHedef">'
+        + hedefler.map(y => `<option value="${y.id}">${y.username}</option>`).join('')
+        + '</select><button id="haydutSal">Haydutluk yap</button></div>'
+      : '<p class="bos">Saldırabileceğin başka yolcu yok.</p>';
+
+    const salBtn = $('#haydutSal');
+    if (salBtn) salBtn.onclick = async () => {
+      const hedef = Number($('#haydutHedef').value);
+      try {
+        const o = await api('/yol/haydut', { method: 'POST',
+          body: JSON.stringify({ hedef }) });
+        $('#hataHaydut').textContent = o.basarili
+          ? `Saldırı başarılı: ${o.akce} akçe ve ${o.esyaAdet} parça eşya aldın.`
+          : 'Haydutluk gerçekleşmedi: hedef direndi, hiçbir şey alamadın.';
+        await yolYukle();
+      } catch (e) { $('#hataHaydut').textContent = e.message; }
+    };
+
+    // Sohbeti 5 saniyede bir tazele
+    if (!yolZaman) yolZaman = setInterval(() => yolYukle().catch(() => {}), 5000);
+  } catch (e) {
+    $('#hataYol').textContent = e.message;
+  }
+}
+
+// Sohbet: mesaj gönder
+const yolGonder = $('#yolGonder');
+if (yolGonder) yolGonder.onclick = async () => {
+  const alan = $('#yolMesaj');
+  try {
+    await api('/yol/sohbet/yaz', { method: 'POST',
+      body: JSON.stringify({ mesaj: alan.value }) });
+    alan.value = '';
+    await yolYukle();
+  } catch (e) { $('#hataYol').textContent = e.message; }
+};
 
 // Yazışma kutusu: öneri altındaki notlar sohbet gibi görünür
 function yazismaKutu(o) {

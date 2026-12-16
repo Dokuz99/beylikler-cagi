@@ -144,4 +144,233 @@ async function don(pool, playerId) {
   });
 }
 
-module.exports = { durum, git, varis, don, nerede };
+// --- YOLCULUK SOHBETI -------------------------------------------------------
+// Aynı güzergâhta olanlar birbiriyle konuşur.
+// Gidiş ve dönüş aynı odadır: Yeşilova->Karasu ile Karasu->Yeşilova ortak oda.
+function odaSirala(a, b) {
+  const x = Number(a), y = Number(b);
+  return x < y ? { oda_a: x, oda_b: y } : { oda_a: y, oda_b: x };
+}
+
+// Oyuncunun şu anki güzergâhı: yoldaysa çıkış ve hedef beylik
+async function güzergah(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT p.id, p.username, p.beylik_id, p.bulundugu_beylik,
+            p.seyahat_bitis, p.seyahat_hedef,
+            COALESCE(p.bulundugu_beylik, p.beylik_id) AS cikis_id
+       FROM players WHERE id=$1`, [playerId]);
+  if (!p) throw new Error('Oyuncu bulunamadı');
+  const yolda = p.seyahat_bitis && new Date(p.seyahat_bitis) > new Date() && p.seyahat_hedef;
+  if (!yolda) return { yolda: false, cikis_id: p.cikis_id, hedef_id: null };
+  return { yolda: true, cikis_id: p.cikis_id, hedef_id: Number(p.seyahat_hedef),
+           bitis: p.seyahat_bitis, username: p.username };
+}
+
+// Odayı listele: aynı yolda olanların mesajları
+async function sohbet(pool, playerId) {
+  const c = await pool.connect();
+  try {
+    const g = await güzergah(c, playerId);
+    if (!g.yolda) return { yolda: false, mesajlar: [], yoldakiler: [] };
+
+    const oda = odaSirala(g.cikis_id, g.hedef_id);
+
+    let mesajlar = [];
+    try {
+      const r = await c.query(
+        `SELECT s.id, s.mesaj, s.at, pl.username
+           FROM yol_sohbet s JOIN players pl ON pl.id = s.yazan
+          WHERE s.oda_a=$1 AND s.oda_b=$2
+          ORDER BY s.at DESC LIMIT 50`, [oda.oda_a, oda.oda_b]);
+      mesajlar = r.rows.reverse();
+    } catch (e) { if (e.code !== '42P01') throw e; }
+
+    // Aynı odadaki yoldaşlar: aynı çıkış ve hedefle yolda olanlar
+    let yoldakiler = [];
+    try {
+      const r = await c.query(
+        `SELECT p.id, p.username,
+                COALESCE(p.bulundugu_beylik, p.beylik_id) AS cikis_id,
+                p.seyahat_hedef AS hedef_id,
+                b.ad AS hedef_ad
+           FROM players p LEFT JOIN beyliks b ON b.id = p.seyahat_hedef
+          WHERE p.seyahat_bitis IS NOT NULL AND p.seyahat_bitis > now()
+            AND LEAST(COALESCE(p.bulundugu_beylik, p.beylik_id), p.seyahat_hedef)=$1
+            AND GREATEST(COALESCE(p.bulundugu_beylik, p.beylik_id), p.seyahat_hedef)=$2
+          ORDER BY p.username`, [oda.oda_a, oda.oda_b]);
+      yoldakiler = r.rows;
+    } catch (e) { if (e.code !== '42P01') throw e; }
+
+    const { rows: [cikis] } = await c.query(`SELECT ad FROM beyliks WHERE id=$1`, [g.cikis_id]);
+    const { rows: [hedef] } = await c.query(`SELECT ad FROM beyliks WHERE id=$1`, [g.hedef_id]);
+
+    return {
+      yolda: true,
+      cikis: cikis ? cikis.ad : null,
+      hedef: hedef ? hedef.ad : null,
+      bitis: g.bitis,
+      mesajlar,
+      yoldakiler
+    };
+  } finally { c.release(); }
+}
+
+// Yol sohbetine mesaj yaz
+async function sohbetYaz(pool, playerId, metin) {
+  metin = String(metin || '').trim().slice(0, 300);
+  if (!metin) throw new Error('Mesaj boş olamaz');
+  return tx(pool, async c => {
+    const g = await güzergah(c, playerId);
+    if (!g.yolda) throw new Error('Yol sohbetine yalnızca yolda yazılır');
+    const oda = odaSirala(g.cikis_id, g.hedef_id);
+    await c.query(
+      `INSERT INTO yol_sohbet (cikis_id, hedef_id, yazan, mesaj, oda_a, oda_b)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [g.cikis_id, g.hedef_id, playerId, metin, oda.oda_a, oda.oda_b]);
+    return { mesaj: metin, at: new Date() };
+  });
+}
+
+// --- HAYDUTLUK --------------------------------------------------------------
+// Yolda olan oyuncu, aynı yolda olan başka bir oyuncuya saldırır.
+// Güç + giyili silahın saldırısı ile hedefin savunması karşılaştırılır.
+async function savasDegeri(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT guc, zeka FROM players WHERE id=$1`, [playerId]);
+  let saldiri = 0, savunma = 0;
+  try {
+    const r = await c.query(
+      `SELECT COALESCE(SUM(s.saldiri),0) AS sal, COALESCE(SUM(s.savunma),0) AS sav
+         FROM giyilenler g JOIN savas_silahlari s ON s.item_id = g.item_id
+        WHERE g.player_id=$1`, [playerId]);
+    saldiri = Number(r.rows[0].sal); savunma = Number(r.rows[0].sav);
+  } catch (e) { if (e.code !== '42P01') throw e; }
+
+  const taban = sayi(duz(await ayar(c, 'savas_taban_hasar', 10)));
+  const gucEtki = Number(duz(await ayar(c, 'savas_guc_etkisi', 0.04))) || 0.04;
+  const zekaEtki = Number(duz(await ayar(c, 'savas_zeka_etkisi', 0.02))) || 0.02;
+  return {
+    guc: Number(p.guc) || 0,
+    saldiri: taban + saldiri + Math.round((Number(p.guc) || 0) * gucEtki),
+    savunma: savunma + Math.round((Number(p.zeka) || 0) * zekaEtki)
+  };
+}
+
+// --- HAYDUTLUK --------------------------------------------------------------
+// Yolda olan oyuncu, aynı güzergâhtaki başka bir yolcuya saldırır.
+// Güç + giyili silah saldırısı ile hedefin savunması karşılaştırılır.
+// Kazanırsa soyulandan yüzde kadar akçe ve eşya alır; kaybederse hiçbir şey.
+async function savasDegeri(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT guc, zeka FROM players WHERE id=$1`, [playerId]);
+  let saldiri = 0, savunma = 0;
+  try {
+    const r = await c.query(
+      `SELECT COALESCE(SUM(s.saldiri),0) AS sal, COALESCE(SUM(s.savunma),0) AS sav
+         FROM giyilenler g JOIN savas_silahlari s ON s.item_id = g.item_id
+        WHERE g.player_id=$1`, [playerId]);
+    saldiri = Number(r.rows[0].sal); savunma = Number(r.rows[0].sav);
+  } catch (e) { if (e.code !== '42P01') throw e; }
+
+  const taban = sayi(duz(await ayar(c, 'savas_taban_hasar', 10)));
+  const gucEtki = Number(duz(await ayar(c, 'savas_guc_etkisi', 0.04))) || 0.04;
+  const zekaEtki = Number(duz(await ayar(c, 'savas_zeka_etkisi', 0.02))) || 0.02;
+  const guc = Number(p.guc) || 0, zeka = Number(p.zeka) || 0;
+  return {
+    guc,
+    saldiri: taban + saldiri + Math.round(guc * gucEtki),
+    savunma: savunma + Math.round(zeka * zekaEtki)
+  };
+}
+
+async function haydutluk(pool, playerId, hedefId) {
+  hedefId = Number(hedefId);
+  if (!hedefId) throw new Error('Hedef seçilmedi');
+  if (hedefId === Number(playerId)) throw new Error('Kendine saldıramazsın');
+
+  return tx(pool, async c => {
+    const g = await güzergah(c, playerId);
+    if (!g.yolda) throw new Error('Haydutluk yalnızca yolda yapılır');
+
+    // Hedef de aynı güzergâhta ve yolda mı?
+    const h = await güzergah(c, hedefId);
+    if (!h.yolda) throw new Error('Hedef yolda değil');
+    const oda = odaSirala(g.cikis_id, g.hedef_id);
+    if (oda.oda_a !== odaSirala(h.cikis_id, h.hedef_id).oda_a
+        || oda.oda_b !== odaSirala(h.cikis_id, h.hedef_id).oda_b)
+      throw new Error('Hedef aynı yolda değil');
+
+    const { rows: [b] } = await c.query(
+      `SELECT akce, username FROM players WHERE id=$1 FOR UPDATE`, [hedefId]);
+    if (!b) throw new Error('Hedef bulunamadı');
+    const { rows: [a] } = await c.query(
+      `SELECT username FROM players WHERE id=$1`, [playerId]);
+
+    const ben = await savasDegeri(c, playerId);
+    const o = await savasDegeri(c, hedefId);
+
+    // Saldırı ile savunma karşılaştırılır; kazanma şansı buna bağlı
+    const fark = ben.saldiri - o.savunma;
+    const sans = Math.max(5, Math.min(95, 50 + fark));
+    const basarili = Math.floor(Math.random() * 100) < sans;
+
+    const oran = Math.max(0, Math.min(100,
+      sayi(duz(await ayar(c, 'haydut_oran', 33)))));
+    let alinanAkce = 0;
+    const alinanEsya = {};
+
+    if (basarili) {
+      // Akçenin payı
+      alinanAkce = Math.floor(Number(b.akce) * oran / 100);
+      if (alinanAkce > 0) {
+        await c.query(`UPDATE players SET akce = akce - $1 WHERE id=$2`, [alinanAkce, hedefId]);
+        await c.query(`UPDATE players SET akce = akce + $1 WHERE id=$2`, [alinanAkce, playerId]);
+      }
+      // Envanterdeki ürünlerin payı
+      const { rows: esyalar } = await c.query(
+        `SELECT item_id, qty FROM inventory WHERE player_id=$1 AND qty > 0`, [hedefId]);
+      for (const e of esyalar) {
+        const pay = Math.floor(Number(e.qty) * oran / 100);
+        if (pay < 1) continue;
+        await inv.dus(c, hedefId, e.item_id, pay).catch(() => {});
+        await inv.ekle(c, playerId, e.item_id, pay).catch(() => {});
+        alinanEsya[e.item_id] = pay;
+      }
+    }
+
+    await c.query(
+      `INSERT INTO haydutluk (haydut, hedef, basarili, akce, esyalar, guc_haydut, guc_hedef)
+       VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7)`,
+      [playerId, hedefId, basarili, alinanAkce, JSON.stringify(alinanEsya),
+       ben.saldiri, o.savunma]).catch(e => { if (e.code !== '42P01') throw e; });
+
+    const esyaAdet = Object.values(alinanEsya).reduce((t, n) => t + n, 0);
+
+    // Ayrıntılı bildirim: hayduta ve soyulana
+    if (basarili) {
+      await bildirim.ekle(c, { playerId, tur: 'islem',
+        baslik: 'Haydutluk başarılı',
+        mesaj: `${b.username} soyuldu · alınan: ${alinanAkce} akçe`
+          + (esyaAdet ? `, ${esyaAdet} parça eşya` : '')
+          + ` · saldırın ${ben.saldiri}, savunması ${o.savunma}` });
+      await bildirim.ekle(c, { playerId: hedefId, tur: 'islem',
+        baslik: 'Soyuldun',
+        mesaj: `${a.username} seni soyda · kayıp: ${alinanAkce} akçe`
+          + (esyaAdet ? `, ${esyaAdet} parça eşya` : '')
+          + ` · saldırısı ${ben.saldiri}, savunman ${o.savunma}` });
+    } else {
+      await bildirim.ekle(c, { playerId, tur: 'islem',
+        baslik: 'Haydutluk gerçekleşmedi',
+        mesaj: `${b.username} direndi · saldırın ${ben.saldiri}, savunması ${o.savunma}` });
+      await bildirim.ekle(c, { playerId: hedefId, tur: 'islem',
+        baslik: 'Saldırıya direndin',
+        mesaj: `${a.username} sana saldırdı ama başaramadı`
+          + ` · saldırısı ${ben.saldiri}, savunman ${o.savunma}` });
+    }
+
+    return { basarili, akce: alinanAkce, esyaAdet, esyalar: alinanEsya, sans };
+  });
+}
+
+module.exports = { durum, git, varis, don, nerede,
+  sohbet, sohbetYaz, güzergah, haydutluk };
