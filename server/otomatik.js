@@ -309,18 +309,27 @@ async function seyahatBitir(pool) {
             [y.id, hedef, ucret]).catch(() => {});
         }
 
+        // KONUM GUNCELLEMESI: islemin en kritik adimi.
+        // Kuyruk ve bildirim sonra gelir; biri patlarsa konum geri alinmaz.
         await c.query(
           `UPDATE players SET bulundugu_beylik=$2, seyahat_bitis=NULL, seyahat_hedef=NULL,
                   busy_until=NULL, busy_reason=NULL
             WHERE id=$1`, [y.id, hedef]);
-
-        // Yol boyunca biriken haydutluk bildirimleri varista gonderilir
-        await seyahat.kuyrukGonder(c, y.id);
         await c.query('COMMIT');
 
-        await bildirim.ekle(c, { playerId: y.id, tur: 'islem',
-          baslik: 'Yolculuk tamamlandı',
-          mesaj: `${y.hedef_ad} beyliğine vardın${ucret ? ` · han ücreti ${ucret} akçe` : ''}` });
+        // Konum yazildi; bundan sonrasi ayri islemler ve hatalari varisi etkilemez.
+        try {
+          await seyahat.kuyrukGonder(c, y.id);
+        } catch (e) {
+          console.error('Kuyruk gonderilemedi (player ' + y.id + '):', e.message);
+        }
+        try {
+          await bildirim.ekle(c, { playerId: y.id, tur: 'islem',
+            baslik: 'Yolculuk tamamlandı',
+            mesaj: `${y.hedef_ad} beyliğine vardın${ucret ? ` · han ücreti ${ucret} akçe` : ''}` });
+        } catch (e) {
+          console.error('Varış bildirimi gonderilemedi (player ' + y.id + '):', e.message);
+        }
         rapor.push({ oyuncu: y.username, hedef: y.hedef_ad, ucret });
       } catch (e) {
         await c.query('ROLLBACK').catch(() => {});
