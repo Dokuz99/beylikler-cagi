@@ -473,7 +473,13 @@ function sayfaAc(ad) {
   if (ad === 'doga') dogaYukle();
   if (ad === 'ilanlar') ilanYukle();
   if (ad === 'pazar') pazarYukle();
-  if (ad === 'yol') yolYukle();
+  if (ad === 'yol') {
+    // Ayri yol sayfasi yok: harita acilir, panel altinda gorunur.
+    const hk = $('#sayfaHarita');
+    if (hk) hk.hidden = false;
+    haritaYukle();
+    yolPaneliKur();
+  }
   if (ad === 'divan') divanSayfaAc(window.divanVeri);
   if (ad === 'merkez') {
     // Kapı kapalı başlar; içerik düğmeye basılınca açılır.
