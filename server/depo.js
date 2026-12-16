@@ -17,6 +17,9 @@ async function yerKontrol(c, playerId) {
   const { rows: [p] } = await c.query(
     `SELECT admin FROM players WHERE id=$1`, [playerId]);
   if (p && p.admin) return;   // admin her yerden işlem yapar
+  // Zindan: ceza suresi boyunca cadir islemi yapilamaz
+  const hukuk = require('./hukuk');
+  await hukuk.zindanKontrol(c, playerId);
   if (!(await yerindeMi(c, playerId)))
     throw new Error('Çadırın kendi beyliğinde. Uzaktan çadıra bırakamaz, çadırdan alamazsın — önce kendi beyliğine dön.');
 }

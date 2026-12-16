@@ -217,11 +217,13 @@
     <div id="merkezSatin"></div>
     <p class="hata" id="hataSatin"></p>
 
-    <!-- Divan Merkezi: tıklanabilir kapı -->
-    <div id="divanKapi">
+    <!-- Divan Merkezi ve Kadı Makamı: yan yana iki kapı -->
+    <div id="divanKapi" class="satir">
       <button id="divanKapisi" class="buyuk">⚜️ Divan Merkezi</button>
-      <p class="bos">Divan görevleri, onay işleri ve beylik yönetimi burada.</p>
+      <button id="kadiKapisi" class="buyuk">⚖️ Kadı Makamı</button>
     </div>
+    <p class="bos">Divan görevleri, onay işleri ve beylik yönetimi burada.</p>
+    <p class="bos">Kadı Makamı'na herkes girebilir: süren davalar ve verilen cezalar açıktır.</p>
 
     <!-- Yetkisiz oyuncuya gösterilen uyarı -->
     <p class="hata" id="askerUyari" hidden></p>
@@ -256,18 +258,6 @@
       <div id="divanYonetim"></div>
     </div>
 
-    <h3>Kadılık — Divan-ı Hukuk</h3>
-    <p class="bos">Davalar ve sonuçları herkese açıktır. Şikâyet açmak için
-      bir oyuncu seçip konuyu yaz.</p>
-    <div class="satir">
-      <select id="davaSanik"></select>
-      <input id="davaKonu" maxlength="120" placeholder="Konu (kısa)" style="width:200px">
-      <input id="davaAciklama" maxlength="500" placeholder="Açıklama" style="width:240px">
-      <button id="davaAc">Şikâyet et</button>
-    </div>
-    <p class="hata" id="hataDava"></p>
-    <div id="davaListe"></div>
-
     <h3>Seçim</h3>
     <div id="secimOzet"></div>
     <h4>Aday grubu kur</h4>
@@ -279,6 +269,27 @@
     <h4>Gruplar</h4>
     <div id="secimGruplar"></div>
     <p class="hata" id="hataOy"></p>
+  </section>
+
+  <section id="sayfaKadi" class="sayfa" hidden>
+    <h2>⚖️ Kadı Makamı — <span id="kadiBeylik"></span></h2>
+    <p class="bos">Buraya herkes girebilir. Süren davalar ve verilen cezalar açıktır.
+      Şikâyet açmak için bir oyuncu seç, konuyu ve açıklamayı yaz.</p>
+
+    <h3>Şikâyet et</h3>
+    <div class="satir">
+      <select id="davaSanik"></select>
+      <input id="davaKonu" maxlength="120" placeholder="Konu (kısa)" style="width:200px">
+      <input id="davaAciklama" maxlength="500" placeholder="Açıklama" style="width:240px">
+      <button id="davaAc">Şikâyet et</button>
+    </div>
+    <p class="hata" id="hataDava"></p>
+
+    <h3>Süren davalar</h3>
+    <div id="davaListe"></div>
+
+    <h3>Zindanda olanlar</h3>
+    <div id="zindanListe"></div>
   </section>
 
   <section id="sayfaBeylikler" class="sayfa" hidden>
@@ -521,6 +532,7 @@ function sayfaAc(ad) {
     yolPaneliKur();
   }
   if (ad === 'divan') divanSayfaAc(window.divanVeri);
+  if (ad === 'kadi') kadiSayfaAc();
   if (ad === 'merkez') {
     // Kapı kapalı başlar; içerik düğmeye basılınca açılır.
     const ic = $('#divanIcerik'); if (ic) ic.hidden = true;
@@ -1811,6 +1823,11 @@ function divanGorunumKur(v) {
 
   const kapi = $('#divanKapisi');
   const uyari = $('#askerUyari');
+
+  // Kadi Makami: herkese acik. Uyari gostermez, dogrudan acar.
+  const kadiKapi = $('#kadiKapisi');
+  if (kadiKapi) kadiKapi.onclick = () => kadiSayfaAc();
+
   if (!kapi) return;
 
   kapi.onclick = () => {
@@ -1854,6 +1871,14 @@ async function divanSayfaAc(v) {
   await davaYukle();
 }
 
+// Kadı Makamı: ayrı sayfa. Herkes girebilir; davalar ve cezalar açıktır.
+async function kadiSayfaAc() {
+  $$('.sayfa').forEach(s => s.hidden = true);
+  const kutu = $('#sayfaKadi');
+  if (kutu) kutu.hidden = false;
+  await davaYukle();
+}
+
 // --- KADILIK ----------------------------------------------------------------
 // Davalar ve sonuclari HERKESE acik. Karar verme yalnizca kadiya.
 async function davaYukle() {
@@ -1873,6 +1898,23 @@ async function davaYukle() {
         + oyuncular.filter(o => !player || o.username !== player.username)
             .map(o => `<option value="${o.id}">${o.username}</option>`).join('');
       if (onceki) sec.value = onceki;
+    }
+
+    const kb = $('#kadiBeylik');
+    if (kb && v.beylik) kb.textContent = v.beylik.ad || '';
+
+    // Zindanda olanlar: ceza suresi devam edenler
+    const zk = $('#zindanListe');
+    if (zk) {
+      const mahpuslar = (v.davalar || []).filter(d =>
+        d.ceza_tur === 'zindan' && d.ceza_bitis
+        && new Date(d.ceza_bitis) > new Date());
+      zk.innerHTML = mahpuslar.length
+        ? '<table><tr><th>Mahpus</th><th>Sebep</th><th>Çıkış</th></tr>'
+          + mahpuslar.map(d => `<tr><td>${d.sanik_ad}</td><td>${d.konu}</td>
+              <td class="bos">${new Date(d.ceza_bitis).toLocaleString('tr-TR')}</td></tr>`).join('')
+          + '</table>'
+        : '<p class="bos">Zindanda kimse yok.</p>';
     }
 
     kutu.innerHTML = (v.davalar || []).length

@@ -27,6 +27,13 @@ async function yerindeMi(c, playerId) {
   return Number(p.beylik_id) === Number(p.yer_id);
 }
 async function yerKontrol(c, playerId) {
+  // Zindan: ceza suresi boyunca agil islemi yapilamaz
+  try {
+    const hukuk = require('./hukuk');
+    await hukuk.zindanKontrol(c, playerId);
+  } catch (e) {
+    if (e.message && e.message.startsWith('Zindandasın')) throw e;
+  }
   if (!(await yerindeMi(c, playerId)))
     throw new Error('Ağılın kendi beyliğinde; uzaktan ağılla işlem yapamazsın');
 }

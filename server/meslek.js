@@ -30,6 +30,9 @@ async function yerKontrol(c, playerId) {
   const { rows: [p] } = await c.query(
     `SELECT admin FROM players WHERE id=$1`, [playerId]);
   if (p && p.admin) return;   // admin her yerden üretim yapar
+  // Zindan: ceza suresi boyunca uretim yapilamaz
+  const hukuk = require('./hukuk');
+  await hukuk.zindanKontrol(c, playerId);
   if (!(await yerindeMi(c, playerId)))
     throw new Error('Atölyen kendi beyliğinde; uzaktan üretim yapamazsın. Önce kendi beyliğine dön.');
 }
