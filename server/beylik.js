@@ -69,6 +69,18 @@ async function durum(pool, playerId) {
       oyuncular: oyuncu,
       oyuncuSayisi: Number(sayi2.n),
       sayginlikLog: log,
+      // Son 50 divan işlemi: YALNIZCA bey görür (arayüz süzer).
+      divanIslemler: await (async () => {
+        const r = await c.query(
+          `SELECT a.islem, a.ayrinti, a.at, pl.username AS isyen_ad
+             FROM admin_log a LEFT JOIN players pl ON pl.id = a.player_id
+            WHERE a.islem LIKE 'divan:%' AND (a.ayrinti->>'beylik')::int = $1
+            ORDER BY a.at DESC LIMIT 50`, [p.beylik_id])
+          .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
+        return r.rows;
+      })(),
+      // Beylik deposu: bey görür
+      beylikStok: await inv.beylikListele(c, p.beylik_id).catch(() => []),
       ben: playerId,
       tahtta: !!taht && Number(taht.player_id) === Number(playerId),
       yetkili: !!taht && Number(taht.player_id) === Number(playerId)
