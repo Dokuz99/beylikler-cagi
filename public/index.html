@@ -2059,7 +2059,13 @@ async function kadiSayfaAc() {
 // Davalar ve sonuclari HERKESE acik. Karar verme yalnizca kadiya.
 // Hediye penceresi: admin oyuncuyu, ürünü ve adedi buradan seçer.
 // Ürün listesi katalogdan gelir; "tüm ürünler" seçilirse her üründen verilir.
-function hediyePenceresi(v) {
+async function hediyePenceresi(v) {
+  // Ürün listesi panel verisinde yoksa sunucudan tazelenir.
+  // Böylece liste her durumda dolar.
+  if (!v.urunler || !v.urunler.length) {
+    const k = await api('/admin/katalog').catch(() => null);
+    if (k && k.urunler && k.urunler.length) v.urunler = k.urunler;
+  }
   return new Promise((cozum) => {
     const eski = document.querySelector('.hediyePencere');
     if (eski) eski.remove();
@@ -2078,7 +2084,9 @@ function hediyePenceresi(v) {
       <label>Ürün
         <select id="hdUrun">
           <option value="">— tüm ürünler —</option>
-          ${urunler.map(u => `<option value="${u.id}">${u.simge || ''} ${u.ad}</option>`).join('')}
+          ${urunler.length
+            ? urunler.map(u => `<option value="${u.id}">${u.simge || ''} ${u.ad}</option>`).join('')
+            : '<option value="">ürün listesi boş</option>'}
         </select>
       </label>
       <label>Adet

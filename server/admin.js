@@ -591,6 +591,17 @@ async function gunSonu(pool, playerId) {
   return { tetiklendi: true, ...rapor, rapor };
 }
 
-module.exports = { durum, hediyeVer, envanterSifirla, madenListe, madenRezerv, madenDoldur,
+// Yalnızca ürün kataloğu: hediye penceresi listeyi buradan tazeler
+async function katalog(pool, playerId) {
+  const c = await pool.connect();
+  try {
+    await kontrol(c, playerId);
+    const { rows: urunler } = await c.query(
+      `SELECT id, ad, simge, kategori FROM items ORDER BY kategori, ad`);
+    return { urunler };
+  } finally { c.release(); }
+}
+
+module.exports = { durum, hediyeVer, envanterSifirla, katalog, madenListe, madenRezerv, madenDoldur,
   fiyatListe, fiyatKaydet, REZERV_UST_SINIR, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
   secimIslem, gunSonu, tarifKaydet, tarifSil, silahKaydet, silahEkle, gorevVer, adminMi };
