@@ -1801,14 +1801,26 @@ async function merkezYukle() {
       const nobetciSayi = Number(v.nobetci || (t && t.nobetci) || 0);
       const nS = Number(v.nobetciSavunma || (t && t.nobetciSavunma) || 5);
       const nA = Number(v.nobetciSaldiri || (t && t.nobetciSaldiri) || 5);
+      const surDeger = Number((v.beylik && v.beylik.sur)
+        || (t && t.beylik && t.beylik.sur) || 0);
+      // Haydutluk savunması: YALNIZCA nöbetçiler (her biri +5)
+      const haydutSavunma = nobetciSayi * nS;
+      // Kuşatma savunması: nöbetçiler + sur
+      const kusatmaSavunma = haydutSavunma + surDeger;
       nk.hidden = false;
       nk.innerHTML = `<div class="kartlar">`
         + `<div class="kart"><span class="etiket">Nöbetçi</span>`
-        + `<strong>${nobetciSayi} asker · +${nobetciSayi * nS} savunma</strong></div>`
-        + `<div class="kart"><span class="etiket">Saldırı katkısı</span>`
-        + `<strong>+${nobetciSayi * nA}</strong></div></div>`
-        + `<p class="bos">Nöbetçiler haydutluğa karşı korur: her biri +${nS} savunma `
-        + `+${nA} saldırı verir. Süresi dolan nöbetçi sayılmaz. `
+        + `<strong>${nobetciSayi} asker</strong></div>`
+        + `<div class="kart"><span class="etiket">Sur</span>`
+        + `<strong>${surDeger > 0 ? 'Var · +' + surDeger : 'Yok'}</strong></div>`
+        + `</div>`
+        + `<p class="bos"><strong>Haydutluk savunması: +${haydutSavunma}</strong> `
+        + `<span class="bos">(${nobetciSayi} nöbetçi × ${nS})</span></p>`
+        + `<p class="bos"><strong>Kuşatma savunması: +${kusatmaSavunma}</strong> `
+        + `<span class="bos">(nöbetçi +${haydutSavunma}`
+        + `${surDeger > 0 ? ` + sur +${surDeger}` : ' + sur yok'})</span></p>`
+        + `<p class="bos">Haydutlukta yalnızca nöbetçiler korur; sur kuşatmada işe yarar. `
+        + `Her nöbetçi +${nS} savunma +${nA} saldırı verir; süresi dolan sayılmaz. `
         + `Nöbetçi ilanı için Divan > Nöbetçi İlanı.</p>`;
     } else {
       nk.hidden = true;
