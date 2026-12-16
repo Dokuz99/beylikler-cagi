@@ -138,7 +138,7 @@ async function dogaBitir(c, cal) {
     if (yan && yanAdet) await inv.beylikEkle(c, yer.yer, yan, yanAdet);
   } else if (cal.tip === 'odun') {
     // Odun isi yalnizca odun verir. Yan urun yoktur.
-    cikti = sayi(duz(await ayar(c, 'odun_cikti', 5)));
+    cikti = Math.max(1, sayi(duz(await ayar(c, 'odun_cikti', 5))));
     await inv.ekle(c, cal.player_id, 'odun', cikti);
   } else {
     const sandalli = cal.tip === 'balik_sandal';
@@ -209,7 +209,7 @@ async function ilanBitir(c, cal) {
       await inv.beylikEkle(c, beylikId, cal.arac_id, 1);
     }
     const anahtar = i.tip === 'odun' ? 'odun_cikti' : 'maden_cikti';
-    let cikti = sayi(duz(await ayar(c, anahtar, i.tip === 'odun' ? 5 : 2)));
+    let cikti = Math.max(1, sayi(duz(await ayar(c, anahtar, i.tip === 'odun' ? 5 : 2))));
     let yan = null, yanAdet = 0;
 
     if (i.tip === 'maden') {

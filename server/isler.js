@@ -323,7 +323,7 @@ async function bitir(pool, playerId, calismaId) {
     await inv.beylikEkle(c, beylikId, cal.arac_id, 1);
 
     const anahtar = cal.tip === 'odun' ? 'odun_cikti' : 'maden_cikti';
-    let cikti = sayi(duz(await ayar(c, anahtar, cal.tip === 'odun' ? 5 : 2)));
+    let cikti = Math.max(1, sayi(duz(await ayar(c, anahtar, cal.tip === 'odun' ? 5 : 2))));
     let yan = null, yanAdet = 0, yanAd = null;
 
     if (cal.tip === 'maden') {

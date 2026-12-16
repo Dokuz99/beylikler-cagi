@@ -272,7 +272,7 @@ async function topla(pool, playerId, calismaId) {
       }
     } else if (cal.tip === 'odun') {
       // Odun isi yalnizca odun verir. Yan urun yoktur.
-      cikti = sayi(duz(await ayar(c, 'odun_cikti', 5)));
+      cikti = Math.max(1, sayi(duz(await ayar(c, 'odun_cikti', 5))));
     } else if (cal.tip === 'balik_sandal' || cal.tip === 'balik') {
       const sandalli = cal.tip === 'balik_sandal';
       // Sandalla 4-5, oltayla 1-2 balık

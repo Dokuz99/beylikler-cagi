@@ -83,6 +83,9 @@ async function listele(c, playerId) {
 
 // --- BEYLİK ENVANTERİ -------------------------------------------------------
 async function beylikEkle(c, beylikId, itemId, adet) {
+  // TABLO KURALI: qty > 0. Sıfır ya da negatif adet yazılamaz.
+  adet = Number(adet);
+  if (!Number.isFinite(adet) || adet <= 0) return;   // sessizce atla
   await c.query(
     `INSERT INTO beylik_envanter (beylik_id, item_id, qty) VALUES ($1,$2,$3)
      ON CONFLICT (beylik_id, item_id) DO UPDATE SET qty = beylik_envanter.qty + EXCLUDED.qty`,
@@ -90,6 +93,8 @@ async function beylikEkle(c, beylikId, itemId, adet) {
 }
 
 async function beylikDus(c, beylikId, itemId, adet) {
+  adet = Number(adet);
+  if (!Number.isFinite(adet) || adet <= 0) return;
   const { rowCount } = await c.query(
     `UPDATE beylik_envanter SET qty = qty - $3
       WHERE beylik_id=$1 AND item_id=$2 AND qty > $3`, [beylikId, itemId, adet]);
