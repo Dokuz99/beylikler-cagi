@@ -42,6 +42,19 @@ INSERT INTO game_config (key, value, note) VALUES
  ('haydut_sadece_yolda','true','Haydutluk yalnizca yolda yapilabilir')
 ON CONFLICT (key) DO NOTHING;
 
+-- Haydutluk bildirimleri: seyahat bitince gönderilmek üzere kuyruğa yazılır.
+CREATE TABLE IF NOT EXISTS yol_bildirim_kuyruk (
+  id         BIGSERIAL PRIMARY KEY,
+  player_id  INT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  baslik     TEXT NOT NULL,
+  mesaj      TEXT NOT NULL DEFAULT '',
+  at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_yol_kuyruk ON yol_bildirim_kuyruk (player_id, id);
+
+-- Sefer başına tek haydutluk: aynı seyahatte ikinci saldırı engellenir.
+CREATE INDEX IF NOT EXISTS idx_haydutluk_sefer ON haydutluk (haydut);
+
 DO $$
 DECLARE n INT;
 BEGIN

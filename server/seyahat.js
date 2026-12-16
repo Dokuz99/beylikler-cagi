@@ -115,6 +115,8 @@ async function varis(pool, playerId) {
       `UPDATE players SET bulundugu_beylik=$2, seyahat_bitis=NULL, seyahat_hedef=NULL,
               busy_until=NULL, busy_reason=NULL
         WHERE id=$1`, [playerId, hedef]);
+    // Yol boyunca biriken haydutluk bildirimleri varista gonderilir
+    await kuyrukGonder(c, playerId);
     const { rows: [b] } = await c.query(`SELECT ad FROM beyliks WHERE id=$1`, [hedef]);
     return { varildi: b.ad, han_ucreti: ucret, konut_var: konut.length > 0 };
   });
@@ -245,44 +247,21 @@ async function sohbetYaz(pool, playerId, metin) {
 }
 
 // --- HAYDUTLUK --------------------------------------------------------------
-// Yolda olan oyuncu, aynı yolda olan başka bir oyuncuya saldırır.
-// Güç + giyili silahın saldırısı ile hedefin savunması karşılaştırılır.
-async function savasDegeri(c, playerId) {
-  const { rows: [p] } = await c.query(
-    `SELECT guc, zeka FROM players WHERE id=$1`, [playerId]);
-  let saldiri = 0, savunma = 0;
-  try {
-    const r = await c.query(
-      `SELECT COALESCE(SUM(s.saldiri),0) AS sal, COALESCE(SUM(s.savunma),0) AS sav
-         FROM giyilenler g JOIN savas_silahlari s ON s.item_id = g.item_id
-        WHERE g.player_id=$1`, [playerId]);
-    saldiri = Number(r.rows[0].sal); savunma = Number(r.rows[0].sav);
-  } catch (e) { if (e.code !== '42P01') throw e; }
-
-  const taban = sayi(duz(await ayar(c, 'savas_taban_hasar', 10)));
-  const gucEtki = Number(duz(await ayar(c, 'savas_guc_etkisi', 0.04))) || 0.04;
-  const zekaEtki = Number(duz(await ayar(c, 'savas_zeka_etkisi', 0.02))) || 0.02;
-  return {
-    guc: Number(p.guc) || 0,
-    saldiri: taban + saldiri + Math.round((Number(p.guc) || 0) * gucEtki),
-    savunma: savunma + Math.round((Number(p.zeka) || 0) * zekaEtki)
-  };
-}
-
-// --- HAYDUTLUK --------------------------------------------------------------
 // Yolda olan oyuncu, aynı güzergâhtaki başka bir yolcuya saldırır.
 // Güç + giyili silah saldırısı ile hedefin savunması karşılaştırılır.
 // Kazanırsa soyulandan yüzde kadar akçe ve eşya alır; kaybederse hiçbir şey.
 async function savasDegeri(c, playerId) {
   const { rows: [p] } = await c.query(
     `SELECT guc, zeka FROM players WHERE id=$1`, [playerId]);
-  let saldiri = 0, savunma = 0;
+  let saldiri = 0, savunma = 0, silahAdet = 0;
   try {
     const r = await c.query(
-      `SELECT COALESCE(SUM(s.saldiri),0) AS sal, COALESCE(SUM(s.savunma),0) AS sav
+      `SELECT COALESCE(SUM(s.saldiri),0) AS sal, COALESCE(SUM(s.savunma),0) AS sav,
+              COUNT(*) AS adet
          FROM giyilenler g JOIN savas_silahlari s ON s.item_id = g.item_id
         WHERE g.player_id=$1`, [playerId]);
     saldiri = Number(r.rows[0].sal); savunma = Number(r.rows[0].sav);
+    silahAdet = Number(r.rows[0].adet);
   } catch (e) { if (e.code !== '42P01') throw e; }
 
   const taban = sayi(duz(await ayar(c, 'savas_taban_hasar', 10)));
@@ -290,10 +269,29 @@ async function savasDegeri(c, playerId) {
   const zekaEtki = Number(duz(await ayar(c, 'savas_zeka_etkisi', 0.02))) || 0.02;
   const guc = Number(p.guc) || 0, zeka = Number(p.zeka) || 0;
   return {
-    guc,
+    guc, silahAdet,
+    // Eşyası olmayan taraf için hesap yapılmaz: sonuç rastgele olur.
+    essiz: silahAdet === 0,
     saldiri: taban + saldiri + Math.round(guc * gucEtki),
     savunma: savunma + Math.round(zeka * zekaEtki)
   };
+}
+
+// Sefer başına bir haydutluk hakkı var mı?
+// Aynı yolculukta (seyahat_bitis aynı) ikinci kez saldırı yapılamaz.
+async function haydutlukHakki(c, playerId) {
+  const { rows: [p] } = await c.query(
+    `SELECT seyahat_bitis FROM players WHERE id=$1`, [playerId]);
+  if (!p || !p.seyahat_bitis) return { var: false, sebep: 'Yolda değilsin' };
+
+  const r = await c.query(
+    `SELECT 1 FROM haydutluk h
+       JOIN players pl ON pl.id = h.haydut
+      WHERE h.haydut = $1 AND pl.seyahat_bitis = $2
+      LIMIT 1`, [playerId, p.seyahat_bitis])
+    .catch(e => { if (e.code === '42P01') return { rowCount: 0 }; throw e; });
+  if (r.rowCount) return { var: false, sebep: 'Bu seferde haydutluk hakkını kullandın' };
+  return { var: true };
 }
 
 // Hedefi sistem seçer: aynı güzergâhta yolda olan başka bir oyuncu.
@@ -322,6 +320,10 @@ async function haydutluk(pool, playerId, hedefId) {
     const g = await güzergah(c, playerId);
     if (!g.yolda) throw new Error('Haydutluk yalnızca yolda yapılır');
 
+    // Sefer başına yalnızca bir haydutluk yapılır
+    const hak = await haydutlukHakki(c, playerId);
+    if (!hak.var) throw new Error(hak.sebep);
+
     // Hedefi sistem seçer: aynı güzergâhta başka bir yolcu.
     // Elden hedef verilse bile yok sayılır.
     const secilen = await hedefBul(c, playerId, g.cikis_id, g.hedef_id);
@@ -337,9 +339,17 @@ async function haydutluk(pool, playerId, hedefId) {
     const ben = await savasDegeri(c, playerId);
     const o = await savasDegeri(c, hedefId);
 
-    // Saldırı ile savunma karşılaştırılır; kazanma şansı buna bağlı
-    const fark = ben.saldiri - o.savunma;
-    const sans = Math.max(5, Math.min(95, 50 + fark));
+    // Taraflardan birinde savaş eşyası (silah/giysi) yoksa hesap yapılmaz:
+    // sonuç tamamen rastgele. İkisinde de varsa güç, zeka ve eşya değerleri
+    // karşılaştırılır.
+    const essizVar = ben.essiz || o.essiz;
+    let sans;
+    if (essizVar) {
+      sans = 50;   // eşyasız taraf: yazı tura
+    } else {
+      const fark = ben.saldiri - o.savunma;
+      sans = Math.max(5, Math.min(95, 50 + fark));
+    }
     const basarili = Math.floor(Math.random() * 100) < sans;
 
     const oran = Math.max(0, Math.min(100,
@@ -374,31 +384,61 @@ async function haydutluk(pool, playerId, hedefId) {
 
     const esyaAdet = Object.values(alinanEsya).reduce((t, n) => t + n, 0);
 
-    // Ayrıntılı bildirim: hayduta ve soyulana
-    if (basarili) {
-      await bildirim.ekle(c, { playerId, tur: 'islem',
-        baslik: 'Haydutluk başarılı',
-        mesaj: `${b.username} soyuldu · alınan: ${alinanAkce} akçe`
-          + (esyaAdet ? `, ${esyaAdet} parça eşya` : '')
-          + ` · saldırın ${ben.saldiri}, savunması ${o.savunma}` });
-      await bildirim.ekle(c, { playerId: hedefId, tur: 'islem',
-        baslik: 'Soyuldun',
-        mesaj: `${a.username} seni soyda · kayıp: ${alinanAkce} akçe`
-          + (esyaAdet ? `, ${esyaAdet} parça eşya` : '')
-          + ` · saldırısı ${ben.saldiri}, savunman ${o.savunma}` });
-    } else {
-      await bildirim.ekle(c, { playerId, tur: 'islem',
-        baslik: 'Haydutluk gerçekleşmedi',
-        mesaj: `${b.username} direndi · saldırın ${ben.saldiri}, savunması ${o.savunma}` });
-      await bildirim.ekle(c, { playerId: hedefId, tur: 'islem',
-        baslik: 'Saldırıya direndin',
-        mesaj: `${a.username} sana saldırdı ama başaramadı`
-          + ` · saldırısı ${ben.saldiri}, savunman ${o.savunma}` });
-    }
+    // Bildirimler seyahat bitince gonderilir: kuyruga yazilir.
+    // (Kuyruk tablosu yoksa eski davranis: hemen gonderilir.)
+    const haydutMesaj = basarili
+      ? `${b.username} soyuldu · alınan: ${alinanAkce} akçe`
+        + (esyaAdet ? `, ${esyaAdet} parça eşya` : '')
+        + ` · saldırın ${ben.saldiri}, savunması ${o.savunma}`
+      : `${b.username} direndi · saldırın ${ben.saldiri}, savunması ${o.savunma}`
+        + (ben.essiz || o.essiz ? ' · eşya yok, sonuç rastgele' : '');
+    const hedefMesaj = basarili
+      ? `${a.username} seni soyda · kayıp: ${alinanAkce} akçe`
+        + (esyaAdet ? `, ${esyaAdet} parça eşya` : '')
+        + ` · saldırısı ${ben.saldiri}, savunman ${o.savunma}`
+      : `${a.username} sana saldırdı ama başaramadı`
+        + ` · saldırısı ${ben.saldiri}, savunman ${o.savunma}`;
 
+    let kuyrugaYazildi = false;
+    try {
+      await c.query(
+        `INSERT INTO yol_bildirim_kuyruk (player_id, baslik, mesaj)
+         VALUES ($1,$2,$3), ($4,$5,$6)`,
+        [playerId, basarili ? 'Haydutluk başarılı' : 'Haydutluk gerçekleşmedi',
+         haydutMesaj, hedefId, basarili ? 'Soyuldun' : 'Saldırıya direndin',
+         hedefMesaj]);
+      kuyrugaYazildi = true;
+    } catch (e) { if (e.code !== '42P01') throw e; }
+
+    if (!kuyrugaYazildi) {
+      await bildirim.ekle(c, { playerId, tur: 'islem',
+        baslik: basarili ? 'Haydutluk başarılı' : 'Haydutluk gerçekleşmedi',
+        mesaj: haydutMesaj });
+      await bildirim.ekle(c, { playerId: hedefId, tur: 'islem',
+        baslik: basarili ? 'Soyuldun' : 'Saldırıya direndin', mesaj: hedefMesaj });
+    }
     return { basarili, hedef: b.username, akce: alinanAkce,
       esyaAdet, esyalar: alinanEsya, sans };
   });
+}
+
+// Yolculuk bitince bekleyen haydutluk bildirimlerini gonder.
+async function kuyrukGonder(c, playerId) {
+  try {
+    const { rows } = await c.query(
+      `SELECT id, baslik, mesaj FROM yol_bildirim_kuyruk WHERE player_id=$1
+        ORDER BY id`, [playerId]);
+    for (const k of rows) {
+      await bildirim.ekle(c, { playerId, tur: 'islem',
+        baslik: k.baslik, mesaj: k.mesaj });
+    }
+    if (rows.length)
+      await c.query(`DELETE FROM yol_bildirim_kuyruk WHERE player_id=$1`, [playerId]);
+    return rows.length;
+  } catch (e) {
+    if (e.code === '42P01') return 0;
+    throw e;
+  }
 }
 
 // 24 saatten eski yol sohbeti mesajlarini sil.
@@ -416,4 +456,4 @@ async function sohbetTemizle(pool) {
 }
 
 module.exports = { durum, git, varis, don, nerede,
-  sohbet, sohbetYaz, güzergah, haydutluk, sohbetTemizle };
+  sohbet, sohbetYaz, güzergah, haydutluk, sohbetTemizle, kuyrukGonder };
