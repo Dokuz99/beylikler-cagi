@@ -201,4 +201,75 @@ async function zindanKontrol(c, playerId) {
     + new Date(z.bitis).toLocaleString('tr-TR'));
 }
 
-module.exports = { liste, sikayet, karar, zindanDurumu, zindanKontrol, kadıMi };
+// Han sohbetindeki bir mesajdan şikâyet aç.
+// Şikâyet KADIYA ve ilgili beyliğin DİVANINA raporlanır.
+async function mesajdanSikayet(pool, playerId, mesajId, konu, aciklama) {
+  mesajId = Number(mesajId);
+  if (!mesajId) throw new Error('Şikâyet edilecek mesaj seçilmedi');
+  konu = String(konu || '').trim().slice(0, 120);
+  aciklama = String(aciklama || '').trim().slice(0, 500);
+
+  return tx(pool, async c => {
+    // Mesajı ve yazarını bul
+    const { rows: [m] } = await c.query(
+      `SELECT h.id, h.mesaj, h.player_id, h.beylik_id, pl.username
+         FROM han_sohbet h JOIN players pl ON pl.id = h.player_id
+        WHERE h.id=$1`, [mesajId])
+      .catch(e => { if (e.code === '42P01') return { rows: [null] }; throw e; });
+    if (!m) throw new Error('Mesaj bulunamadı');
+    if (Number(m.player_id) === Number(playerId))
+      throw new Error('Kendi mesajını şikâyet edemezsin');
+
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id, username FROM players WHERE id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+
+    // Konu yazılmadıysa mesajın ilk kısmından türetilir
+    if (!konu) konu = ('Sohbet mesajı: ' + String(m.mesaj).slice(0, 80));
+
+    const { rows: [d] } = await c.query(
+      `INSERT INTO davalar (beylik_id, sikayetci, sanik, konu, aciklama)
+       VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [p.beylik_id, playerId, m.player_id, konu, aciklama]);
+
+    // Mesaj bağlantısı ve kaynak: şemalar eskiyse sessizce atlanır
+    await c.query(`UPDATE davalar SET mesaj_id=$2, kaynak='sohbet' WHERE id=$1`,
+      [d.id, mesajId]).catch(() => {});
+
+    // KADIYA rapor
+    const { rows: kadilar } = await c.query(
+      `SELECT player_id FROM offices
+        WHERE beylik_id=$1 AND gorev='kadi' AND aktif=TRUE`, [p.beylik_id])
+      .catch(() => ({ rows: [] }));
+    for (const k of kadilar) {
+      await bildirim.ekle(c, { playerId: k.player_id, tur: 'islem',
+        baslik: 'Yeni şikâyet (Han)',
+        mesaj: `${p.username} → ${m.username}: ${konu}` });
+    }
+
+    // DİVANA rapor: beylik duyurusu ve divan üyeleri
+    await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
+      baslik: 'Han şikâyeti',
+      mesaj: `${p.username}, ${m.username} adlı oyuncuyu şikâyet etti: ${konu}` });
+    const { rows: divan } = await c.query(
+      `SELECT player_id FROM offices
+        WHERE beylik_id=$1 AND aktif=TRUE AND gorev <> 'kadi'`, [p.beylik_id])
+      .catch(() => ({ rows: [] }));
+    for (const g of divan) {
+      await bildirim.ekle(c, { playerId: g.player_id, tur: 'islem',
+        baslik: 'Divana rapor',
+        mesaj: `Han şikâyeti: ${p.username} → ${m.username} · ${konu}` });
+    }
+
+    // Sanığa haber
+    await bildirim.ekle(c, { playerId: m.player_id, tur: 'islem',
+      baslik: 'Hakkında şikâyet var',
+      mesaj: `${p.username} seni Handaki mesajın için şikâyet etti: ${konu}` });
+
+    return { davaId: d.id, sanik: m.username, konu,
+      kadiSayisi: kadilar.length, divanSayisi: divan.length };
+  });
+}
+
+module.exports = { liste, sikayet, mesajdanSikayet, karar, zindanDurumu,
+  zindanKontrol, kadıMi };

@@ -267,8 +267,20 @@ app.get('/api/divan', wrap(async r => onay.divanListesi(pool, uid(r))));
 
 // --- KADILIK: davalar, cezalar ve zindan ------------------------------------
 // Davalari ve sonuclarini HERKES gorebilir.
+// --- HAN SOHBETİ -------------------------------------------------------------
+const han = require('./han');
+app.get('/api/han', wrap(async r => han.durum(pool, uid(r))));
+app.post('/api/han/yaz', wrap(async r =>
+  han.yaz(pool, uid(r), String((r.body && r.body.metin) || ''))));
+
 app.get('/api/dava', wrap(async r => hukuk.liste(pool, uid(r))));
 // Sikayet: bir oyuncu digerinden davaci olur (sohbetten ya da panelden)
+// Han mesajından şikâyet: kadıya ve divana raporlanır
+app.post('/api/dava/mesaj', wrap(async r =>
+  hukuk.mesajdanSikayet(pool, uid(r),
+    Number(r.body && r.body.mesajId),
+    String((r.body && r.body.konu) || ''),
+    String((r.body && r.body.aciklama) || ''))));
 app.post('/api/dava/ac', wrap(async r =>
   hukuk.sikayet(pool, uid(r), Number(r.body && r.body.sanik),
     (r.body && r.body.konu) || '', (r.body && r.body.aciklama) || '')));

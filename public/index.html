@@ -19,6 +19,7 @@
     <button data-sayfa="merkez">Beylik Merkezi</button>
     <button data-sayfa="beylikler">Beylikler</button>
     <button data-sayfa="atolye">Atölye</button>
+    <button data-sayfa="han">Han</button>
     <button data-sayfa="bildirim">Bildirimler</button>
     <button data-sayfa="admin" id="sekmeAdmin" hidden>Admin</button>
   </nav>
@@ -275,22 +276,29 @@
   <section id="sayfaKadi" class="sayfa" hidden>
     <h2>⚖️ Kadı Makamı — <span id="kadiBeylik"></span></h2>
     <p class="bos">Buraya herkes girebilir. Süren davalar ve verilen cezalar açıktır.
-      Şikâyet açmak için bir oyuncu seç, konuyu ve açıklamayı yaz.</p>
-
-    <h3>Şikâyet et</h3>
-    <div class="satir">
-      <select id="davaSanik"></select>
-      <input id="davaKonu" maxlength="120" placeholder="Konu (kısa)" style="width:200px">
-      <input id="davaAciklama" maxlength="500" placeholder="Açıklama" style="width:240px">
-      <button id="davaAc">Şikâyet et</button>
-    </div>
-    <p class="hata" id="hataDava"></p>
+      Şikâyet etmek için Han sekmesindeki sohbette bir mesajın yanındaki
+      "Kadıya şikâyet et" düğmesini kullan.</p>
 
     <h3>Süren davalar</h3>
     <div id="davaListe"></div>
 
     <h3>Zindanda olanlar</h3>
     <div id="zindanListe"></div>
+  </section>
+
+  <section id="sayfaHan" class="sayfa" hidden>
+    <h2>🏠 Han — <span id="hanBeylik"></span></h2>
+    <p class="bos">Han, yolcuların ve beylik halkının buluştuğu yerdir. Herkes yazar.
+      Rahatsız edici bir mesaj olursa yanındaki <strong>Kadıya şikâyet et</strong>
+      düğmesini kullan; şikâyet kadıya ve beyliğin divanına rapor edilir.</p>
+
+    <div id="hanSohbet"></div>
+    <div class="satir">
+      <input id="hanMesaj" maxlength="300" placeholder="Bir şeyler yaz…" style="width:320px">
+      <button id="hanGonder">Gönder</button>
+      <button id="hanYenile">Yenile</button>
+    </div>
+    <p class="hata" id="hataHan"></p>
   </section>
 
   <section id="sayfaBildirim" class="sayfa" hidden>
@@ -556,6 +564,7 @@ function sayfaAc(ad) {
     haritaYukle();
     yolPaneliKur();
   }
+  if (ad === 'han') hanYukle();
   if (ad === 'bildirim') bildirimSayfaAc();
   if (ad === 'divan') divanSayfaAc(window.divanVeri);
   if (ad === 'kadi') kadiSayfaAc();
@@ -2046,6 +2055,78 @@ async function kadiSayfaAc() {
 
 // --- KADILIK ----------------------------------------------------------------
 // Davalar ve sonuclari HERKESE acik. Karar verme yalnizca kadiya.
+// --- HAN SOHBETİ -------------------------------------------------------------
+// Han, bulunduğun beyliğin sohbet yeridir. Herkes yazar.
+// Her mesajın yanında "Kadıya şikâyet et" düğmesi çıkar (kendi mesajların hariç).
+async function hanYukle() {
+  const kutu = $('#hanSohbet');
+  if (!kutu) return;
+  let v;
+  try {
+    v = await api('/han');
+  } catch (e) {
+    const hy = $('#hataHan');
+    if (hy) hy.textContent = 'Han açılamadı: ' + e.message;
+    return;
+  }
+  const hb = $('#hanBeylik');
+  if (hb) hb.textContent = v.beylik || '';
+
+  kutu.innerHTML = (v.mesajlar || []).length
+    ? v.mesajlar.map(m => `<div class="satir" style="align-items:flex-start">
+        <div style="flex:1">
+          <strong>${m.username}</strong>
+          <span class="bos">${new Date(m.at).toLocaleString('tr-TR')}</span><br>
+          ${String(m.mesaj).replace(/</g, '&lt;')}
+        </div>
+        ${m.benim ? '<span class="bos">senin mesajın</span>'
+          : `<button data-sikayet="${m.id}" data-yazan="${m.username}">Kadıya şikâyet et</button>`}
+      </div>`).join('')
+    : '<p class="bos">Hande henüz mesaj yok. İlk yazan sen ol.</p>';
+
+  // Şikâyet: onay istenir, konu ve açıklama sorulur, sonra kadıya gider
+  $$('[data-sikayet]').forEach(b => b.onclick = async () => {
+    const mesajId = Number(b.dataset.sikayet);
+    const yazan = b.dataset.yazan;
+    const konu = prompt(`${yazan} adlı oyuncuyu şikâyet ediyorsun.\nKısa konu:`, '');
+    if (konu === null) return;
+    const aciklama = prompt('Açıklama (isteğe bağlı):', '') || '';
+    try {
+      const o = await api('/dava/mesaj', { method: 'POST',
+        body: JSON.stringify({ mesajId, konu, aciklama }) });
+      const hy = $('#hataHan');
+      if (hy) hy.textContent = `Şikâyet kadıya iletildi: ${o.sanik} · ${o.konu}`;
+    } catch (e) {
+      const hy = $('#hataHan');
+      if (hy) hy.textContent = e.message;
+    }
+  });
+
+  const gonder = $('#hanGonder');
+  if (gonder) gonder.onclick = async () => {
+    const alan = $('#hanMesaj');
+    const metin = alan ? alan.value : '';
+    if (!metin.trim()) return;
+    try {
+      await api('/han/yaz', { method: 'POST', body: JSON.stringify({ metin }) });
+      if (alan) alan.value = '';
+      await hanYukle();
+    } catch (e) {
+      const hy = $('#hataHan');
+      if (hy) hy.textContent = e.message;
+    }
+  };
+
+  const yenile = $('#hanYenile');
+  if (yenile) yenile.onclick = () => hanYukle();
+
+  // Enter ile gönder
+  const ha = $('#hanMesaj');
+  if (ha) ha.onkeydown = (ev) => {
+    if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('#hanGonder').click(); }
+  };
+}
+
 async function davaYukle() {
   const kutu = $('#davaListe');
   if (!kutu) return;
@@ -2113,24 +2194,7 @@ async function davaYukle() {
           }).join('') + '</table>'
       : '<p class="bos">Henüz dava yok.</p>';
 
-    // Şikâyet açma
-    const acBtn = $('#davaAc');
-    if (acBtn) acBtn.onclick = async () => {
-      const hata = $('#hataDava');
-      const sanik = Number($('#davaSanik') ? $('#davaSanik').value : 0);
-      if (!sanik) {
-        $('#hataDava').textContent = 'Önce şikâyet edeceğin oyuncuyu seç.';
-        return;
-      }
-      try {
-        const o = await api('/dava/ac', { method: 'POST', body: JSON.stringify({
-          sanik, konu: $('#davaKonu').value, aciklama: $('#davaAciklama').value }) });
-        hata.textContent = `Şikâyet açıldı: ${o.sanik} · ${o.konu}`;
-        if ($('#davaKonu')) $('#davaKonu').value = '';
-        if ($('#davaAciklama')) $('#davaAciklama').value = '';
-        await davaYukle();
-      } catch (e) { hata.textContent = e.message; }
-    };
+    // Şikâyet artık Han sekmesindeki sohbet üzerinden açılır.
 
     // Kadı kararı: ANINDA uygulanır
     $$('[data-karar]').forEach(b => b.onclick = async () => {
