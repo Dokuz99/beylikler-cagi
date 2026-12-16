@@ -5,6 +5,7 @@
 const inv = require('./inventory');
 const notlar = require('./notlar');
 const bildirim = require('./bildirim');
+const seyahat = require('./seyahat');
 const { tx, ayar, sayi, duz } = inv;
 
 // Küçük yardımcılar (diğer modüllerle aynı biçim)
@@ -370,6 +371,9 @@ function baslat(pool) {
       const s = await seyahatBitir(pool);
       if (s.islenen)
         console.log('Otomatik varış: ' + s.rapor.map(x => `${x.oyuncu} → ${x.hedef}`).join(' | '));
+      // 24 saatten eski yol sohbeti mesajlarini sil
+      const t = await seyahat.sohbetTemizle(pool);
+      if (t.silinen) console.log('Yol sohbeti temizlendi: ' + t.silinen + ' mesaj');
     } catch (e) {
       console.error('Otomatik teslim hatası:', e.message);
     } finally { calisiyor = false; }

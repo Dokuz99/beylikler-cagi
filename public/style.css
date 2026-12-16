@@ -184,3 +184,13 @@ td input, td select { width: auto; margin-top: 0; }
   .satir input, .satir select { width: 100%; }
   .satir input[type="number"] { width: 70px; }
 }
+
+
+/* Yol sohbeti: sabit yukseklikte, asagi-yukari kaydirilabilir kutu */
+#yolSohbet {
+  max-height: 240px; overflow-y: auto;
+  padding-right: 6px;
+}
+#yolSohbet div { padding: 2px 0; border-bottom: 1px solid #f0e3c8; }
+#yolSohbet div:last-child { border-bottom: none; }
+#yolSohbet b { color: var(--kahve); }

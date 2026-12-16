@@ -181,10 +181,11 @@ async function sohbet(pool, playerId) {
       const r = await c.query(
         `SELECT s.id, s.mesaj, s.at, pl.username
            FROM yol_sohbet s JOIN players pl ON pl.id = s.yazan
-          WHERE (s.oda_a=$1 AND s.oda_b=$2)
+          WHERE ((s.oda_a=$1 AND s.oda_b=$2)
              OR (s.oda_a IS NULL AND LEAST(s.cikis_id, s.hedef_id)=$1
-                 AND GREATEST(s.cikis_id, s.hedef_id)=$2)
-          ORDER BY s.at DESC LIMIT 50`, [oda.oda_a, oda.oda_b]);
+                 AND GREATEST(s.cikis_id, s.hedef_id)=$2))
+            AND s.at > now() - interval '24 hours'
+          ORDER BY s.at DESC LIMIT 100`, [oda.oda_a, oda.oda_b]);
       mesajlar = r.rows.reverse();
     } catch (e) { if (e.code !== '42P01') throw e; }
 
@@ -383,5 +384,19 @@ async function haydutluk(pool, playerId, hedefId) {
   });
 }
 
+// 24 saatten eski yol sohbeti mesajlarini sil.
+// Otomatik dongude cagrilir; sohbet kendiliginden temizlenir.
+async function sohbetTemizle(pool) {
+  const c = await pool.connect();
+  try {
+    const r = await c.query(
+      `DELETE FROM yol_sohbet WHERE at < now() - interval '24 hours'`);
+    return { silinen: r.rowCount || 0 };
+  } catch (e) {
+    if (e.code === '42P01') return { silinen: 0 };
+    throw e;
+  } finally { c.release(); }
+}
+
 module.exports = { durum, git, varis, don, nerede,
-  sohbet, sohbetYaz, güzergah, haydutluk };
+  sohbet, sohbetYaz, güzergah, haydutluk, sohbetTemizle };
