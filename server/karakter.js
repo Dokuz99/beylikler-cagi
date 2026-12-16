@@ -65,8 +65,10 @@ async function durum(pool, playerId) {
       karakter: {
         username: p.username, beylik: p.beylik, bulundugu: p.bulundugu,
         guc: p.guc, zeka: p.zeka,
-        // Görünen karizma: taban + giyilen eşyaların toplamı
+        // Görünen karizma: taban + giyilen eşyaların toplamı.
+        // karizma artık TOPLAMI taşır; ayrı "+N" yazısı çıkmaz.
         karizma: Number(p.karizma) + Number(p.giysi_karizma || 0),
+        karizmaTaban: Number(p.karizma),
         giysiKarizma: Number(p.giysi_karizma || 0),
         karin: p.karin, karinLimiti: a.karinLimiti,
         doydu: p.karin >= a.karinLimiti,

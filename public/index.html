@@ -607,8 +607,11 @@ async function karakterYukle() {
   $('#k-guc').textContent = k.guc;
   $('#k-zeka').textContent = k.zeka;
   $('#k-karizma').textContent = k.karizma;
+  // Karizma zaten toplam (taban + giysi). Ayri "+N giysiden" yazisi gosterilmez.
   { const gk = Number(k.giysiKarizma || 0);
-    $('#k-giysikarizma').textContent = gk ? `(+${gk} giysiden)` : ''; }
+    const tb = Number(k.karizmaTaban || 0);
+    $('#k-giysikarizma').textContent = gk
+      ? `${tb} + ${gk} giysi` : ''; }
   $('#konumEtiket').textContent = k.bulundugu || k.beylik;
   $('#beylikOzet').textContent = '';   // kasa yalnızca Beylik Yönetimi'nde
   $('#seyahatBilgi').textContent = k.mesgul ? `Şu an: ${k.mesgul}` : '';
