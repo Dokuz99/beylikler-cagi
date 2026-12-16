@@ -189,16 +189,23 @@ async function sohbet(pool, playerId) {
     // Aynı odadaki yoldaşlar: aynı çıkış ve hedefle yolda olanlar
     let yoldakiler = [];
     try {
+      // Aynı odadaki yoldaşlar: çıkış ve hedef beylikleri aynı olan yolda oyuncular.
+      // Tablo kısaltması kullanılmaz; alt sorguyla temiz okunur.
       const r = await c.query(
-        `SELECT p.id, p.username,
-                COALESCE(p.bulundugu_beylik, p.beylik_id) AS cikis_id,
-                p.seyahat_hedef AS hedef_id,
-                b.ad AS hedef_ad
-           FROM players p LEFT JOIN beyliks b ON b.id = p.seyahat_hedef
-          WHERE p.seyahat_bitis IS NOT NULL AND p.seyahat_bitis > now()
-            AND LEAST(COALESCE(p.bulundugu_beylik, p.beylik_id), p.seyahat_hedef)=$1
-            AND GREATEST(COALESCE(p.bulundugu_beylik, p.beylik_id), p.seyahat_hedef)=$2
-          ORDER BY p.username`, [oda.oda_a, oda.oda_b]);
+        `SELECT o.id, o.username, o.hedef_ad
+           FROM (
+             SELECT pl.id, pl.username,
+                    COALESCE(pl.bulundugu_beylik, pl.beylik_id) AS cikis_id,
+                    pl.seyahat_hedef AS hedef_id,
+                    b.ad AS hedef_ad
+               FROM players pl
+               LEFT JOIN beyliks b ON b.id = pl.seyahat_hedef
+              WHERE pl.seyahat_bitis IS NOT NULL AND pl.seyahat_bitis > now()
+                AND pl.seyahat_hedef IS NOT NULL
+           ) o
+          WHERE LEAST(o.cikis_id, o.hedef_id) = $1
+            AND GREATEST(o.cikis_id, o.hedef_id) = $2
+          ORDER BY o.username`, [oda.oda_a, oda.oda_b]);
       yoldakiler = r.rows;
     } catch (e) { if (e.code !== '42P01') throw e; }
 
