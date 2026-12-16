@@ -2832,6 +2832,26 @@ async function adminYukle() {
     : '<p class="bos">Doğa ayarı bulunamadı.</p>';
 
   // --- HAYVAN VERİMİ ---------------------------------------------------------
+  // Ayar başlıkları: hAd tanımlı olmadan panel bu bölümde patlar ve
+  // altındaki tüm bölümler (savaş eşyaları dahil) çizilmez.
+  const hAd = {
+    hayvan_olgun_gun: 'Ürün için en az gün',
+    hayvan_gun_1: '1. gün verim çarpanı', hayvan_gun_2: '2. gün verim çarpanı',
+    hayvan_gun_3: '3. gün verim çarpanı', hayvan_gun_4: '4. gün verim çarpanı',
+    hayvan_gun_5: '5. gün verim çarpanı', hayvan_gun_6: '6. gün verim çarpanı',
+    tavuk_olgun_gun: 'Tavuk en fazla gün', koyun_olgun_gun: 'Koyun en fazla gün',
+    inek_olgun_gun: 'İnek en fazla gün', dana_olgun_gun: 'Dana en fazla gün',
+    yumurta_tavuk_miktar: 'Tavuk yumurta miktarı',
+    sut_koyun_miktar: 'Koyun süt miktarı', sut_inek_miktar: 'İnek süt miktarı',
+    yun_1gun: 'Yün (1 gün)', yun_2gun: 'Yün (2 gün)',
+    tavuk_but_kg: 'Tavuk but adedi',
+    koyun_kesim_deri: 'Koyun kesim derisi', inek_kesim_et: 'İnek kesim eti',
+    inek_kesim_deri: 'İnek kesim derisi', dana_kesim_et: 'Dana kesim eti',
+    dana_kesim_deri: 'Dana kesim derisi',
+    tavuk_kapasite: 'Kümes kapasitesi', koyun_kapasite: 'Ağıl koyun kapasitesi',
+    inek_kapasite: 'Ağıl inek kapasitesi', dana_kapasite: 'Ağıl dana kapasitesi'
+  };
+
   // Gün çarpanları ve tür başına olgunlaşma/verim ayarları buradan düzenlenir.
   const hk = $('#adminHayvan');
   if (hk) {
