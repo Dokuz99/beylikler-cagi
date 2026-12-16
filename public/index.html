@@ -110,6 +110,30 @@
     <p class="bos" id="haritaBilgi"></p>
     <div id="seyahatKutu"></div>
     <p class="hata" id="hataSeyahat"></p>
+
+    <!-- Yolculuk paneli: yalnızca seyahat sırasında görünür -->
+    <div id="yolPanel" hidden>
+      <h3>Yoldasın — <span id="yolBaslik"></span></h3>
+      <p class="bos" id="yolBilgi"></p>
+      <p class="hata" id="hataYol"></p>
+
+      <h4>Yoldakiler</h4>
+      <div id="yolYoldakiler"></div>
+
+      <h4>Yol Sohbeti</h4>
+      <p class="bos">Aynı güzergâhta olanlar burada konuşur. Gidiş ve dönüş aynı odadır.</p>
+      <div id="yolSohbet" class="kutu"></div>
+      <div class="satir">
+        <input id="yolMesaj" maxlength="300" placeholder="Mesaj yaz">
+        <button id="yolGonder">Gönder</button>
+      </div>
+
+      <h4>Haydutluk</h4>
+      <p class="bos">Yolda olduğun için aynı güzergâhtaki bir yolcuya saldırabilirsin.
+        Kazanırsan soyulandan pay alırsın; kaybedersen hiçbir şey alamazsın.</p>
+      <div id="yolHaydut"></div>
+      <p class="hata" id="hataHaydut"></p>
+    </div>
   </section>
 
   <section id="sayfaCadir" class="sayfa" hidden>
@@ -202,30 +226,6 @@
     <!-- Yetkisiz oyuncuya gösterilen uyarı -->
     <p class="hata" id="askerUyari" hidden></p>
     <p class="hata" id="hataMerkez"></p>
-  </section>
-
-  <section id="sayfaYol" class="sayfa" hidden>
-    <h2>Yoldasın — <span id="yolBaslik"></span></h2>
-    <p class="bos" id="yolBilgi"></p>
-    <p class="hata" id="hataYol"></p>
-
-    <h3>Yoldakiler</h3>
-    <div id="yolYoldakiler"></div>
-
-    <h3>Yol Sohbeti</h3>
-    <p class="bos">Aynı güzergâhta olanlar burada konuşur. Gidiş ve dönüş aynı odadır.</p>
-    <div id="yolSohbet" class="kutu"></div>
-    <div class="satir">
-      <input id="yolMesaj" maxlength="300" placeholder="Mesaj yaz">
-      <button id="yolGonder">Gönder</button>
-    </div>
-
-    <h3>Haydutluk</h3>
-    <p class="bos">Yolda olduğun için aynı güzergâhtaki bir yolcuya saldırabilirsin.
-      Kazanırsan soyulandan pay alırsın; kaybedersen hiçbir şey alamazsın.
-      Yolculuk bitince kendiliğinden hedef beyliğe varırsın.</p>
-    <div id="yolHaydut"></div>
-    <p class="hata" id="hataHaydut"></p>
   </section>
 
   <section id="sayfaDivan" class="sayfa" hidden>
@@ -463,7 +463,7 @@ function sayfaAc(ad) {
   $('#sayfa' + ad[0].toUpperCase() + ad.slice(1)).hidden = false;
   if (ad === 'karakter') karakterYukle();
   bildirimYukle();
-  if (ad === 'harita') haritaYukle();
+  if (ad === 'harita') { haritaYukle(); yolPaneliKur(); }
   if (ad === 'cadir') {
     envanterYukle();
     tarlaYukle();
@@ -1958,9 +1958,34 @@ async function divanListeKur(v) {
 // Yolda olan oyuncu bu sayfada bekler: yoldaşlar, sohbet ve haydutluk.
 let yolZaman = null;
 
+// Yolculuk panelini haritanin altina kurar.
+// Yalnizca seyahat surerken gorunur; yolculuk bitince kapanir.
+async function yolPaneliKur() {
+  const panel = $('#yolPanel');
+  if (!panel) return;
+  try {
+    const v = await api('/yol/sohbet');
+    if (!v || !v.yolda) {
+      panel.hidden = true;
+      yolKilidi = false;
+      if (yolZaman) { clearInterval(yolZaman); yolZaman = null; }
+      return;
+    }
+    panel.hidden = false;
+    yolKilidi = true;
+    await yolYukle();
+  } catch (e) {
+    panel.hidden = true;
+    const y = $('#hataYol');
+    if (y) y.textContent = e.message;
+  }
+}
+
 async function yolYukle() {
   const kutu = $('#yolSohbet');
   if (!kutu) return;
+  const panel = $('#yolPanel');
+  if (panel) panel.hidden = false;
   try {
     const v = await api('/yol/sohbet');
 
@@ -1973,6 +1998,7 @@ async function yolYukle() {
       $('#yolHaydut').innerHTML = '';
       if (yolZaman) { clearInterval(yolZaman); yolZaman = null; }
       yolKilidi = false;   // yolda değil: sekmeler serbest
+      if (panel) panel.hidden = true;
       return;
     }
 
