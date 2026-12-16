@@ -266,7 +266,8 @@ async function uret(pool, playerId, urunId, adet = 1) {
     // Temel süre iş günü cinsinden; her ek adet için ekDk dakika eklenir
     const temelMs = t.sure_gun * saat * 60 * 60 * 1000;
     const ekMs = (adet - 1) * ekDk * 60 * 1000;
-    const sureMs = adm && adm.admin ? 1000 : temelMs + ekMs;
+    const adminSn = sayi(duz(await ayar(c, 'admin_is_sn', 3))) || 3;
+    const sureMs = adm && adm.admin ? adminSn * 1000 : temelMs + ekMs;
     const bitis = new Date(Date.now() + sureMs);
     const toplamDk = Math.round((temelMs + ekMs) / 60000);
 

@@ -11,6 +11,11 @@ async function adminMi(c, playerId) {
 }
 // Süre hesabı: admin için 1 saniye, diğerleri için verilen saat
 async function sureHesapla(c, playerId, saat) {
+  // Admin tüm işleri 3 saniyede yapar (admin_is_sn)
+  if (await adminMi(c, playerId)) {
+    const sn = sayi(duz(await ayar(c, 'admin_is_sn', 3))) || 3;
+    return sn * 1000;
+  }
   return Number(saat) * 60 * 60 * 1000;
 }
 

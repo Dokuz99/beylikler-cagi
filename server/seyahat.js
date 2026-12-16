@@ -16,7 +16,7 @@ async function isGunuMs(c) {
 }
 // Yolculuk suresi: admin 3 saniye, normal oyuncu 1 is gunu.
 async function sureHesapla(c, playerId, saat) {
-  const ADMIN_MS = sayi(duz(await ayar(c, 'seyahat_admin_sn', 3))) * 1000;
+  const ADMIN_MS = (sayi(duz(await ayar(c, 'admin_is_sn', 3))) || 3) * 1000;
   if (playerId) {
     const { rows: [p] } = await c.query(
       `SELECT admin FROM players WHERE id=$1`, [playerId])

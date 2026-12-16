@@ -6,7 +6,11 @@ async function adminMi(c, playerId) {
   return !!(p && p.admin);
 }
 async function sureHesapla(c, playerId, saat) {
-  if (await adminMi(c, playerId)) return 1000;
+  // Admin tüm işleri 3 saniyede yapar (admin_is_sn)
+  if (await adminMi(c, playerId)) {
+    const sn = sayi(duz(await ayar(c, 'admin_is_sn', 3))) || 3;
+    return sn * 1000;
+  }
   return Number(saat) * 60 * 60 * 1000;
 }
 
