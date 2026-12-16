@@ -867,9 +867,11 @@ async function envanterYukle() {
        <div class="cubuk"><div style="width:${Math.min(100, d.doluluk)}%"></div></div>
        ${d.urunler.length
          ? '<table><tr><th>Depodaki ürün</th><th>Adet</th><th>Ağırlık</th><th></th></tr>' +
-           d.urunler.map(x => `<tr><td>${x.simge} ${x.ad}</td><td>${adetYazi(x.adet)}</td>
+           d.urunler.map(x => `<tr><td>${x.simge} ${x.ad}</td>
+             <td>${adetYazi(x.adet)} <span class="bos">stok</span></td>
              <td>${x.toplam_agirlik}</td>
-             <td><button data-depoal="${x.item_id}" data-adet="${x.adet}">Yanıma al</button></td></tr>`).join('') + '</table>'
+             <td><button data-depoal="${x.item_id}" data-adet="${x.adet}"
+                  data-ad="${(x.ad || '').replace(/"/g, '')}">Yanıma al</button></td></tr>`).join('') + '</table>'
          : '<p class="bos">Depo boş.</p>'}`
     : `<p class="bos">Çadırın henüz kurulu değil. Envanter listesinden
        "Çadırı kur" dersen ${d.kapasite} birimlik depo açılır.</p>`;
@@ -943,10 +945,14 @@ async function envanterYukle() {
   });
 
   // Yanıma al: adet pencerede secilir, depodaki miktar kadar
+  // Yanıma al: adet penceresi stok değeriyle hazır açılır
   b('[data-depoal]', async (ev) => {
     const itemId = ev.currentTarget.dataset.depoal;
+    // Stok: düğmenin taşıdığı adet; depodaki gerçek miktardır.
     const elinde = Math.max(1, Math.floor(Number(ev.currentTarget.dataset.adet) || 1));
-    const u = v.urunler.find(x => x.item_id === itemId) || { item_id: itemId, ad: itemId };
+    // Ürün bilgisi: depo listesinden, yoksa düğmedeki ad kullanılır.
+    const u = (d.urunler || []).find(x => x.item_id === itemId)
+      || { item_id: itemId, ad: ev.currentTarget.dataset.ad || itemId };
     const secilen = await islemPenceresi({
       tetik: ev.currentTarget, baslik: 'Yanıma al', urun: u, elinde });
     if (!secilen) return;
