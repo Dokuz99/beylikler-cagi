@@ -8,14 +8,21 @@ async function adminMi(c, playerId) {
   const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
   return !!(p && p.admin);
 }
-// Yolculuk süresi: admin 3 saniye, normal oyuncu 1 iş günü.
+// Yolculuk süresi: admin 3 saniye (seyahat_admin_sn), normal oyuncu 1 iş günü.
 // İş günü ayarı game_config'teki is_gunu_saat değeridir (1 iş günü = 1 saat).
 async function isGunuMs(c) {
   const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
   return Math.max(1, saat) * 60 * 60 * 1000;
 }
+// Yolculuk suresi: admin 3 saniye, normal oyuncu 1 is gunu.
 async function sureHesapla(c, playerId, saat) {
-
+  const ADMIN_MS = sayi(duz(await ayar(c, 'seyahat_admin_sn', 3))) * 1000;
+  if (playerId) {
+    const { rows: [p] } = await c.query(
+      `SELECT admin FROM players WHERE id=$1`, [playerId])
+      .catch(() => ({ rows: [null] }));
+    if (p && p.admin) return ADMIN_MS;
+  }
   return await isGunuMs(c);
 }
 
@@ -91,7 +98,9 @@ async function varis(pool, playerId) {
   return tx(pool, async c => {
     const p = await nerede(c, playerId);
     if (!p || !p.seyahat_bitis) throw new Error('Yolculuk bulunamadı');
-    if (new Date(p.seyahat_bitis) > new Date()) throw new Error('Yolculuk henüz bitmedi');
+    // Admin yolda beklemez; 3 saniyesi dolmadan da varış yapabilir.
+    if (!(await adminMi(c, playerId)) && new Date(p.seyahat_bitis) > new Date())
+      throw new Error('Yolculuk henüz bitmedi');
 
     const hedef = p.seyahat_hedef;
     if (!hedef) throw new Error('Hedef bulunamadı');
