@@ -256,6 +256,18 @@
       <div id="divanYonetim"></div>
     </div>
 
+    <h3>Kadılık — Divan-ı Hukuk</h3>
+    <p class="bos">Davalar ve sonuçları herkese açıktır. Şikâyet açmak için
+      bir oyuncu seçip konuyu yaz.</p>
+    <div class="satir">
+      <select id="davaSanik"></select>
+      <input id="davaKonu" maxlength="120" placeholder="Konu (kısa)" style="width:200px">
+      <input id="davaAciklama" maxlength="500" placeholder="Açıklama" style="width:240px">
+      <button id="davaAc">Şikâyet et</button>
+    </div>
+    <p class="hata" id="hataDava"></p>
+    <div id="davaListe"></div>
+
     <h3>Seçim</h3>
     <div id="secimOzet"></div>
     <h4>Aday grubu kur</h4>
@@ -1839,6 +1851,90 @@ async function divanSayfaAc(v) {
 
   gorevPanelKur(v);
   await onayYukle();
+  await davaYukle();
+}
+
+// --- KADILIK ----------------------------------------------------------------
+// Davalar ve sonuclari HERKESE acik. Karar verme yalnizca kadiya.
+async function davaYukle() {
+  const kutu = $('#davaListe');
+  if (!kutu) return;
+  try {
+    const v = await api('/dava');
+
+    // Sanik listesi: kendi beyliğindeki oyuncular (kendisi haric)
+    const sec = $('#davaSanik');
+    if (sec) {
+      const onceki = sec.value;
+      const { player } = await api('/ben').catch(() => ({ player: null }));
+      const bv = await api('/beylik2').catch(() => null);
+      const oyuncular = (bv && bv.oyuncular) || [];
+      sec.innerHTML = '<option value="">— şikâyet edilecek kişi —</option>'
+        + oyuncular.filter(o => !player || o.username !== player.username)
+            .map(o => `<option value="${o.id}">${o.username}</option>`).join('');
+      if (onceki) sec.value = onceki;
+    }
+
+    kutu.innerHTML = (v.davalar || []).length
+      ? '<table><tr><th>Konu</th><th>Şikâyetçi</th><th>Sanık</th>'
+        + '<th>Durum</th><th>Karar</th><th></th></tr>'
+        + v.davalar.map(d => {
+            const durum = d.durum === 'bekliyor' ? 'bekliyor'
+              : (d.durum === 'karar' ? 'karara bağlandı' : 'kapandı');
+            const ceza = d.ceza_tur === 'zindan'
+              ? `${Number(d.ceza_deger)} gün zindan`
+              : d.ceza_tur === 'akce' ? `${Number(d.ceza_deger)} akçe ceza`
+              : d.ceza_tur === 'beraat' ? 'beraat' : '';
+            const karar = [ceza, d.karar].filter(Boolean).join(' · ') || '—';
+            const kadıKolu = d.kararVerebilir
+              ? `<select id="cz-${d.id}">
+                   <option value="beraat">Beraat</option>
+                   <option value="zindan">Zindan (gün)</option>
+                   <option value="akce">Akçe ceza</option>
+                 </select>
+                 <input id="cd-${d.id}" type="number" min="1" value="1" class="adetKutu">
+                 <input id="cm-${d.id}" maxlength="500" placeholder="Karar metni" style="width:150px">
+                 <button data-karar="${d.id}">Karar ver</button>`
+              : '<span class="bos">—</span>';
+            return `<tr>
+              <td>${d.konu}</td><td>${d.sikayetci_ad}</td><td>${d.sanik_ad}</td>
+              <td>${durum}</td><td class="bos">${karar}</td>
+              <td>${kadıKolu}</td></tr>`;
+          }).join('') + '</table>'
+      : '<p class="bos">Henüz dava yok.</p>';
+
+    // Şikâyet açma
+    const acBtn = $('#davaAc');
+    if (acBtn) acBtn.onclick = async () => {
+      const hata = $('#hataDava');
+      const sanik = Number($('#davaSanik') ? $('#davaSanik').value : 0);
+      try {
+        const o = await api('/dava/ac', { method: 'POST', body: JSON.stringify({
+          sanik, konu: $('#davaKonu').value, aciklama: $('#davaAciklama').value }) });
+        hata.textContent = `Şikâyet açıldı: ${o.sanik} · ${o.konu}`;
+        if ($('#davaKonu')) $('#davaKonu').value = '';
+        if ($('#davaAciklama')) $('#davaAciklama').value = '';
+        await davaYukle();
+      } catch (e) { hata.textContent = e.message; }
+    };
+
+    // Kadı kararı: ANINDA uygulanır
+    $$('[data-karar]').forEach(b => b.onclick = async () => {
+      const id = b.dataset.karar;
+      const hata = $('#hataDava');
+      try {
+        const tur = $(`#cz-${id}`).value;
+        const deger = Number($(`#cd-${id}`).value);
+        const karar = $(`#cm-${id}`).value;
+        const o = await api('/dava/karar', { method: 'POST', body: JSON.stringify({
+          davaId: Number(id), cezaTur: tur, cezaDeger: deger, karar }) });
+        hata.textContent = `Karar uygulandı: ${o.ozet}`;
+        await davaYukle();
+      } catch (e) { hata.textContent = e.message; }
+    });
+  } catch (e) {
+    kutu.innerHTML = '<p class="bos">Dava listesi alınamadı.</p>';
+  }
 }
 
 function gorevPanelKur(v) {

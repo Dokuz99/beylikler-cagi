@@ -25,6 +25,7 @@ const secim = require('./secim');
 const otomatik = require('./otomatik');
 const admin = require('./admin');
 const onay = require('./onay');
+const hukuk = require('./hukuk');
 const meslek = require('./meslek');
 const giysi = require('./giysi');
 
@@ -261,6 +262,19 @@ app.post('/api/onay/mesaj', wrap(async r =>
     (r.body && r.body.not) || '')));
 // Beyin divan yönetimi: görev atama, kaldırma ve divan listesi (yalnızca bey)
 app.get('/api/divan', wrap(async r => onay.divanListesi(pool, uid(r))));
+
+// --- KADILIK: davalar, cezalar ve zindan ------------------------------------
+// Davalari ve sonuclarini HERKES gorebilir.
+app.get('/api/dava', wrap(async r => hukuk.liste(pool, uid(r))));
+// Sikayet: bir oyuncu digerinden davaci olur (sohbetten ya da panelden)
+app.post('/api/dava/ac', wrap(async r =>
+  hukuk.sikayet(pool, uid(r), Number(r.body && r.body.sanik),
+    (r.body && r.body.konu) || '', (r.body && r.body.aciklama) || '')));
+// Karar: yalnizca kadi verir; ANINDA uygulanir
+app.post('/api/dava/karar', wrap(async r =>
+  hukuk.karar(pool, uid(r), Number(r.body && r.body.davaId),
+    (r.body && r.body.cezaTur) || '', r.body && r.body.cezaDeger,
+    (r.body && r.body.karar) || '')));
 app.post('/api/divan/gorev', wrap(async r =>
   onay.gorevAta(pool, uid(r), Number(r.body && r.body.hedef),
     (r.body && r.body.gorev) || '')));
