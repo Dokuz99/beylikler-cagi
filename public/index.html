@@ -345,9 +345,7 @@
     <h3>Ürün kataloğu ve hediye</h3>
     <p class="bos" id="adminKatalogOzet"></p>
     <div class="satir">
-      <button id="adminHediye">Bana her üründen 10 ver</button>
-      <input id="adminHediyeAdet" type="number" min="1" max="999" value="10"
-             class="adetKutu" placeholder="Adet">
+      <button id="adminHediye">Hediye gönder</button>
       <select id="adminHedefOyuncu"></select>
       <button id="adminEnvanterSifirla" class="sil">Seçili oyuncunun envanterini boşalt</button>
     </div>
@@ -2054,6 +2052,53 @@ async function kadiSayfaAc() {
 
 // --- KADILIK ----------------------------------------------------------------
 // Davalar ve sonuclari HERKESE acik. Karar verme yalnizca kadiya.
+// Hediye penceresi: admin oyuncuyu, ürünü ve adedi buradan seçer.
+// Ürün listesi katalogdan gelir; "tüm ürünler" seçilirse her üründen verilir.
+function hediyePenceresi(v) {
+  return new Promise((cozum) => {
+    const eski = document.querySelector('.hediyePencere');
+    if (eski) eski.remove();
+    const oyuncular = v.oyuncular || [];
+    const urunler = v.urunler || [];
+    const kutu = document.createElement('div');
+    kutu.className = 'hediyePencere';
+    kutu.innerHTML = `<div class="hediyeIcerik">
+      <b>Hediye gönder</b>
+      <label>Oyuncu
+        <select id="hdOyuncu">
+          ${oyuncular.map(o => `<option value="${o.id}">${o.username}</option>`).join('')
+            || '<option value="">oyuncu yok</option>'}
+        </select>
+      </label>
+      <label>Ürün
+        <select id="hdUrun">
+          <option value="">— tüm ürünler —</option>
+          ${urunler.map(u => `<option value="${u.id}">${u.simge || ''} ${u.ad}</option>`).join('')}
+        </select>
+      </label>
+      <label>Adet
+        <input id="hdAdet" type="number" min="1" max="9999" value="1">
+      </label>
+      <p class="bos">Ürün seçmezsen katalogdaki her üründen bu adet kadar gönderilir.</p>
+      <div class="hediyeDugmeler">
+        <button id="hdGonder">Gönder</button>
+        <button id="hdVazgec" class="sil">Vazgeç</button>
+      </div>
+    </div>`;
+    document.body.appendChild(kutu);
+
+    const kapat = (deger) => { kutu.remove(); cozum(deger); };
+    kutu.querySelector('#hdVazgec').onclick = () => kapat(null);
+    kutu.querySelector('#hdGonder').onclick = () => {
+      kapat({
+        hedef: Number(kutu.querySelector('#hdOyuncu').value),
+        urunId: kutu.querySelector('#hdUrun').value || null,
+        adet: Number(kutu.querySelector('#hdAdet').value) || 1
+      });
+    };
+  });
+}
+
 // Kişi menüsü: sohbette bir kullanıcı adına tıklayınca açılır.
 // Seçenekler: arkadaş ekle, kadıya şikâyet et.
 function kisiMenusu(hedefId, ad, mesajId) {
@@ -2854,15 +2899,19 @@ async function adminYukle() {
       : '<p class="bos">Oyuncu envanteri bulunamadı.</p>';
   }
 
+  // Hediye: hedef oyuncu, ürün ve adet kendi penceresinde seçilir.
   const hb = $('#adminHediye');
   if (hb) hb.onclick = async () => {
+    const secilen = await hediyePenceresi(v);
+    if (!secilen) return;
     const hata = $('#hataHediye');
     try {
-      const adet = Number($('#adminHediyeAdet') ? $('#adminHediyeAdet').value : 10);
       const o = await api('/admin/hediye', { method: 'POST',
-        body: JSON.stringify({ adet }) });
-      hata.textContent = `${o.verilen}/${o.toplam} üründen ${o.adet} ar adet verildi`
-        + (o.atlanan && o.atlanan.length ? ` · atlanan: ${o.atlanan.join(', ')}` : '');
+        body: JSON.stringify({ hedef: secilen.hedef, urunId: secilen.urunId,
+          adet: secilen.adet }) });
+      hata.textContent = o.urun
+        ? `${o.oyuncu} oyuncusuna ${o.adet} adet ${o.urun} gönderildi.`
+        : `${o.oyuncu} oyuncusuna ${o.verilen} üründen ${o.adet} adet gönderildi.`;
       await adminYukle();
     } catch (e) { hata.textContent = e.message; }
   };

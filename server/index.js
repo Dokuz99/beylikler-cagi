@@ -334,8 +334,12 @@ app.get('/api/admin/fiyat', wrap(async r => admin.fiyatListe(pool, uid(r))));
 app.post('/api/admin/fiyat/kaydet', wrap(async r =>
   admin.fiyatKaydet(pool, uid(r), String((r.body && r.body.itemId) || ''),
     r.body && r.body.minFiyat, r.body && r.body.maxFiyat)));
-// Yöneticiye katalogdaki her üründen hediye
-app.post('/api/admin/hediye', wrap(async r => admin.hediyeVer(pool, uid(r))));
+// Hediye: hedef oyuncu, ürün ve adet admin panelinden seçilir
+app.post('/api/admin/hediye', wrap(async r =>
+  admin.hediyeVer(pool, uid(r),
+    Number(r.body && r.body.hedef),
+    (r.body && r.body.urunId) || null,
+    Number(r.body && r.body.adet) || 1)));
 // Bir oyuncunun envanterini boşalt (yönetici testi)
 app.post('/api/admin/envanter-sifirla', wrap(async r =>
   admin.envanterSifirla(pool, uid(r), Number(r.body && r.body.hedef))));

@@ -262,39 +262,46 @@ async function gorevVer(pool, playerId, hedefId, gorev) {
 }
 
 // Oyun ayarı değiştir
-// Yoneticiye oyundaki TUM urunlerden 10 ar adet ver.
-// Yalnizca admin cagirabilir; ayarlardan adet degistirilebilir.
-async function hediyeVer(pool, playerId) {
+// Hediye: URUN ve ADET admin tarafından seçilir.
+// hedefId verilmezse admin kendine alır; urunId verilmezse tüm katalog.
+async function hediyeVer(pool, playerId, hedefId, urunId, adet) {
   return tx(pool, async c => {
     await kontrol(c, playerId);
-    const adet = sayi(duz(await ayar(c, 'admin_hediye_adet', 10)));
+    const hedef = Number(hedefId) || Number(playerId);
+    const n = Math.max(1, Math.min(9999, sayi(adet) || 1));
+    const tek = urunId ? String(urunId) : null;
 
-    // Katalogdaki her urun
-    const { rows: urunler } = await c.query(`SELECT id, ad FROM items ORDER BY id`);
-    if (!urunler.length) throw new Error('Urun katalogu bos');
+    const { rows: [h] } = await c.query(
+      `SELECT username FROM players WHERE id=$1`, [hedef]);
+    if (!h) throw new Error('Hedef oyuncu bulunamadı');
 
-    const { rows: [p] } = await c.query(
-      `SELECT username FROM players WHERE id=$1`, [playerId]);
+    // Ürün listesi: tek ürün seçildiyse yalnızca o, yoksa tüm katalog
+    const { rows: urunler } = tek
+      ? await c.query(`SELECT id, ad FROM items WHERE id=$1`, [tek])
+      : await c.query(`SELECT id, ad FROM items ORDER BY kategori, ad`);
+    if (!urunler.length) throw new Error('Ürün bulunamadı: ' + (tek || 'katalog boş'));
 
-    // Envanter sinirini gecici olarak yok say: hediye her urunu kapsar
-    let verilen = 0, atlanan = [];
+    let verilen = 0, toplamAdet = 0, atlanan = [];
     for (const u of urunler) {
       try {
         await c.query(
           `INSERT INTO inventory (player_id, item_id, qty) VALUES ($1,$2,$3)
            ON CONFLICT (player_id, item_id)
            DO UPDATE SET qty = inventory.qty + EXCLUDED.qty`,
-          [playerId, u.id, adet]);
-        verilen++;
+          [hedef, u.id, n]);
+        verilen++; toplamAdet += n;
       } catch (e) { atlanan.push(u.id); }
     }
 
-    await kaydet(c, playerId, 'hediye', { adet, verilen, atlanan });
-    await bildirim.ekle(c, { playerId, tur: 'islem',
+    await kaydet(c, playerId, 'hediye', { hedef, urun: tek, adet: n, verilen, atlanan });
+    await bildirim.ekle(c, { playerId: hedef, tur: 'islem',
       baslik: 'Yönetici hediyesi',
-      mesaj: `Katalogdaki ${verilen} üründen ${adet} ar adet envanterine eklendi` });
+      mesaj: tek
+        ? `Yönetici sana ${n} adet ${urunler[0].ad} gönderdi`
+        : `Yönetici katalogdaki ${verilen} üründen ${n} adet gönderdi` });
 
-    return { adet, verilen, toplam: urunler.length, atlanan, oyuncu: p ? p.username : '' };
+    return { adet: n, verilen, toplamAdet, toplam: urunler.length,
+      atlanan, oyuncu: h.username, urun: tek ? urunler[0].ad : null };
   });
 }
 
