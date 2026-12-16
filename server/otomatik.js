@@ -269,6 +269,64 @@ async function ilanBitir(c, cal) {
   return `ilan ${i.id} → ${i.ucret} akçe`;
 }
 
+// Yolculuğu bitmiş oyuncuları hedef beyliğe geçir.
+// Oyuncu "Varış" düğmesine basmasa da konum değişir; han ücreti burada kesilir.
+async function seyahatBitir(pool) {
+  const c = await pool.connect();
+  const rapor = [];
+  try {
+    const { rows: yolcular } = await c.query(
+      `SELECT p.id, p.username, p.seyahat_hedef, p.akce, p.bulundugu_beylik,
+              b.ad AS hedef_ad
+         FROM players p JOIN beyliks b ON b.id = p.seyahat_hedef
+        WHERE p.seyahat_bitis IS NOT NULL AND p.seyahat_bitis <= now()
+        LIMIT 50`);
+    for (const y of yolcular) {
+      const hedef = Number(y.seyahat_hedef);
+      try {
+        if (Number(y.bulundugu_beylik) === hedef) {
+          await c.query(
+            `UPDATE players SET seyahat_bitis=NULL, seyahat_hedef=NULL,
+                    busy_until=NULL, busy_reason=NULL WHERE id=$1`, [y.id]);
+          continue;
+        }
+
+        await c.query('BEGIN');
+        // Kendi konutu varsa ucret yok; yoksa han ucreti kesilir
+        const konut = await c.query(
+          `SELECT 1 FROM konutlar WHERE player_id=$1 AND beylik_id=$2`, [y.id, hedef])
+          .catch(() => ({ rowCount: 0 }));
+        let ucret = 0;
+        if (!konut.rowCount) {
+          ucret = sayi(duz(await ayar(c, 'han_ucret', 2)));
+          if (ucret > 0) {
+            if (Number(y.akce) < ucret) ucret = 0;   // akce yetmezse ucret alinmaz
+            else await c.query(`UPDATE players SET akce = akce - $1 WHERE id=$2`, [ucret, y.id]);
+          }
+          await c.query(
+            `INSERT INTO konaklamalar (player_id, beylik_id, ucret) VALUES ($1,$2,$3)`,
+            [y.id, hedef, ucret]).catch(() => {});
+        }
+
+        await c.query(
+          `UPDATE players SET bulundugu_beylik=$2, seyahat_bitis=NULL, seyahat_hedef=NULL,
+                  busy_until=NULL, busy_reason=NULL
+            WHERE id=$1`, [y.id, hedef]);
+        await c.query('COMMIT');
+
+        await bildirim.ekle(c, { playerId: y.id, tur: 'islem',
+          baslik: 'Yolculuk tamamlandı',
+          mesaj: `${y.hedef_ad} beyliğine vardın${ucret ? ` · han ücreti ${ucret} akçe` : ''}` });
+        rapor.push({ oyuncu: y.username, hedef: y.hedef_ad, ucret });
+      } catch (e) {
+        await c.query('ROLLBACK').catch(() => {});
+        console.error('Otomatik varış hatası (player ' + y.id + '):', e.message);
+      }
+    }
+    return { islenen: rapor.length, rapor };
+  } finally { c.release(); }
+}
+
 // --- DÖNGÜ: süresi dolmuş her işi işle --------------------------------------
 async function calistir(pool) {
   const c = await pool.connect();
@@ -309,6 +367,9 @@ function baslat(pool) {
       const r = await calistir(pool);
       if (r.islenen)
         console.log('Otomatik teslim: ' + r.rapor.map(x => `${x.tip} (${x.sonuc})`).join(' | '));
+      const s = await seyahatBitir(pool);
+      if (s.islenen)
+        console.log('Otomatik varış: ' + s.rapor.map(x => `${x.oyuncu} → ${x.hedef}`).join(' | '));
     } catch (e) {
       console.error('Otomatik teslim hatası:', e.message);
     } finally { calisiyor = false; }
@@ -318,4 +379,4 @@ function baslat(pool) {
   console.log('Otomatik teslim döngüsü kuruldu (3 saniyede bir).');
 }
 
-module.exports = { baslat, calistir };
+module.exports = { baslat, calistir, seyahatBitir };
