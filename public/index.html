@@ -460,7 +460,10 @@ function sayfaAc(ad) {
       b.disabled = false;
     }
   });
-  $('#sayfa' + ad[0].toUpperCase() + ad.slice(1)).hidden = false;
+  // Sayfa kutusu yoksa (ör. 'yol') geçiş yapılmaz; harita üstünde kalınır.
+  const sayfaKutu = $('#sayfa' + ad[0].toUpperCase() + ad.slice(1));
+  if (sayfaKutu) sayfaKutu.hidden = false;
+  else if (ad !== 'yol') return;
   if (ad === 'karakter') karakterYukle();
   bildirimYukle();
   if (ad === 'harita') { haritaYukle(); yolPaneliKur(); }
