@@ -444,17 +444,16 @@ async function uygula(c, beylikId, islem, veri) {
     if (varMi && Number(varMi.sur) > 0)
       throw new Error('Bu beyliğin suru zaten var.');
 
-    // Taş beylik deposundan düşülür
+    // Taş beylik deposundan düşülür.
+    // beylikDus kullanılır: sıfır koruması ve "bu kadar yok" denetimi onda.
+    // Doğrudan UPDATE, yarış durumunda qty'yi sıfırın altına indirebiliyordu.
     const { rows: [stok] } = await c.query(
-      `SELECT qty FROM beylik_envanter WHERE beylik_id=$1 AND item_id='tas' FOR UPDATE`,
+      `SELECT qty FROM beylik_envanter WHERE beylik_id=$1 AND item_id='tas'`,
       [beylikId]);
     if (!stok || Number(stok.qty) < TAS_GEREK)
       throw new Error(`Beylik deposunda ${stok ? stok.qty : 0} taş var, `
         + `sur için ${TAS_GEREK} taş gerekiyor.`);
-
-    await c.query(
-      `UPDATE beylik_envanter SET qty = qty - $2 WHERE beylik_id=$1 AND item_id='tas'`,
-      [beylikId, TAS_GEREK]);
+    await inv.beylikDus(c, beylikId, 'tas', TAS_GEREK);
 
     // Savunmayı artır
     await c.query(
