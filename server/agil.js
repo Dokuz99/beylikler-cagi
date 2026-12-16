@@ -261,20 +261,31 @@ async function hayvanAl(pool, playerId, tur) {
     if (tur !== 'tavuk' && a.hayvan_turu === 'tavuk')
       throw new Error(`Bu yer kümes; kümese yalnızca tavuk alınır. ${TURLER[tur].ad} için ağıl gerekir.`);
 
-    // TEK ÇEŞİT KURALI: ağılda yalnızca ilk alınan hayvan çeşidi beslenir
-    const tekCesit = duz(await ayar(c, 'tek_hayvan_cesidi', 'true')) === 'true';
-    if (tekCesit && a.hayvan_turu && a.hayvan_turu !== tur)
-      throw new Error(`Bu ${yerAd(a.hayvan_turu)}de yalnızca ${TURLER[a.hayvan_turu].ad.toLowerCase()} beslenir. `
-        + 'Tek çeşit kuralı var; önce mevcut hayvanları kesmen gerekir.');
-    // Yerin türü: ağılda hiç hayvan yoksa bu alımla belirlenir.
-    // Tek çeşit kuralı kapalı olsa bile tür yazılır; yer adı buna bağlı.
-    {
-      const { rows: [varMi] } = await c.query(
-        `SELECT COUNT(*) AS n FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE`, [a.id]);
-      if (Number(varMi.n) === 0 || !a.hayvan_turu) {
-        await c.query(`UPDATE agillar SET hayvan_turu=$2 WHERE id=$1`, [a.id, tur]);
-        a.hayvan_turu = tur;
-      }
+    // TEK ÇEŞİT KURALI: ağıla hangi hayvan alındıysa, HEPSİ KESİLENE KADAR
+    // o çeşit alınır. Kural ayarına bağlı DEĞİLDİR ve kapatılamaz.
+    // Yerin türü, ağılda sağ bir hayvan kaldığı sürece değişmez.
+    const { rows: [canli] } = await c.query(
+      `SELECT COUNT(*) AS n FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE`, [a.id]);
+    const yerTur = a.hayvan_turu
+      || (Number(canli.n) > 0
+        ? (await c.query(
+            `SELECT tur FROM hayvanlar WHERE agil_id=$1 AND kesildi=FALSE
+              ORDER BY id LIMIT 1`, [a.id])).rows[0].tur
+        : null);
+
+    if (yerTur && yerTur !== tur) {
+      const kalan = Number(canli.n);
+      throw new Error(`Bu ${yerAd(yerTur)}de yalnızca ${TURLER[yerTur].ad.toLowerCase()} beslenir. `
+        + (kalan > 0
+          ? `Ağılda ${kalan} adet sağ ${TURLER[yerTur].ad.toLowerCase()} var; `
+            + 'çeşidi değiştirmek için önce hepsini kesmelisin.'
+          : 'Çeşit değiştirmek için ağılı yıkıp yeniden kurmalısın.'));
+    }
+
+    // Tür yalnızca ağıl tamamen boşken belirlenir.
+    if (!yerTur) {
+      await c.query(`UPDATE agillar SET hayvan_turu=$2 WHERE id=$1`, [a.id, tur]);
+      a.hayvan_turu = tur;
     }
 
     const kapasite = sayi(duz(await ayar(c, TURLER[tur].kapasiteAnahtar, TURLER[tur].yedek)));
