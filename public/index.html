@@ -2003,23 +2003,33 @@ function konumDenetimiBaslat() {
   konumZaman = setInterval(async () => {
     try {
       if (!jeton()) return;
-      const v = await api('/yol/sohbet');
-      const suan = v && v.yolda ? 'yolda' : 'yerinde';
+      // Konumu dogrudan karakter verisinden oku: yolda olma sartina bagli degil.
+      const v = await api('/karakter');
+      const simdi = v && v.karakter ? (v.karakter.bulundugu || v.karakter.beylik) : null;
+      const mesgul = v && v.karakter ? v.karakter.mesgul : null;
 
-      // Yoldan yerine donus: varis gerceklesti
-      if (sonKonum === 'yolda' && suan === 'yerinde') {
-        yolKilidi = false;
-        const panel = $('#yolPanel');
-        if (panel) panel.hidden = true;
-        if (yolZaman) { clearInterval(yolZaman); yolZaman = null; }
-        // Konum yazilari ve harita tazelenir
+      // Konum degistiyse ekran tazelenir
+      if (sonKonum !== null && simdi && simdi !== sonKonum) {
         await karakterYukle().catch(() => {});
         await haritaYukle().catch(() => {});
         bildirimYukle().catch(() => {});
       }
-      sonKonum = suan;
+
+      // Mesgul degilse ve seyahat paneli aciksa kapat; kilit kalksin
+      if (!mesgul) {
+        const panel = $('#yolPanel');
+        if (panel && !panel.hidden) panel.hidden = true;
+        if (yolKilidi) {
+          yolKilidi = false;
+          const aktif = document.querySelector('#sekmeler button.aktif');
+          if (aktif) sayfaAc(aktif.dataset.sayfa);
+        }
+        if (yolZaman) { clearInterval(yolZaman); yolZaman = null; }
+      }
+
+      if (simdi) sonKonum = simdi;
     } catch (e) { /* sessiz: denetim hata verse de oyun akmali */ }
-  }, 4000);
+  }, 3000);
 }
 
 // --- SEYAHAT SAYFASI --------------------------------------------------------
