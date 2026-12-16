@@ -62,6 +62,25 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
       }
     }
 
+    // HASAT OLGUNLUK: tarla henuz buyume asamasindaysa hasat ilani acilamaz.
+    // Ekim ilani bu sarta takilmaz; yalnizca hasat icin gecerli.
+    if (tip === 'tarla' && isTuru === 'hasat') {
+      const { rows: [t] } = await c.query(
+        `SELECT id, asama, olgun_beklenen FROM tarlalar
+          WHERE id=$1 AND player_id=$2`, [Number(body.tarlaId), playerId]);
+      if (!t) throw new Error('Tarla bulunamadı');
+      if (t.asama === 'ekili' && t.olgun_beklenen
+          && new Date(t.olgun_beklenen) > new Date()) {
+        const kalanMs = new Date(t.olgun_beklenen) - new Date();
+        const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1))) || 1;
+        const kalanGun = Math.max(0, Math.ceil(kalanMs / (saat * 3600 * 1000)));
+        const m = `Tarla büyüme aşamasında; ${kalanGun} iş günü sonra hasat ilanı açılabilir. `
+          + 'Ürün 6 günü doldurduğunda hasat edilebilir.';
+        await notlar.not(c, playerId, 'tarla', m);
+        throw new Error(m);
+      }
+    }
+
     let yerId, kilitli;
     if (tip === 'tarla') {
       const { rows: [t] } = await c.query(

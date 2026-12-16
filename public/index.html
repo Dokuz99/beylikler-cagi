@@ -1511,19 +1511,25 @@ async function tarlaYukle() {
         }
         // İşçi ilanı: ekim ve hasat için ayrı ayrı, en fazla 50 akçe
         // İşlem kutusunda ne seçilirse o iş yapılır: ekim ya da hasat
+        // HASAT: ürün 6 günü doldurmadan hasat ilanı açılamaz.
         const ekiliMi = t.asama === 'ekili' || t.asama === 'olgun';
-        const varsayilan = ekiliMi ? 'hasat' : 'ekim';
+        const buyumeDe = t.asama === 'ekili' && Number(t.kalanGun || 0) > 0;
+        const olgunMu = t.asama === 'olgun' || (t.asama === 'ekili' && !buyumeDe);
+        const isSecenek = buyumeDe
+          ? '<option value="hasat" disabled>Hasat (büyüme aşamasında)</option>'
+          : (ekiliMi
+            ? '<option value="hasat">Hasat</option>'
+            : '<option value="ekim">Ekim</option><option value="hasat">Hasat</option>');
         const ilanKutu = `<select id="ilantis-${t.id}" class="adetKutu">
-            ${ekiliMi
-              ? '<option value="hasat">Hasat</option>'
-              : '<option value="ekim">Ekim</option><option value="hasat">Hasat</option>'}
+            ${isSecenek}
           </select>
           <input type="number" min="1" max="${v.isciUcretUst || 50}"
             value="30" id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
-          <button data-tilan="${t.id}">İşçi ilanı aç</button>`;
+          <button data-tilan="${t.id}"${buyumeDe ? ' disabled' : ''}
+            title="${buyumeDe ? `Tarla büyüme aşamasında; ${t.kalanGun} iş günü sonra hasat ilanı açılabilir` : ''}">İşçi ilanı aç</button>`;
         return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
           <td>${t.bilgi ? t.bilgi.simge + ' ' + t.bilgi.ad : '—'}</td>
-          <td>${asamaAd[t.asama] || t.asama}</td>
+          <td>${asamaAd[t.asama] || t.asama}${buyumeDe ? ' <span class="bos">(büyüyor)</span>' : ''}</td>
           <td>${t.kalanGun} iş günü</td>
           <td class="islemHucresi">${islem}${ilanKutu}</td></tr>`;
       }).join('') + '</table>' : '<p class="bos">Henüz tarlan yok.</p>'}`;
