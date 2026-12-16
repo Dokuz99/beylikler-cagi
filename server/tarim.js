@@ -57,7 +57,7 @@ async function ayarlar(c) {
     limit: sayi(duz(await ayar(c, 'tarla_limit', 2))),
     ekme: sayi(duz(await ayar(c, 'ekme_gun', 1))),
     bicme: sayi(duz(await ayar(c, 'bicme_gun', 1))),
-    saat: sayi(duz(await ayar(c, 'is_gunu_saat', 1)))
+    saat: sayi(duz(await ayar(c, 'is_gunu_saat', 6)))
   };
 }
 

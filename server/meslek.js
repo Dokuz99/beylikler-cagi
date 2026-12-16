@@ -260,7 +260,7 @@ async function uret(pool, playerId, urunId, adet = 1) {
       await malzemeDus(c, playerId, malz, Number(gerek) * adet);
     }
 
-    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
+    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 6)));
     const ekDk = sayi(duz(await ayar(c, 'uretim_ek_dk', 10)));
     const { rows: [adm] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
     // Temel süre iş günü cinsinden; her ek adet için ekDk dakika eklenir

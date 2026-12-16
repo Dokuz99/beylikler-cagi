@@ -11,7 +11,7 @@ async function adminMi(c, playerId) {
 // Yolculuk süresi: admin 3 saniye (seyahat_admin_sn), normal oyuncu 1 iş günü.
 // İş günü ayarı game_config'teki is_gunu_saat değeridir (1 iş günü = 1 saat).
 async function isGunuMs(c) {
-  const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
+  const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 6)));
   return Math.max(1, saat) * 60 * 60 * 1000;
 }
 // Yolculuk suresi: admin 3 saniye, normal oyuncu 1 is gunu.

@@ -76,7 +76,7 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
       if (t.asama === 'ekili' && t.olgun_beklenen
           && new Date(t.olgun_beklenen) > new Date()) {
         const kalanMs = new Date(t.olgun_beklenen) - new Date();
-        const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1))) || 1;
+        const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 6))) || 1;
         const kalanGun = Math.max(0, Math.ceil(kalanMs / (saat * 3600 * 1000)));
         const m = `Tarla büyüme aşamasında; ${kalanGun} iş günü sonra hasat ilanı açılabilir. `
           + 'Ürün 6 günü doldurduğunda hasat edilebilir.';
@@ -138,7 +138,7 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
 
     // Malzeme kontrolü yapılmaz: ilan verenin çadırında ürün olmasa da iş kabul edilir.
 
-    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
+    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 6)));
     const bitis = new Date(Date.now() + await sureHesapla(c, playerId, saat));
 
     // Çalışma kaydında urun_id zorunludur: hedef ürün (tarla) ya da hayvan (ağıl)
@@ -173,8 +173,11 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
       `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)
        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, bitis`,
       [playerId, i.id, i.tip, urunId, aracId, i.ucret, bitis]);
-    // Sur ilanı çok kişilik: dolunca kapanır, sur bitene kadar açık kalır.
+    // Sur ilanı çok kişilik: 'dolu' GİRİŞTE artırılır (kaç kişi girdi),
+    // tamamlanma sayacı ise bitişte ayrıca tutulur. İlan burada kapanmaz;
+    // 10 işçi girince kapanır, sur bitince ayrıca kapatılır.
     if (String(i.is_turu || '') === 'sur' || String(i.tip) === 'sur') {
+      // Sur ilanında 'dolu' = kaç işçi girdi. Kontenjan dolunca ilan kapanır.
       await c.query(
         `UPDATE ilanlar SET dolu = dolu + 1,
                 aktif = (dolu + 1 < kontenjan) WHERE id=$1`, [i.id]);

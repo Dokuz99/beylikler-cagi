@@ -213,7 +213,7 @@ async function basla(pool, playerId, tip, urunId) {
     }
 
     const gun = sayi(duz(await ayar(c, 'is_sure_gun', 1)));
-    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
+    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 6)));
     const bitis = new Date(Date.now() + await sureHesapla(c, playerId, gun * saat));
 
     // urun_id items tablosuna bağlıdır. Katalogda yoksa kayıt patlar;

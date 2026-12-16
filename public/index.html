@@ -325,10 +325,25 @@
   </section>
 
   <section id="sayfaAdmin" class="sayfa" hidden>
-    <h2>Admin Paneli</h2>
+    <h2>⚙️ Admin Paneli</h2>
+    <p class="bos">Bütün oyun buradan yönetilir. Bölümler açılır panellerdir;
+      başlığa tıklayınca açılır. Bir değeri değiştirip <strong>Kaydet</strong>'e
+      bastığında anında geçerli olur.</p>
     <div id="adminOzet"></div>
 
-    <h3>Duyuru gönder</h3>
+    <details open id="adBolumGenel">
+      <summary>🎛️ Genel ayarlar · oyun günü ve temel değerler</summary>
+      <p class="bos">Oyun günü kaç gerçek saat sürer, envanter sınırı, başlangıç akçesi
+        gibi temel değerler. <strong>Oyun günü</strong> satırı bütün iş sürelerini,
+        tarla olgunlaşmasını ve seyahati etkiler.</p>
+      <div id="adminAyarlar"></div>
+      <p class="hata" id="hataAyar"></p>
+    </details>
+
+        </details>
+
+<details id="adBolumDuyuru">
+      <summary>Duyuru gönder</summary>
     <form id="formDuyuru" class="satir">
       <input name="baslik" placeholder="Başlık" maxlength="80" required>
       <input name="mesaj" placeholder="Mesaj" maxlength="500">
@@ -348,29 +363,40 @@
     <p class="hata" id="hataHediye"></p>
     <div id="adminKatalog"></div>
 
-    <h3>Oyun ayarları</h3>
-    <div id="adminAyarlar"></div>
-    <p class="hata" id="hataAyar"></p>
+        </details>
 
-    <h3>Oyuncular</h3>
+<details id="adBolumOyuncular">
+      <summary>Oyuncular</summary>
     <div id="adminOyuncular"></div>
     <p class="hata" id="hataOyuncu"></p>
 
-    <h3>Beylikler</h3>
+        </details>
+
+<details id="adBolumBeylikler">
+      <summary>Beylikler</summary>
     <div id="adminBeylikler"></div>
     <p class="hata" id="hataBeylikAdmin"></p>
 
-    <h3>Meslek gereklilikleri</h3>
+        </details>
+
+<details id="adBolumMeslek">
+      <summary>Meslek gereklilikleri</summary>
     <p class="bos">Meslek şartları ve ücretleri. Kaydet'e basınca anında geçerli olur.</p>
     <div id="adminMeslekler"></div>
     <p class="hata" id="hataMeslekAyari"></p>
 
-    <h3>Doğa ayarları (balık ve maden rezervi)</h3>
+        </details>
+
+<details id="adBolumDogaAyar">
+      <summary>Doğa ayarları (balık ve maden rezervi)</summary>
     <p class="bos">Balık ve maden rezervi buradan ayarlanır. Eşikler noktanın rengidir:
       yeşil bol, sarı azalıyor, kırmızı tükeniyor.</p>
     <div id="adminDoga"></div>
 
-    <h3>Hayvan verimi</h3>
+        </details>
+
+<details id="adBolumHayvan">
+      <summary>Hayvan verimi</summary>
     <p class="bos">Gün çarpanı: hayvan ne kadar beklediyse verim o kadar artar.
       1. gün ×1.00, her gün +0.35. Tür başına olgunlaşma günü ve verim miktarları da burada.</p>
     <div id="adminHayvan"></div>
@@ -392,7 +418,10 @@
     <div id="adminFiyatlar"></div>
     <p class="hata" id="hataFiyat"></p>
 
-    <h3>Savaş eşyaları (saldırı / savunma katkısı)</h3>
+        </details>
+
+<details id="adBolumSilah">
+      <summary>Savaş eşyaları (saldırı / savunma katkısı)</summary>
     <p class="bos">Kılıç, mızrak, kalkan ve zırhın savaşa katkısı. Savaşta bu değerler kullanılır.</p>
     <div id="adminSilahlar"></div>
     <p class="hata" id="hataSilah"></p>
@@ -402,7 +431,10 @@
       <button id="silahEkleBtn">Ekle</button>
     </div>
 
-    <h3>Üretim tarifleri</h3>
+        </details>
+
+<details id="adBolumTarif">
+      <summary>Üretim tarifleri</summary>
     <p class="bos">Malzeme biçimi: {"demir": 2} · "Süre" iş günü cinsindendir.</p>
     <div id="adminTarifler"></div>
     <p class="hata" id="hataTarif"></p>
@@ -424,7 +456,10 @@
       <button id="tarifKaydet">Kaydet</button>
     </div>
 
-    <h3>Divan görevleri</h3>
+        </details>
+
+<details id="adBolumDivanG">
+      <summary>Divan görevleri</summary>
     <p class="bos">Her görev tek kişiye verilir. Bey görevi verilirse o kişi tahta da oturur.</p>
     <div id="adminDivan"></div>
     <p class="hata" id="hataDivan"></p>
@@ -440,10 +475,16 @@
       <button id="gorevVerBtn">Görevi ver</button>
     </div>
 
-    <h3>Seçimler</h3>
+        </details>
+
+<details id="adBolumSecim">
+      <summary>Seçimler</summary>
     <div id="adminSecimler"></div>
 
-    <h3>İşlem kaydı</h3>
+        </details>
+
+<details id="adBolumLog">
+      <summary>İşlem kaydı</summary>
     <div id="adminLog"></div>
 
     <div class="satir">
@@ -451,6 +492,7 @@
       <button id="ilanSifirla" class="sil">Beyliğin iş ilanlarını sıfırla</button>
     </div>
     <p class="hata" id="hataIlanSifirla"></p>
+    </details>
   </section>
 
 </main>
