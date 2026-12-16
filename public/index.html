@@ -412,6 +412,10 @@ async function api(yol, secenekler = {}) {
 $('#kayitGec').onclick = () => { $('#panelGiris').hidden = true; $('#panelKayit').hidden = false; };
 $('#girisGec').onclick = () => { $('#panelKayit').hidden = true; $('#panelGiris').hidden = false; };
 
+// Seyahat sırasında yalnızca Karakter, Harita ve Yol sayfaları açılır.
+// Tanım, kullanan fonksiyonların ÜSTÜNDE olmalı.
+var yolKilidi = false;
+
 function goster(oturumVar) {
   $('#panelGiris').hidden = oturumVar;
   $('#panelKayit').hidden = true;
@@ -439,9 +443,6 @@ function goster(oturumVar) {
     $$('.sayfa').forEach(x => { if (x.id === 'sayfaAdmin') x.hidden = true; });
   }
 }
-
-// Seyahat sırasında yalnızca Karakter, Harita ve Yol sayfaları açılır.
-let yolKilidi = false;
 
 function sayfaAc(ad) {
   // Yolda kilidi: başka sekmeye geçilemez
