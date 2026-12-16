@@ -186,11 +186,32 @@ td input, td select { width: auto; margin-top: 0; }
 }
 
 
-/* Yol sohbeti: sabit yukseklikte, asagi-yukari kaydirilabilir kutu */
+/* Yol sohbeti: sabit yukseklik, her zaman gorunur kaydirma cubugu */
 #yolSohbet {
-  max-height: 240px; overflow-y: auto;
-  padding-right: 6px;
+  height: 240px;
+  max-height: 240px;
+  overflow-y: scroll;          /* cubuk her zaman gorunur */
+  overflow-x: hidden;
+  padding: 8px 8px 8px 10px;
+  background: #fffdf7;
+  border: 1px dashed var(--altin);
+  border-radius: 6px;
+  margin: 10px 0;
+  display: block;
+  scrollbar-width: thin;       /* Firefox */
+  scrollbar-color: var(--altin) #f0e3c8;
 }
-#yolSohbet div { padding: 2px 0; border-bottom: 1px solid #f0e3c8; }
+/* WebKit (Chrome, Safari): ince altin cubuk */
+#yolSohbet::-webkit-scrollbar { width: 10px; }
+#yolSohbet::-webkit-scrollbar-track { background: #f0e3c8; border-radius: 5px; }
+#yolSohbet::-webkit-scrollbar-thumb {
+  background: var(--altin); border-radius: 5px;
+  border: 2px solid #f0e3c8;
+}
+#yolSohbet::-webkit-scrollbar-thumb:hover { background: #8a6828; }
+#yolSohbet div {
+  padding: 3px 0; border-bottom: 1px solid #f0e3c8;
+  word-wrap: break-word; overflow-wrap: anywhere;
+}
 #yolSohbet div:last-child { border-bottom: none; }
 #yolSohbet b { color: var(--kahve); }
