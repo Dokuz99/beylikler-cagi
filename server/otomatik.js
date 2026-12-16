@@ -313,6 +313,9 @@ async function seyahatBitir(pool) {
           `UPDATE players SET bulundugu_beylik=$2, seyahat_bitis=NULL, seyahat_hedef=NULL,
                   busy_until=NULL, busy_reason=NULL
             WHERE id=$1`, [y.id, hedef]);
+
+        // Yol boyunca biriken haydutluk bildirimleri varista gonderilir
+        await seyahat.kuyrukGonder(c, y.id);
         await c.query('COMMIT');
 
         await bildirim.ekle(c, { playerId: y.id, tur: 'islem',
