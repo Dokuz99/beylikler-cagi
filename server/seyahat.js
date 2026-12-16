@@ -155,10 +155,10 @@ function odaSirala(a, b) {
 // Oyuncunun şu anki güzergâhı: yoldaysa çıkış ve hedef beylik
 async function güzergah(c, playerId) {
   const { rows: [p] } = await c.query(
-    `SELECT p.id, p.username, p.beylik_id, p.bulundugu_beylik,
-            p.seyahat_bitis, p.seyahat_hedef,
-            COALESCE(p.bulundugu_beylik, p.beylik_id) AS cikis_id
-       FROM players WHERE id=$1`, [playerId]);
+    `SELECT pl.id, pl.username, pl.beylik_id, pl.bulundugu_beylik,
+            pl.seyahat_bitis, pl.seyahat_hedef,
+            COALESCE(pl.bulundugu_beylik, pl.beylik_id) AS cikis_id
+       FROM players pl WHERE pl.id=$1`, [playerId]);
   if (!p) throw new Error('Oyuncu bulunamadı');
   const yolda = p.seyahat_bitis && new Date(p.seyahat_bitis) > new Date() && p.seyahat_hedef;
   if (!yolda) return { yolda: false, cikis_id: p.cikis_id, hedef_id: null,
