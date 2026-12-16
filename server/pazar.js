@@ -128,20 +128,28 @@ async function al(pool, playerId, itemId, fiyat, adet, kaynak = 'kendi') {
     const tutar = fiyat * adet;
 
     if (kaynak === 'beylik') {
-      // taht tablosu yoksa hata değil, yetki yok sayılır.
-      // SAVEPOINT ile sarılır; aksi halde işlem bloğu bozulur.
+      // Beylik adına alımı TAHT SAHİBİ ya da DEFTERDAR yapar.
+      // Defterdar öneri sunmaz; bey gibi tek adımda alır.
       await c.query('SAVEPOINT sp_taht');
       let beylikYetkili = false;
       try {
         const { rows: [t] } = await c.query(
           `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id]);
         beylikYetkili = !!t && Number(t.player_id) === Number(playerId);
+        if (!beylikYetkili) {
+          const { rows: [o] } = await c.query(
+            `SELECT 1 FROM offices
+              WHERE beylik_id=$1 AND player_id=$2 AND gorev='defterdar' AND aktif=TRUE
+              LIMIT 1`, [p.beylik_id, playerId]);
+          beylikYetkili = !!o;
+        }
         await c.query('RELEASE SAVEPOINT sp_taht');
       } catch (e) {
         await c.query('ROLLBACK TO SAVEPOINT sp_taht');
         if (e.code !== '42P01') throw e;
       }
-      if (!beylikYetkili) throw new Error('Beylik adına alımı yalnızca taht sahibi yapar');
+      if (!beylikYetkili)
+        throw new Error('Beylik adına alımı yalnızca bey ya da defterdar yapar');
     }
 
     // PARA: beylik için kasasından, kendi için oyuncunun akçesinden

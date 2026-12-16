@@ -1432,7 +1432,10 @@ async function pazarYukle() {
 
   // Taht sahibiyse alımda iki seçenek: kendin için / beylik için
   const t = await api('/beylik2').catch(() => null);
-  const tahtSahibi = !!(t && t.yetkili);
+  const bv = await api('/merkez').catch(() => null);
+  // Beylik adına alımı bey ve defterdar yapar.
+  const beylikAlabilir = !!(t && t.yetkili)
+    || (bv && bv.gorev === 'defterdar');
 
   const alYap = async (itemId, fiyat, adet, kaynak) => {
     try {
@@ -1451,9 +1454,9 @@ async function pazarYukle() {
     if (!Number.isInteger(adet) || adet < 1) { alert('Geçersiz adet'); return; }
     if (adet > stok) { alert(`Bu fiyattan sadece ${stok} adet var`); return; }
     const itemId = b.dataset.al, fiyat = Number(b.dataset.fiyat);
-    if (!tahtSahibi) return alYap(itemId, fiyat, adet, 'kendi');
+    if (!beylikAlabilir) return alYap(itemId, fiyat, adet, 'kendi');
 
-    // Taht sahibi: hangi hesaptan alacağını seçer
+    // Bey ya da defterdar: hangi hesaptan alacağını seçer
     const kutu = $(`#secim-${itemId}-${fiyat}`);
     kutu.innerHTML = `<button data-kaynak="kendi">Kendim için</button>
       <button data-kaynak="beylik">Beylik için</button>`;
@@ -2417,11 +2420,6 @@ function gorevPanelKur(v) {
          || '<option value="">beyliğin madeni yok</option>')
       + '</select> <input id="gv-ucret" type="number" min="0" value="100" style="width:80px" placeholder="Ücret">'
       + ' <input id="gv-kontenjan" type="number" min="1" value="1" style="width:60px" placeholder="Kişi">',
-    pazaral: () => '<b>Pazardan al:</b> <input id="gv-purun" maxlength="40"'
-      + ' placeholder="Ürün kodu" style="width:110px">'
-      + ' <input id="gv-pfiyat" type="number" min="1" value="10" style="width:60px" placeholder="Fiyat">'
-      + ' <input id="gv-padet" type="number" min="1" value="1" style="width:55px" placeholder="Adet">'
-      + ' <span class="bos">Akçe beylik kasasından çıkar, ürün beylik deposuna girer.</span>',
     envanter: () => '<b>Ürün:</b> <select id="gv-item">'
       + ((v.beylikEnvanter || []).map(a =>
           `<option value="${a.item_id}">${a.simge || ''} ${a.ad} (${a.qty})</option>`).join('')
@@ -2452,8 +2450,6 @@ function gorevPanelKur(v) {
     if (islem === 'hukuk') veri = { konu: deger('gv-konu'), karar: deger('gv-karar') };
     if (islem === 'ilan') veri = { urunId: deger('gv-urun'), ucret: Number(deger('gv-ucret')),
       kontenjan: Number(deger('gv-kontenjan')) };
-    if (islem === 'pazaral') veri = { itemId: deger('gv-purun'),
-      fiyat: Number(deger('gv-pfiyat')), adet: Number(deger('gv-padet')) };
     if (islem === 'envanter') veri = { itemId: deger('gv-item'),
       adet: Number(deger('gv-sadet')), fiyat: Number(deger('gv-sfiyat')) };
     veri.not = deger('gv-not-' + islem) || '';
@@ -2710,10 +2706,6 @@ function onayOzet(veri) {
     bitir: 'Savaşı bitirme' };
   const urunAd = { bugday: 'Buğday', misir: 'Mısır', odun: 'Odun',
     altin: 'Altın', gumus: 'Gümüş', zumrut: 'Zümrüt', tas: 'Taş', demir: 'Demir' };
-
-  // Pazardan alım: {itemId, fiyat, adet}
-  if (v.itemId !== undefined && v.fiyat !== undefined && v.adet !== undefined)
-    return `${v.adet} ${v.itemId} · ${v.fiyat} akçe · pazardan beylik adına`;
 
   // Sur inşası: {} -> "500 taş → savunma +100"
   if (v.sur !== undefined || (Object.keys(v).length === 1 && v.not !== undefined))

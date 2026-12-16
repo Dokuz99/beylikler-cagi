@@ -14,7 +14,7 @@ const GOREV_AD = {
 // Hangi görev hangi işlemi yapabilir (schema_v58 ile aynı).
 // Bey hiçbir işlemi doğrudan yapmaz: yalnızca gelen talebe onay ya da red verir.
 const YETKI = {
-  defterdar:  ['vergi', 'fiyat', 'envanter', 'pazaral'],
+  defterdar:  ['vergi', 'fiyat', 'envanter'],
   sancakbeyi: ['savas', 'nobet', 'sur'],
   kadi:       ['hukuk'],
   beylerbeyi: ['ilan']
@@ -24,8 +24,7 @@ const ISLEM_AD = {
   vergi: 'Vergi oranı', fiyat: 'Fiyat (tarla, ağıl, hayvan)', ilan: 'Beylik ilanı',
   savas: 'Savaş kararı', nobet: 'Nöbetçi ilanı', hukuk: 'Hukuk / şikayet',
   sur: 'Sur inşası',
-  envanter: 'Beylik envanteri satışı',
-  pazaral: 'Pazardan beylik adına alım'
+  envanter: 'Beylik envanteri satışı'
 };
 
 // Oyuncunun bu beyliğe ait görevi (Bey ise 'bey' döner)
@@ -233,16 +232,6 @@ async function istek(pool, playerId, islem, veri) {
     // Bey kendi adına işlem yapmaz; yalnızca gelen taleplere karar verir.
     if (y.bey)
       throw new Error('Bey işlem yapmaz; divanın önerilerini onaylar ya da reddeder');
-
-    // DOĞRUDAN UYGULANAN İŞLEMLER: bey onayına düşmez.
-    // Defterdarın pazardan beylik adına alımı burada anında uygulanır.
-    if (islem === 'pazaral') {
-      const sonuc = await uygula(c, p.beylik_id, islem, veri || {});
-      await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik',
-        baslik: 'Beylik alımı (onaysız)',
-        mesaj: `${p.username} (${GOREV_AD[y.gorev]}) ${sonuc.ozet}` });
-      return { dogrudan: true, ozet: sonuc.ozet };
-    }
 
     // Görevli: öneri beyin onayına düşer
     const { rows: [o] } = await c.query(
@@ -549,66 +538,6 @@ async function uygula(c, beylikId, islem, veri) {
       `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan)
        VALUES ($1,$2,$3,$4,$5,$6)`, [b.id, tip, urunId, aracId, ucret, kontenjan]);
     return { ozet: `${urunId} ilanı (${ucret} akçe, ${kontenjan} kişi)` };
-  }
-
-  if (islem === 'pazaral') {
-    // PAZARDAN ALIM: defterdar secer, bey onaylar.
-    // Akçe beylik kasasından çıkar, ürün beylik deposuna girer.
-    const itemId = String(veri.itemId || '');
-    const fiyat = Number(veri.fiyat || 0);
-    const adet = Number(veri.adet || 1);
-    if (!itemId) throw new Error('Alınacak ürün seçilmedi');
-    if (!Number.isInteger(fiyat) || fiyat < 1) throw new Error('Geçersiz fiyat');
-    if (!Number.isInteger(adet) || adet < 1) throw new Error('Geçersiz adet');
-
-    const tutar = fiyat * adet;
-    // Kasa kontrolü
-    const { rows: [b] } = await c.query(
-      `SELECT hazine FROM beyliks WHERE id=$1`, [beylikId]);
-    if (Number(b.hazine) < tutar)
-      throw new Error(`Beylik kasasında ${b.hazine} akçe var, ${tutar} gerekiyor`);
-
-    // Aynı beyliğin pazarında bu fiyattan yeterli stok var mı?
-    const { rows: stok } = await c.query(
-      `SELECT COALESCE(SUM(adet),0) AS n FROM pazar
-        WHERE beylik_id=$1 AND item_id=$2 AND fiyat=$3 AND adet > 0`
-        + ` AND satici='oyuncu'`,
-      [beylikId, itemId, fiyat]);
-    const mevcut = Number(stok[0] ? stok[0].n : 0);
-    if (mevcut < adet)
-      throw new Error(mevcut
-        ? `Bu fiyattan pazarda ${mevcut} adet var, ${adet} istendi`
-        : 'Bu fiyattan pazarda satılık ürün yok');
-
-    // Kasadan düş, depoya ekle
-    await c.query(`UPDATE beyliks SET hazine = hazine - $1 WHERE id=$2`,
-      [tutar, beylikId]);
-    await inv.beylikEkle(c, beylikId, itemId, adet);
-
-    // İlanları düş ve satıcılara öde
-    let kalan = adet;
-    const { rows: ilanlar } = await c.query(
-      `SELECT id, player_id, adet FROM pazar
-        WHERE beylik_id=$1 AND item_id=$2 AND fiyat=$3 AND adet > 0
-          AND satici='oyuncu'
-        ORDER BY random() FOR UPDATE`,
-      [beylikId, itemId, fiyat]);
-    for (const r of ilanlar) {
-      if (!kalan) break;
-      const alinan = Math.min(kalan, Number(r.adet));
-      if (alinan === Number(r.adet)) {
-        await c.query(`DELETE FROM pazar WHERE id=$1`, [r.id]);
-      } else {
-        await c.query(`UPDATE pazar SET adet = adet - $1 WHERE id=$2`, [alinan, r.id]);
-      }
-      await c.query(`UPDATE players SET akce = akce + $1 WHERE id=$2`,
-        [alinan * fiyat, r.player_id]);
-      kalan -= alinan;
-    }
-
-    await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Beylik alımı',
-      mesaj: `${adet} adet ${itemId} pazardan alındı · ${tutar} akçe kasasından ödendi` });
-    return { ozet: `${adet} ${itemId} pazardan alındı (${tutar} akçe)` };
   }
 
   if (islem === 'envanter') {
