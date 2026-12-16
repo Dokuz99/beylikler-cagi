@@ -1630,7 +1630,9 @@ async function agilYukle() {
       isler.push('kesim');            // tavuk dahil her hayvan kesilebilir
     }
     // Hayvan 1 günlük olmadan iş yapılmaz. Bekledikçe verim artar.
-    const hazir = !(h.hazir === false || (h.gun !== undefined && h.gun < 1));
+    // Kilit YALNIZCA sunucu acikca hazir=false dediginde uygulanir.
+    // Gun bilgisi okunamazsa dugme kilitlenmez (eski kurulumlarda takilmasin).
+    const hazir = (h.hazir === false) ? false : true;
     const gunYazi = h.gunMetni || (h.gun !== undefined ? `${h.gun}/${h.ust || 6} gün` : '');
     const carpan = Number(h.carpan) || 1;
     const carpanYazi = carpan !== 1 ? ` · verim ×${carpan.toFixed(2)}` : '';
@@ -1648,7 +1650,8 @@ async function agilYukle() {
          </select>
          <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
            id="agilUcret-${h.tur}" class="adetKutu" style="width:56px">
-         <button data-agililan="${h.tur}"${hazir ? '' : ' disabled'}>İş ilanı ver</button>`
+         <button data-agililan="${h.tur}"${hazir ? '' : ' disabled'}
+           title="${hazir ? '' : 'Hayvan 1 günlük olmadan iş ilanı açılmaz'}">İş ilanı ver</button>`
       : '';
     return `<tr>
       <td>${h.simge} ${h.ad}</td><td>${h.adet} / ${h.kapasite}</td>

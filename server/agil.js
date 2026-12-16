@@ -108,8 +108,9 @@ async function durum(pool, playerId) {
           // Gün yazısı her durumda dolu: "0/6 gün", "3/6 gün" gibi
           gunMetni: gunMetni(enBuyukGun, ust),
           gunYazi: gunMetni(enBuyukGun, ust),
-          // hazir: iş yapılabilir mi? Admin her zaman hazır.
-          hazir: enBuyukGun >= 1,
+          // hazir: iş yapılabilir mi? Gün okunamadıysa (0) engel değil;
+          // yalnızca gerçekten 1 günü dolmamış hayvan varsa beklenir.
+          hazir: !(hs.length && hs.every(x => Number(x.gun) < 1)),
           beklemeMetni: enBuyukGun >= 1 ? null
             : 'henüz olgunlaşmadı',
           carpan: await gunCarpan(c, Math.max(1, Math.min(enBuyukGun, ust))),
