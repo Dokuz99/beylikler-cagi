@@ -264,6 +264,47 @@ async function ilanBitir(c, cal) {
 
   await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
   await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
+
+  // SUR İŞ İLANI: her işçi 50 taş harcar, 10 işçi dolunca sur tamamlanır.
+  if (String(i.is_turu || '') === 'sur') {
+    const TAS_ISCI = sayi(duz(await ayar(c, 'sur_tas_isci', 50)));
+    const ISCI = sayi(duz(await ayar(c, 'sur_iscileri', 10)));
+    const SAVUNMA_EK = sayi(duz(await ayar(c, 'sur_savunma', 100)));
+
+    // 50 taş beylik deposundan düşülür
+    await inv.beylikDus(c, beylikId, 'tas', TAS_ISCI);
+
+    // Sayaç: kaç işçi tamamladı
+    const { rows: [sayac] } = await c.query(
+      `SELECT COUNT(*) AS n FROM calismalar WHERE ilan_id=$1 AND bitti=TRUE`, [i.id]);
+    const tamam = Number(sayac.n);
+
+    await c.query(
+      `UPDATE ilanlar SET dolu = dolu + 1,
+              aktif = ($1 < kontenjan) WHERE id=$2`, [tamam, i.id]);
+
+    await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Sur işçisi çalıştı',
+      mesaj: `${tamam}/${ISCI} işçi tamam · ${TAS_ISCI} taş harcandı` });
+
+    if (tamam >= ISCI) {
+      await c.query(`UPDATE beyliks SET sur = COALESCE(sur,0) + $2 WHERE id=$1`,
+        [beylikId, SAVUNMA_EK]);
+      await c.query(`UPDATE ilanlar SET aktif=FALSE WHERE id=$1`, [i.id]);
+      await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Sur tamamlandı',
+        mesaj: `${ISCI} işçi suru bitirdi · şehir savunması +${SAVUNMA_EK}` });
+      const { rows: uyeler } = await c.query(
+        `SELECT id FROM players WHERE beylik_id=$1`, [beylikId]);
+      for (const u of uyeler) {
+        await bildirim.ekle(c, { playerId: u.id, tur: 'islem',
+          baslik: 'Beyliğin suru tamamlandı',
+          mesaj: `${ISCI} işçi suru bitirdi · şehir savunması +${SAVUNMA_EK}` })
+          .catch(() => {});
+      }
+      return `sur tamamlandı → +${SAVUNMA_EK} savunma`;
+    }
+    return `sur işçisi ${tamam}/${ISCI} · ${TAS_ISCI} taş`;
+  }
+
   await c.query(`UPDATE ilanlar SET dolu = dolu + 1 WHERE id=$1`, [i.id])
     .catch(() => {});
   await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'İş tamamlandı',
