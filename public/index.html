@@ -2038,29 +2038,26 @@ async function yolYukle() {
       : '<p class="bos">Henüz mesaj yok. İlk mesajı sen yaz.</p>';
     kutu.scrollTop = kutu.scrollHeight;
 
-    // Haydutluk: aynı yoldaki yolcular hedef olabilir
-    const hedefler = (v.yoldakiler || []).filter(y => y.username !== v.ben);
-    const hedefKutu = hedefler.length
-      ? '<select id="haydutHedef">'
-        + hedefler.map(y => `<option value="${y.id}">${y.username}</option>`).join('')
-        + '</select>'
-      : '<span class="bos">Aynı yolda başka yolcu yok — saldıracak kimse yok.</span>';
+    // Haydutluk: hedefi sistem seçer.
+    // Aynı güzergâhta yolda olan başka bir oyuncuya rastgele saldırılır.
+    const yoldaVar = (v.yoldakiler || []).filter(y => y.username !== v.ben).length > 0;
 
-    $('#yolHaydut').innerHTML = `<div class="satir">${hedefKutu}
-        <button id="haydutSal"${hedefler.length ? '' : ' disabled'}>Haydutluk yap</button>
+    $('#yolHaydut').innerHTML = `<div class="satir">
+        <button id="haydutSal"${yoldaVar ? '' : ' disabled'}>Haydutluk yap</button>
+        <span class="bos">${yoldaVar
+          ? 'Hedefi sistem seçer: aynı yoldaki bir yolcuya saldırırsın.'
+          : 'Aynı yolda başka yolcu yok — saldıracak kimse yok.'}</span>
       </div>`;
 
     const salBtn = $('#haydutSal');
     if (salBtn) salBtn.onclick = async () => {
-      const secim = $('#haydutHedef');
-      if (!secim) { $('#hataHaydut').textContent = 'Saldıracak yolcu yok.'; return; }
-      const hedef = Number(secim.value);
       try {
         const o = await api('/yol/haydut', { method: 'POST',
-          body: JSON.stringify({ hedef }) });
+          body: JSON.stringify({}) });
         $('#hataHaydut').textContent = o.basarili
-          ? `Saldırı başarılı: ${o.akce} akçe ve ${o.esyaAdet} parça eşya aldın.`
-          : 'Haydutluk gerçekleşmedi: hedef direndi, hiçbir şey alamadın.';
+          ? `Saldırı başarılı: ${o.hedef} soyuldu · ${o.akce} akçe`
+            + (o.esyaAdet ? `, ${o.esyaAdet} parça eşya` : '') + ' aldın.'
+          : `Haydutluk gerçekleşmedi: ${o.hedef} direndi, hiçbir şey alamadın.`;
         await yolYukle();
       } catch (e) { $('#hataHaydut').textContent = e.message; }
     };
