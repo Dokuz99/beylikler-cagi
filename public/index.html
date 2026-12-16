@@ -2054,11 +2054,9 @@ async function yolYukle() {
       try {
         const o = await api('/yol/haydut', { method: 'POST',
           body: JSON.stringify({}) });
-        // Sonucun ayrintisi seyahat bitince bildirilecek.
-        // Burada yalnizca gerceklesti bilgisi verilir.
-        $('#hataHaydut').textContent = o.basarili
-          ? 'Haydutluk gerçekleşti. Ayrıntılar seyahat bitince bildirilecek.'
-          : 'Haydutluk gerçekleşmedi. Ayrıntılar seyahat bitince bildirilecek.';
+        // Yalnizca islemin yapildigi bilgisi verilir.
+        // Kazanip kaybetmedigin ve ayrintilar seyahat bitince bildirilir.
+        $('#hataHaydut').textContent = 'Haydutluk gerçekleştirildi.';
         await yolYukle();
       } catch (e) { $('#hataHaydut').textContent = e.message; }
     };
