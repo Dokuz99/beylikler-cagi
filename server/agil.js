@@ -98,16 +98,7 @@ async function durum(pool, playerId) {
       if (tur && TURLER[tur]) {
         // Hayvanların yaşı: alındığı gün 0, her gün bir artar.
         // Ürün ancak 1 günlükken alınır; verim günle çoğalır.
-        const { rows: hs } = await c.query(
-          `SELECT id,
-                  GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (now() - alindi)) / 86400))::int AS gun
-             FROM hayvanlar
-            WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE
-            ORDER BY alindi, id`, [agillar[0].id, tur])
-          .catch(async () => ({ rows: await c.query(
-            `SELECT id, 0 AS gun FROM hayvanlar
-              WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE ORDER BY id`,
-            [agillar[0].id, tur]).then(r => r.rows) }));
+        const hs = await hayvanGunleri(c, agillar[0].id, tur);
         const enBuyukGun = hs.length ? Math.max(...hs.map(h => Number(h.gun) || 0)) : 0;
         const ust = Math.max(1, sayi(duz(await ayar(c, `${tur}_olgun_gun`, GUN_UST))));
         hayvanlar = [{
@@ -310,6 +301,26 @@ async function hayvanAl(pool, playerId, tur) {
 }
 
 // --- HAYVAN GÜNÜ -------------------------------------------------------------
+// Hayvanların gün listesi. 'alindi' sütunu yoksa (eski kurulum) sorgu
+// çökmesin: gün 0 kabul edilir, liste yine döner.
+async function hayvanGunleri(c, agilId, tur) {
+  try {
+    const { rows } = await c.query(
+      `SELECT id,
+              GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (now() - alindi)) / 86400))::int AS gun
+         FROM hayvanlar
+        WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE
+        ORDER BY alindi, id`, [agilId, tur]);
+    return rows;
+  } catch (e) {
+    if (e.code !== '42703') throw e;
+    const { rows } = await c.query(
+      `SELECT id, 0 AS gun FROM hayvanlar
+        WHERE agil_id=$1 AND tur=$2 AND kesildi=FALSE ORDER BY id`, [agilId, tur]);
+    return rows;
+  }
+}
+
 // Hayvan alındığı gün 0 sayılır. Ertesi gün 1 olur.
 // Ürün ancak hayvan 1 günlükken alınır (kırpma, toplama, kesme, sağma).
 // Verim günle artar: her gün için ayrı bir çarpan ayardan okunur.
