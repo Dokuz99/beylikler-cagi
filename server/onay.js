@@ -15,7 +15,7 @@ const GOREV_AD = {
 // Bey hiçbir işlemi doğrudan yapmaz: yalnızca gelen talebe onay ya da red verir.
 const YETKI = {
   defterdar:  ['vergi', 'fiyat', 'envanter'],
-  sancakbeyi: ['savas', 'nobet'],
+  sancakbeyi: ['savas', 'nobet', 'sur'],
   kadi:       ['hukuk'],
   beylerbeyi: ['ilan']
 };
@@ -23,6 +23,7 @@ const YETKI = {
 const ISLEM_AD = {
   vergi: 'Vergi oranı', fiyat: 'Fiyat (tarla, ağıl, hayvan)', ilan: 'Beylik ilanı',
   savas: 'Savaş kararı', nobet: 'Nöbetçi ilanı', hukuk: 'Hukuk / şikayet',
+  sur: 'Sur inşası',
   envanter: 'Beylik envanteri satışı'
 };
 
@@ -406,6 +407,44 @@ async function uygula(c, beylikId, islem, veri) {
     return { ozet: `${adet} asker için çağrı yapıldı` };
   }
 
+  if (islem === 'sur') {
+    // SUR İNŞASI: beylik envanterinden 500 TAŞ alınır,
+    // şehrin savunmasına 100 savunma eklenir. Sancakbeyi önerir, bey onaylar.
+    const TAS_GEREK = sayi(duz(await ayar(c, 'sur_tas', 500)));
+    const SAVUNMA_EK = sayi(duz(await ayar(c, 'sur_savunma', 100)));
+
+    // Zaten sur var mı? İkinci sur yapılmaz.
+    const { rows: [varMi] } = await c.query(
+      `SELECT sur FROM beyliks WHERE id=$1 FOR UPDATE`, [beylikId])
+      .catch(async () => {
+        const r = await c.query(`SELECT * FROM beyliks WHERE id=$1`, [beylikId]);
+        return { rows: [{ sur: r.rows[0] && r.rows[0].sur }] };
+      });
+    if (varMi && Number(varMi.sur) > 0)
+      throw new Error('Bu beyliğin suru zaten var.');
+
+    // Taş beylik deposundan düşülür
+    const { rows: [stok] } = await c.query(
+      `SELECT qty FROM beylik_envanter WHERE beylik_id=$1 AND item_id='tas' FOR UPDATE`,
+      [beylikId]);
+    if (!stok || Number(stok.qty) < TAS_GEREK)
+      throw new Error(`Beylik deposunda ${stok ? stok.qty : 0} taş var, `
+        + `sur için ${TAS_GEREK} taş gerekiyor.`);
+
+    await c.query(
+      `UPDATE beylik_envanter SET qty = qty - $2 WHERE beylik_id=$1 AND item_id='tas'`,
+      [beylikId, TAS_GEREK]);
+
+    // Savunmayı artır
+    await c.query(
+      `UPDATE beyliks SET sur = COALESCE(sur,0) + $2 WHERE id=$1`,
+      [beylikId, SAVUNMA_EK]);
+
+    await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Sur inşa edildi',
+      mesaj: `${TAS_GEREK} taş harcandı · şehir savunması +${SAVUNMA_EK}` });
+    return { ozet: `sur inşa edildi · savunma +${SAVUNMA_EK} (${TAS_GEREK} taş)` };
+  }
+
   if (islem === 'nobet') {
     // Nöbetçi asker ilanı: 1 gün sürer, 20 akçe, 3-5 kişi
     const ucret = sayi(duz(await ayar(c, 'nobet_ucret', 20)));
@@ -448,9 +487,21 @@ async function uygula(c, beylikId, islem, veri) {
     }
 
     await c.query(`UPDATE beyliks SET hazine = hazine - $1 WHERE id=$2`, [toplam, beylikId]);
+
+    // NOBETCILER: her nöbetçi kaydedilir. Haydutlukta +5 savunma,
+    // +5 saldırı verir. Süre dolunca sayılmaz.
+    const N_S = sayi(duz(await ayar(c, 'nobetci_savunma', 5)));
+    const N_A = sayi(duz(await ayar(c, 'nobetci_saldiri', 5)));
+    await c.query(
+      `INSERT INTO nobetciler (beylik_id, adet, saldiri, savunma, basladi, bitis)
+       VALUES ($1,$2,$3,$4, now(), now() + ($5 || ' hours')::interval)`,
+      [beylikId, kisi, N_A, N_S, Math.max(1, gun) * 24])
+      .catch(e => { if (e.code !== '42P01') throw e; });
+
     await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Nöbetçi ilanı',
-      mesaj: `${kisi} nöbetçi · ${ucret} akçe · ${gun} gün` });
-    return { ozet: `${kisi} nöbetçi ilanı (${toplam} akçe)` };
+      mesaj: `${kisi} nöbetçi · ${ucret} akçe · ${gun} gün · `
+        + `her biri +${N_S} savunma +${N_A} saldırı` });
+    return { ozet: `${kisi} nöbetçi ilanı (${toplam} akçe) · +${N_S * kisi} savunma` };
   }
 
   if (islem === 'hukuk') {

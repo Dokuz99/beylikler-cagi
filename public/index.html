@@ -209,6 +209,8 @@
 
   <section id="sayfaMerkez" class="sayfa" hidden>
     <h2>Beylik Merkezi — <span id="merkezAd"></span></h2>
+    <div id="merkezSur"></div>
+    <div id="merkezNobetci" hidden></div>
     <p class="bos" id="merkezDurum"></p>
 
     <!-- Herkes: satın alma -->
@@ -1768,6 +1770,42 @@ async function merkezYukle() {
   const adKutu = $('#merkezAd');
   if (adKutu) adKutu.textContent = v.beylik.ad;
 
+  // Sur: Beylik Merkezi'nde herkese görünür. Veri /merkez'den gelir.
+  // NÖBETÇİ bilgisi YALNIZCA sancakbeyine görünür (ayrı kutu: #merkezNobetci).
+  const surKutu = $('#merkezSur');
+  if (surKutu) {
+    const surDeger = Number((v.beylik && v.beylik.sur) || (t && t.beylik && t.beylik.sur) || 0);
+    surKutu.innerHTML = surDeger > 0
+      ? `<div class="kartlar"><div class="kart"><span class="etiket">Sur</span>`
+        + `<strong>Var · +${surDeger} savunma</strong></div></div>`
+        + `<p class="bos">Sur, kuşatmada ve savaşta şehri korur (+${surDeger}).</p>`
+      : `<p class="bos">Bu beyliğin suru yok. Sancakbeyi sur inşası önerir, bey onaylarsa `
+        + `500 taş harcanır ve savaş savunmasına +100 eklenir.</p>`;
+  }
+
+  // Nöbetçi kutusu: yalnızca sancakbeyi görür. Diğer görevler ve görevsizler görmez.
+  const nk = $('#merkezNobetci');
+  if (nk) {
+    const gorevim = v.gorev || (t && t.gorev) || '';
+    if (gorevim === 'sancakbeyi') {
+      const nobetciSayi = Number(v.nobetci || (t && t.nobetci) || 0);
+      const nS = Number(v.nobetciSavunma || (t && t.nobetciSavunma) || 5);
+      const nA = Number(v.nobetciSaldiri || (t && t.nobetciSaldiri) || 5);
+      nk.hidden = false;
+      nk.innerHTML = `<div class="kartlar">`
+        + `<div class="kart"><span class="etiket">Nöbetçi</span>`
+        + `<strong>${nobetciSayi} asker · +${nobetciSayi * nS} savunma</strong></div>`
+        + `<div class="kart"><span class="etiket">Saldırı katkısı</span>`
+        + `<strong>+${nobetciSayi * nA}</strong></div></div>`
+        + `<p class="bos">Nöbetçiler haydutluğa karşı korur: her biri +${nS} savunma `
+        + `+${nA} saldırı verir. Süresi dolan nöbetçi sayılmaz. `
+        + `Nöbetçi ilanı için Divan > Nöbetçi İlanı.</p>`;
+    } else {
+      nk.hidden = true;
+      nk.innerHTML = '';
+    }
+  }
+
   // Satın al: sade tablo. Ürün, fiyat ve tek "Al" düğmesi.
   if (!$('#merkezSatin')) return;
   $('#merkezSatin').innerHTML = `<table>
@@ -2155,6 +2193,8 @@ function gorevPanelKur(v) {
           `<option value="${x.id}">${x.ad}</option>`).join(''))
       + '</select> <span class="bos">Savaş ilanı ve bitirme hedef beylik ister; bir beyliğe aynı anda iki savaş açılamaz.</span>',
     nobet: () => '<b>Nöbetçi ilanı:</b> <input id="gv-kisi" type="number" min="3" max="5" value="3" style="width:70px"> kişi',
+    sur: () => '<b>Sur inşası:</b> 500 taş harcanır, şehir savunmasına <b>+100</b> eklenir.'
+      + ' <span class="bos">Taş beylik deposundan düşer; sur bir kez inşa edilir.</span>',
     hukuk: () => '<b>Şikayet konusu:</b> <input id="gv-konu" maxlength="120" style="width:170px">'
       + ' <b>Karar:</b> <input id="gv-karar" maxlength="300" style="width:200px">',
     ilan: () => '<b>Maden:</b> <select id="gv-urun">'
@@ -2188,6 +2228,7 @@ function gorevPanelKur(v) {
     if (islem === 'savas') veri = { tur: deger('gv-tur'), adet: Number(deger('gv-adet')),
       hedefId: deger('gv-hedef') ? Number(deger('gv-hedef')) : null };
     if (islem === 'nobet') veri = { kisi: Number(deger('gv-kisi')) };
+    if (islem === 'sur') veri = {};
     if (islem === 'hukuk') veri = { konu: deger('gv-konu'), karar: deger('gv-karar') };
     if (islem === 'ilan') veri = { urunId: deger('gv-urun'), ucret: Number(deger('gv-ucret')),
       kontenjan: Number(deger('gv-kontenjan')) };
@@ -2438,6 +2479,10 @@ function onayOzet(veri) {
     bitir: 'Savaşı bitirme' };
   const urunAd = { bugday: 'Buğday', misir: 'Mısır', odun: 'Odun',
     altin: 'Altın', gumus: 'Gümüş', zumrut: 'Zümrüt', tas: 'Taş', demir: 'Demir' };
+
+  // Sur inşası: {} -> "500 taş → savunma +100"
+  if (v.sur !== undefined || (Object.keys(v).length === 1 && v.not !== undefined))
+    return 'Sur inşası · 500 taş → savunma +100';
 
   // Nöbetçi ilanı: {kisi: 3} -> "3 koruma"
   if (v.kisi !== undefined) return `${v.kisi} koruma`;

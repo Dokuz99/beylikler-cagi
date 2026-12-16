@@ -127,11 +127,25 @@ async function durum(pool, playerId) {
         : (onay.YETKI[gorev] || []);
     }
 
+    // Nöbetçiler: aktif (süresi dolmamış) nöbetçi sayısı ve katkıları.
+    // Arayüz bu bilgiyi YALNIZCA sancakbeyine gösterir.
+    let nobetci = 0;
+    try {
+      const nn = await c.query(
+        `SELECT COALESCE(SUM(adet),0) AS n FROM nobetciler
+          WHERE beylik_id=$1 AND bitis > now()`, [b.id]);
+      nobetci = Number(nn.rows[0] ? nn.rows[0].n : 0) || 0;
+    } catch (e) { if (e.code !== '42P01') throw e; }
+    const nobetciSavunma = sayi(duz(await ayar(c, 'nobetci_savunma', 5)));
+    const nobetciSaldiri = sayi(duz(await ayar(c, 'nobetci_saldiri', 5)));
+
     return {
       yetkili,
       gorev, gorevAd, yetkiler,
+      nobetci, nobetciSavunma, nobetciSaldiri,
       islemAd: onay.ISLEM_AD,
-      beylik: { id: b.id, ad: b.ad, hazine: Number(b.hazine) },
+      beylik: { id: b.id, ad: b.ad, hazine: Number(b.hazine),
+        sur: Number(b.sur || 0) },
       fiyatlar: {
         tarla_fiyat: Number(b.tarla_fiyat),
         agil_fiyat: Number(b.agil_fiyat),

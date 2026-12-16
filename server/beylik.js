@@ -61,7 +61,9 @@ async function durum(pool, playerId) {
       beylik: {
         id: b.id, ad: b.ad, hazine: Number(b.hazine),
         sayginlik: Number(b.sayginlik), vergi_oran: Number(b.vergi_oran),
-        kutluk: b.kutluk, hastalik: b.hastalik, savas: b.savas
+        kutluk: b.kutluk, hastalik: b.hastalik, savas: b.savas,
+        // Sur: şehir savunmasına eklenen katkı (0 = sur yok)
+        sur: Number(b.sur || 0)
       },
       taht: taht || null,
       oyuncular: oyuncu,

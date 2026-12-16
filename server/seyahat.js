@@ -261,8 +261,20 @@ async function sohbetYaz(pool, playerId, metin) {
 // Kazanırsa soyulandan yüzde kadar akçe ve eşya alır; kaybederse hiçbir şey.
 async function savasDegeri(c, playerId) {
   const { rows: [p] } = await c.query(
-    `SELECT guc, zeka FROM players WHERE id=$1`, [playerId]);
+    `SELECT guc, zeka, COALESCE(bulundugu_beylik, beylik_id) AS yer_id
+       FROM players WHERE id=$1`, [playerId]);
   let saldiri = 0, savunma = 0, silahAdet = 0;
+
+  // NOBETCI SAVUNMASI: haydutlukta sur değil, beyliğin nöbetçileri korur.
+  // Her nöbetçi +5 savunma ve +5 saldırı verir; süresi dolanlar sayılmaz.
+  let nobetci = 0;
+  try {
+    const r = await c.query(
+      `SELECT COUNT(*) AS n FROM nobetciler
+        WHERE beylik_id=$1 AND bitis > now()`, [p.yer_id]);
+    nobetci = Number(r.rows[0] ? r.rows[0].n : 0) || 0;
+  } catch (e) { if (e.code !== '42P01') throw e; }
+  const nobetSavunma = nobetci * sayi(duz(await ayar(c, 'nobetci_savunma', 5)));
   try {
     const r = await c.query(
       `SELECT COALESCE(SUM(s.saldiri),0) AS sal, COALESCE(SUM(s.savunma),0) AS sav,
@@ -278,11 +290,11 @@ async function savasDegeri(c, playerId) {
   const zekaEtki = Number(duz(await ayar(c, 'savas_zeka_etkisi', 0.02))) || 0.02;
   const guc = Number(p.guc) || 0, zeka = Number(p.zeka) || 0;
   return {
-    guc, silahAdet,
+    guc, silahAdet, nobetci,
     // Eşyası olmayan taraf için hesap yapılmaz: sonuç rastgele olur.
     essiz: silahAdet === 0,
-    saldiri: taban + saldiri + Math.round(guc * gucEtki),
-    savunma: savunma + Math.round(zeka * zekaEtki)
+    saldiri: taban + saldiri + Math.round(guc * gucEtki) + nobetSavunma,
+    savunma: savunma + Math.round(zeka * zekaEtki) + nobetSavunma
   };
 }
 
@@ -349,13 +361,14 @@ async function haydutluk(pool, playerId, hedefId) {
     const o = await savasDegeri(c, hedefId);
 
     // Taraflardan birinde savaş eşyası (silah/giysi) yoksa hesap yapılmaz:
-    // sonuç tamamen rastgele. İkisinde de varsa güç, zeka ve eşya değerleri
-    // karşılaştırılır.
+    // sonuç tamamen rastgele. İkisinde de varsa güç, zeka, eşya ve
+    // hedefin bulunduğu beyliğin SURU karşılaştırılır.
     const essizVar = ben.essiz || o.essiz;
     let sans;
     if (essizVar) {
       sans = 50;   // eşyasız taraf: yazı tura
     } else {
+      // o.savunma zaten suru içeriyor (savasDegeri ekler)
       const fark = ben.saldiri - o.savunma;
       sans = Math.max(5, Math.min(95, 50 + fark));
     }
