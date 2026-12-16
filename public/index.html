@@ -1686,6 +1686,8 @@ async function agilYukle() {
       Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>
     `;
 
+  // ÖNEMLİ: düğmeler çizimden SONRA bağlanır. innerHTML sonradan
+  // yazılırsa düğme nesneleri yenilenir ve tıklamalar kaybolur.
   // Hayvana göre iş ilanı ver (satır içinden)
   $$('[data-agililan]').forEach(b => b.onclick = async () => {
     const tur = b.dataset.agililan;
@@ -1743,6 +1745,7 @@ async function agilYukle() {
       await agilYukle(); await karakterYukle();
     } catch (e) { $('#hataAgil').textContent = e.message; }
   });
+
 }
 
 // --- BEYLİK MERKEZİ ---------------------------------------------------------
