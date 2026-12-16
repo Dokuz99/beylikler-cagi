@@ -154,7 +154,7 @@ async function basla(pool, playerId, tip, urunId) {
         throw new Error('Bu maden tükendi; kendine gelmesini beklemelisin.');
       cikti = maden[0].urun_id;
     } else {
-      cikti = tip === 'odun' ? 'kereste' : 'balik';
+      cikti = tip === 'odun' ? 'odun' : 'balik';
     }
 
     // Araç: odun için balta, maden için kazma, balık için olta

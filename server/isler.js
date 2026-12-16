@@ -220,7 +220,7 @@ function calismaUrun(i) {
   if (aday) return aday;
   if (i.tip === 'tarla') return 'bugday';
   if (i.tip === 'agil')  return 'tavuk';
-  if (i.tip === 'odun')  return 'kereste';
+  if (i.tip === 'odun')  return 'odun';
   return 'altin';
 }
 

@@ -138,7 +138,7 @@ async function dogaBitir(c, cal) {
     if (yan && yanAdet) await inv.beylikEkle(c, yer.yer, yan, yanAdet);
   } else if (cal.tip === 'odun') {
     cikti = sayi(duz(await ayar(c, 'odun_cikti', 5)));
-    await inv.ekle(c, cal.player_id, 'kereste', cikti);
+    await inv.ekle(c, cal.player_id, 'odun', cikti);
   } else {
     const sandalli = cal.tip === 'balik_sandal';
     const enAz = sayi(duz(await ayar(c, sandalli ? 'balik_sandal_min' : 'balik_olta_min',

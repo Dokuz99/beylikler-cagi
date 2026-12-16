@@ -303,7 +303,11 @@ async function madenListe(pool, playerId) {
   } finally { c.release(); }
 }
 
-// Tek bir madene rezerv yaz (dolu ya da belirli deger)
+// Kaynak ust siniri SABITTIR: 2000. Degistirilemez.
+const REZERV_UST_SINIR = 2000;
+
+// Tek bir kaynaga rezerv yaz. Rezervi YALNIZCA admin degistirir.
+// Bos ya da "dolu" deger: ust sinirin tamamina cikar.
 async function madenRezerv(pool, playerId, kaynakId, deger) {
   return tx(pool, async c => {
     await kontrol(c, playerId);
@@ -312,25 +316,27 @@ async function madenRezerv(pool, playerId, kaynakId, deger) {
       [Number(kaynakId)]);
     if (!k) throw new Error('Kaynak bulunamadı');
 
-    const max = Number(k.rezerv_max) || 0;
-    // "dolu" ya da bos deger: rezerv_max'a esitlenir
+    // Ust sinir her zaman 2000: eski kayitlar da duzeltilir
+    const max = REZERV_UST_SINIR;
+    if (Number(k.rezerv_max) !== max) {
+      await c.query(`UPDATE kaynaklar SET rezerv_max=$1 WHERE id=$2`, [max, k.id]);
+    }
+
     let yeni = max;
     if (deger !== undefined && deger !== null && String(deger).trim() !== ''
         && String(deger).trim().toLowerCase() !== 'dolu') {
       yeni = Number(deger);
       if (!Number.isFinite(yeni) || yeni < 0)
         throw new Error('Rezerv 0 ya da daha büyük olmalı');
+      if (yeni > max)
+        throw new Error(`Rezerv en fazla ${max} olabilir`);
     }
-    if (yeni > max) {
-      // Ust siniri da yukselt: yoksa tukenme hesabi bozulur
-      await c.query(`UPDATE kaynaklar SET rezerv=$1, rezerv_max=$1, tukendi=FALSE WHERE id=$2`,
-        [yeni, k.id]);
-    } else {
-      await c.query(`UPDATE kaynaklar SET rezerv=$1, tukendi=($1 <= 0) WHERE id=$2`,
-        [yeni, k.id]);
-    }
-    await kaydet(c, playerId, 'maden_rezerv', { kaynak: k.id, rezerv: yeni });
-    return { kaynak: k.id, rezerv: yeni, rezerv_max: Math.max(max, yeni) };
+    await c.query(
+      `UPDATE kaynaklar SET rezerv=$1, tukendi=($1 <= 0) WHERE id=$2`,
+      [Math.min(yeni, max), k.id]);
+
+    await kaydet(c, playerId, 'kaynak_rezerv', { kaynak: k.id, rezerv: yeni });
+    return { kaynak: k.id, rezerv: Math.min(yeni, max), rezerv_max: max };
   });
 }
 
@@ -522,5 +528,5 @@ async function gunSonu(pool, playerId) {
 }
 
 module.exports = { durum, hediyeVer, envanterSifirla, madenListe, madenRezerv, madenDoldur,
-  fiyatListe, fiyatKaydet, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
+  fiyatListe, fiyatKaydet, REZERV_UST_SINIR, ayarKur, oyuncuDuzenle, beylikDuzenle, duyuru,
   secimIslem, gunSonu, tarifKaydet, tarifSil, silahKaydet, silahEkle, gorevVer, adminMi };

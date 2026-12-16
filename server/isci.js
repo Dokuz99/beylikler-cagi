@@ -121,7 +121,7 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
     if (!urunId) {
       urunId = i.tip === 'tarla' ? 'bugday'
              : i.tip === 'agil'  ? 'tavuk'
-             : i.tip === 'odun'  ? 'kereste' : 'altin';
+             : i.tip === 'odun'  ? 'odun' : 'altin';
     }
     const { rows: [kontrol] } = await c.query(
       `SELECT id FROM items WHERE id=$1`, [urunId]);
