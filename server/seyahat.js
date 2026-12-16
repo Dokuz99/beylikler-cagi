@@ -441,7 +441,13 @@ async function haydutluk(pool, playerId, hedefId) {
         baslik: basarili ? 'Soyuldun' : 'Saldırıya direndin', mesaj: hedefMesaj });
     }
     return { basarili, hedef: b.username, akce: alinanAkce,
-      esyaAdet, esyalar: alinanEsya, sans };
+      esyaAdet, esyalar: alinanEsya, sans,
+      sonuc: basarili
+        ? `${b.username} soyuldu · ${alinanAkce} akçe`
+          + (esyaAdet ? ` ve ${esyaAdet} parça eşya` : '') + ' alındı'
+        : `${b.username} direndi · hiçbir şey alınamadı`,
+      // Sonuç bildirimi seyahat bitince gidecek
+      bildirim: 'Seyahat bitince bildirilecek' };
   });
 }
 
