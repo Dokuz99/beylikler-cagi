@@ -7,9 +7,15 @@ async function adminMi(c, playerId) {
   const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
   return !!(p && p.admin);
 }
+// Yolculuk süresi: admin 3 saniye, normal oyuncu 1 iş günü.
+// İş günü ayarı game_config'teki is_gunu_saat değeridir (1 iş günü = 1 saat).
+async function isGunuMs(c) {
+  const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 1)));
+  return Math.max(1, saat) * 60 * 60 * 1000;
+}
 async function sureHesapla(c, playerId, saat) {
-  if (await adminMi(c, playerId)) return 1000;
-  return Number(saat) * 60 * 60 * 1000;
+  if (await adminMi(c, playerId)) return 3000;
+  return await isGunuMs(c);
 }
 
 const { tx, ayar, sayi, duz } = inv;
@@ -69,7 +75,7 @@ async function git(pool, playerId, beylikId) {
     if (!b) throw new Error('Beylik bulunamadı');
 
     const sure = await saat(c);
-    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, sure));
+    const bitis = new Date(Date.now() + await sureHesapla(c, playerId));
 
     await c.query(
       `UPDATE players SET seyahat_bitis=$2, seyahat_hedef=$3,
@@ -124,8 +130,8 @@ async function don(pool, playerId) {
     if (p.busy_until && new Date(p.busy_until) > new Date())
       throw new Error('Şu an bir işle meşgulsün, önce işini bitir');
 
-    const sure = await saat(c);
-    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, sure));
+    const sure = await isGunuMs(c) / (60 * 60 * 1000);
+    const bitis = new Date(Date.now() + await sureHesapla(c, playerId));
     await c.query(
       `UPDATE players SET seyahat_bitis=$2, seyahat_hedef=$3,
               busy_until=$2, busy_reason='Dönüş'
