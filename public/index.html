@@ -427,6 +427,13 @@ function goster(oturumVar) {
       const yonetici = !!(v && v.player && v.player.admin);
       $('#sekmeAdmin').hidden = !yonetici;
     }).catch(() => { $('#sekmeAdmin').hidden = true; });
+    // Yoldaysa seyahat sayfasına dön: sayfa yenilenince yol kaybolmasın
+    api('/yol/sohbet').then(v => {
+      if (v && v.yolda) {
+        yolKilidi = true;
+        sayfaAc('yol');
+      }
+    }).catch(() => {});
   } else {
     $('#sekmeAdmin').hidden = true;
     $$('.sayfa').forEach(x => { if (x.id === 'sayfaAdmin') x.hidden = true; });
