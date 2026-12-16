@@ -1831,7 +1831,18 @@ function divanGorunumKur(v) {
   if (!kapi) return;
 
   kapi.onclick = () => {
-    const yetkiliMi = !!(v && v.gorev);
+    const gorev = v && v.gorev;
+
+    // KADI DİVANA GİREMEZ: hukuk işleri ayrı yürür.
+    if (gorev === 'kadi') {
+      if (uyari) {
+        uyari.hidden = false;
+        uyari.textContent = '⚔️ Kadı efendi divana giremezsiniz. Askerler yolu kesti.';
+      }
+      return;
+    }
+
+    const yetkiliMi = !!gorev;
 
     if (uyari) {
       uyari.hidden = yetkiliMi;
