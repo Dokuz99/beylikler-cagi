@@ -425,19 +425,23 @@ function goster(oturumVar) {
   $('#oturum').innerHTML = oturumVar ? '<button id="cikis">Çıkış</button>' : '';
   if (oturumVar) {
     $('#cikis').onclick = () => { setJeton(null); goster(false); };
-    sayfaAc('karakter');
     // Admin sekmesi yalnızca yöneticilere görünür
     api('/ben').then(v => {
       const yonetici = !!(v && v.player && v.player.admin);
-      $('#sekmeAdmin').hidden = !yonetici;
-    }).catch(() => { $('#sekmeAdmin').hidden = true; });
-    // Yoldaysa seyahat sayfasına dön: sayfa yenilenince yol kaybolmasın
+      const sa = $('#sekmeAdmin');
+      if (sa) sa.hidden = !yonetici;
+    }).catch(() => { const sa = $('#sekmeAdmin'); if (sa) sa.hidden = true; });
+    // Yolda mıyız? Karakter'i açmadan ÖNCE bak: sayfa boş açılıp sonra
+    // yer değiştirmesin. Cevap gelince doğru sayfa bir kez açılır.
     api('/yol/sohbet').then(v => {
       if (v && v.yolda) {
         yolKilidi = true;
         sayfaAc('yol');
+      } else {
+        yolKilidi = false;
+        sayfaAc('karakter');
       }
-    }).catch(() => {});
+    }).catch(() => sayfaAc('karakter'));
   } else {
     $('#sekmeAdmin').hidden = true;
     $$('.sayfa').forEach(x => { if (x.id === 'sayfaAdmin') x.hidden = true; });
@@ -749,9 +753,11 @@ async function haritaYukle() {
 
   $$('.haritaNokta').forEach(g => g.onclick = () => {
     const b = haritaVeri.beylikler.find(x => String(x.id) === g.dataset.beylik);
+    if (!b) return;
     secilenBeylik = b;
     const benim = b.benim_beyligim, burada = b.bulundugum;
-    $('#hataSeyahat').textContent = '';
+    const hs = $('#hataSeyahat'); if (hs) hs.textContent = '';
+    if (!$('#seyahatKutu')) return;
     if (burada) {
       $('#seyahatKutu').innerHTML = `<p><strong>${b.ad}</strong> — şu an buradasın.</p>`;
       return;
@@ -767,7 +773,9 @@ async function haritaYukle() {
     $('#seyahatNot').textContent = benim
       ? 'Dönüş ücretsizdir.'
       : `Kendi konutun bu beyliğe bağlı değilse varışta ${haritaVeri.han_ucreti} akçe han ücreti ödersin.`;
-    $('#seyahatEt').onclick = async () => {
+    const seyahatEtBtn = $('#seyahatEt');
+    if (!seyahatEtBtn) return;
+    seyahatEtBtn.onclick = async () => {
       try {
         const out = benim
           ? await api('/seyahat/don', { method: 'POST' })
