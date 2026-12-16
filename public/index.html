@@ -24,10 +24,8 @@
   </nav>
   <div id="sagUst">
     <span id="konumEtiket"></span>
-    <button id="bildirimBtn" class="zil" title="Bildirimler">🔔 <span id="bildirimSayi"></span></button>
     <span id="oturum"></span>
   </div>
-  <div id="bildirimPanel" hidden></div>
 </header>
 
 <main>
@@ -303,14 +301,6 @@
     <p class="hata" id="hataBildirim"></p>
     <div id="bildirimListe"></div>
 
-    <h3>Beylik duyurusu gönder</h3>
-    <p class="bos">Yalnızca divan görevlileri ve bey duyuru gönderebilir.</p>
-    <div class="satir">
-      <input id="duyuruBaslik2" placeholder="Başlık" maxlength="80">
-      <input id="duyuruMesaj2" placeholder="Mesaj" maxlength="500" style="width:280px">
-      <button id="duyuruGonder2">Gönder</button>
-    </div>
-    <p class="hata" id="hataDuyuru2"></p>
   </section>
 
   <section id="sayfaBeylikler" class="sayfa" hidden>
@@ -1152,15 +1142,6 @@ if (bOkundu) bOkundu.onclick = async () => {
   } catch (e) { $('#hataBildirim').textContent = e.message; }
 };
 
-const bDuyuru = $('#duyuruGonder2');
-if (bDuyuru) bDuyuru.onclick = async () => {
-  try {
-    await api('/bildirimler/duyuru', { method: 'POST', body: JSON.stringify({
-      baslik: $('#duyuruBaslik2').value, mesaj: $('#duyuruMesaj2').value, tur: 'beylik' }) });
-    $('#hataDuyuru2').textContent = 'Duyuru gönderildi.';
-    await bildirimSayfaYukle();
-  } catch (e) { $('#hataDuyuru2').textContent = e.message; }
-};
 
 // --- İŞLEM PENCERESİ (mini) -------------------------------------------------
 // Sat / Eve bırak düğmesinin hemen altında açılan küçük pencere.
