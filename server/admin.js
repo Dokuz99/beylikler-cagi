@@ -226,7 +226,7 @@ async function silahEkle(pool, playerId, itemId) {
 // Her görev tek kişiye verilir; o görev başkasındaysa önce kapatılır.
 async function gorevVer(pool, playerId, hedefId, gorev) {
   gorev = String(gorev || '').trim();
-  const izinli = ['bey', 'sancakbeyi', 'kadi', 'beylerbeyi', 'defterdar'];
+  const izinli = ['bey', 'kadi', 'beylerbeyi', 'defterdar'];
   if (!izinli.includes(gorev)) throw new Error('Geçersiz görev');
   return tx(pool, async c => {
     await kontrol(c, playerId);
@@ -456,7 +456,7 @@ async function oyuncuDuzenle(pool, playerId, hedefId, alanlar) {
     // Görev alanı verilmişse divan kaydı da güncellenir (tek görev, tek kişi)
     const gorev = alanlar.gorev;
     if (gorev !== undefined) {
-      const gecerli = ['', 'bey', 'sancakbeyi', 'kadi', 'beylerbeyi', 'defterdar'];
+      const gecerli = ['', 'bey', 'kadi', 'beylerbeyi', 'defterdar'];
       if (!gecerli.includes(String(gorev)))
         throw new Error('Geçersiz görev');
       const { rows: [h] } = await c.query(

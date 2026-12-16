@@ -432,7 +432,6 @@
       <select id="gorevOyuncu"></select>
       <select id="gorevTuru">
         <option value="bey">Bey</option>
-        <option value="sancakbeyi">Sancakbeyi</option>
         <option value="kadi">Kadı</option>
         <option value="beylerbeyi">Beylerbeyi</option>
         <option value="defterdar">Defterdar</option>
@@ -1781,7 +1780,7 @@ async function merkezYukle() {
   if (adKutu) adKutu.textContent = v.beylik.ad;
 
   // Sur: Beylik Merkezi'nde herkese görünür. Veri /merkez'den gelir.
-  // NÖBETÇİ bilgisi YALNIZCA sancakbeyine görünür (ayrı kutu: #merkezNobetci).
+  // NÖBETÇİ bilgisi YALNIZCA beylerbeyine görünür (ayrı kutu: #merkezNobetci).
   const surKutu = $('#merkezSur');
   if (surKutu) {
     const surDeger = Number((v.beylik && v.beylik.sur) || (t && t.beylik && t.beylik.sur) || 0);
@@ -1789,15 +1788,16 @@ async function merkezYukle() {
       ? `<div class="kartlar"><div class="kart"><span class="etiket">Sur</span>`
         + `<strong>Var · +${surDeger} savunma</strong></div></div>`
         + `<p class="bos">Sur, kuşatmada ve savaşta şehri korur (+${surDeger}).</p>`
-      : `<p class="bos">Bu beyliğin suru yok. Sancakbeyi sur inşası önerir, bey onaylarsa `
+      : `<p class="bos">Bu beyliğin suru yok. Beylerbeyi sur inşası önerir, bey onaylarsa `
         + `500 taş harcanır ve savaş savunmasına +100 eklenir.</p>`;
   }
 
-  // Nöbetçi kutusu: yalnızca sancakbeyi görür. Diğer görevler ve görevsizler görmez.
+  // Nöbetçi kutusu: yalnızca beylerbeyi görür. Diğer görevler ve görevsizler görmez.
   const nk = $('#merkezNobetci');
   if (nk) {
     const gorevim = v.gorev || (t && t.gorev) || '';
-    if (gorevim === 'sancakbeyi') {
+    // Nöbetçi bilgisi beylerbeyine görünür (sancakbeyi kaldırıldı).
+    if (gorevim === 'beylerbeyi') {
       const nobetciSayi = Number(v.nobetci || (t && t.nobetci) || 0);
       const nS = Number(v.nobetciSavunma || (t && t.nobetciSavunma) || 5);
       const nA = Number(v.nobetciSaldiri || (t && t.nobetciSaldiri) || 5);
@@ -2787,7 +2787,7 @@ async function secimYukle() {
 // Görev adları: panelin her bölümü aynı sözlüğü kullanır.
 // Tanım, kullanıldığı satırların ÜSTÜNDE olmalı; yoksa
 // "Cannot access before initialization" hatası çıkar.
-const gAd = { bey: 'Bey', sancakbeyi: 'Sancakbeyi', kadi: 'Kadı',
+const gAd = { bey: 'Bey', kadi: 'Kadı',
   beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar' };
 
 async function adminYukle() {
@@ -2908,7 +2908,7 @@ async function adminYukle() {
   });
 
   // Oyuncular
-  const gorevSecenek = (secili) => ['', 'bey', 'sancakbeyi', 'kadi', 'beylerbeyi', 'defterdar']
+  const gorevSecenek = (secili) => ['', 'bey', 'kadi', 'beylerbeyi', 'defterdar']
     .map(g => `<option value="${g}"${(secili || '') === g ? ' selected' : ''}>${
       g === '' ? '— görev yok —' : (gAd[g] || g)}</option>`).join('');
 

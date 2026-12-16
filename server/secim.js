@@ -6,9 +6,9 @@ const inv = require('./inventory');
 const bildirim = require('./bildirim');
 const { tx, ayar, sayi, duz } = inv;
 
-const GOREVLER = ['bey', 'sancakbeyi', 'kadi', 'beylerbeyi', 'defterdar'];
+const GOREVLER = ['bey', 'kadi', 'beylerbeyi', 'defterdar'];
 const GOREV_AD = {
-  bey: 'Bey', sancakbeyi: 'Sancakbeyi', kadi: 'Kadı',
+  bey: 'Bey', kadi: 'Kadı',
   beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar'
 };
 

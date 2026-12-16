@@ -128,7 +128,7 @@ async function durum(pool, playerId) {
     }
 
     // Nöbetçiler: aktif (süresi dolmamış) nöbetçi sayısı ve katkıları.
-    // Arayüz bu bilgiyi YALNIZCA sancakbeyine gösterir.
+    // Arayüz bu bilgiyi YALNIZCA beylerbeyine gösterir.
     let nobetci = 0;
     try {
       const nn = await c.query(

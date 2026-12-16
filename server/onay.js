@@ -7,17 +7,19 @@ const { tx, ayar, sayi, duz } = inv;
 
 // Görevler ve adları
 const GOREV_AD = {
-  bey: 'Bey', sancakbeyi: 'Sancakbeyi', kadi: 'Kadı',
+  bey: 'Bey', kadi: 'Kadı',
   beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar'
+  // Sancakbeyi görevi oyundan kaldırıldı; yetkileri beylerbeyine aktarıldı.
 };
 
 // Hangi görev hangi işlemi yapabilir (schema_v58 ile aynı).
 // Bey hiçbir işlemi doğrudan yapmaz: yalnızca gelen talebe onay ya da red verir.
 const YETKI = {
   defterdar:  ['vergi', 'fiyat', 'envanter', 'ilan', 'surilan'],
-  sancakbeyi: ['savas', 'nobet'],
+  beylerbeyi: ['savas', 'nobet', 'sur'],
   kadi:       ['hukuk']
-  // beylerbeyi görevi defterdara aktarıldı: 'ilan' yetkisi artık onda.
+  // sancakbeyi görevi oyundan kaldırıldı: savaş, nöbet ve sur beylerbeyinde.
+  // beylerbeyinin 'ilan' yetkisi defterdara aktarılmıştı.
 };
 
 const ISLEM_AD = {
@@ -53,7 +55,7 @@ async function yetkili(c, beylikId, playerId, islem) {
 // Beyin divan yonetimi: gorev atama ve kaldirma (yalnizca bey)
 async function gorevAta(pool, playerId, hedefId, gorev) {
   gorev = String(gorev || '').trim();
-  const izinli = ['', 'bey', 'sancakbeyi', 'kadi', 'beylerbeyi', 'defterdar'];
+  const izinli = ['', 'bey', 'kadi', 'beylerbeyi', 'defterdar'];
   if (!izinli.includes(gorev)) throw new Error('Geçersiz görev');
   return tx(pool, async c => {
     const { rows: [p] } = await c.query(

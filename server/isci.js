@@ -249,6 +249,16 @@ async function tarlaAgilBitir(pool, playerId, calismaId) {
         await bildirim.ekle(c, { beylikId: i.beylik_id, tur: 'beylik',
           baslik: 'Sur tamamlandı',
           mesaj: `${ISCI} işçi suru bitirdi · şehir savunması +${SAVUNMA_EK}` });
+
+        // Beylikteki her oyuncuya ayrıca kişisel bildirim gönderilir.
+        const { rows: uyeler } = await c.query(
+          `SELECT id FROM players WHERE beylik_id=$1`, [i.beylik_id]);
+        for (const u of uyeler) {
+          await bildirim.ekle(c, { playerId: u.id, tur: 'islem',
+            baslik: 'Beyliğin suru tamamlandı',
+            mesaj: `${ISCI} işçi suru bitirdi · şehir savunması +${SAVUNMA_EK}` })
+            .catch(() => {});
+        }
         return { ucret: i.ucret, tip: i.tip, tamamlandi: true,
           isci: tamam, sur: SAVUNMA_EK };
       }
