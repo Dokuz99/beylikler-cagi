@@ -1992,6 +1992,36 @@ async function divanListeKur(v) {
   }
 }
 
+// Yolculuk denetimi: sayfa acikken duzenli araliklarla sunucuya sorar.
+// Varisi sunucu yapar; bu dongu ekrani haberdar eder.
+// Varistan sonra konum, harita ve panel kendiliginden tazelenir.
+let konumZaman = null;
+let sonKonum = null;
+
+function konumDenetimiBaslat() {
+  if (konumZaman) return;
+  konumZaman = setInterval(async () => {
+    try {
+      if (!jeton()) return;
+      const v = await api('/yol/sohbet');
+      const suan = v && v.yolda ? 'yolda' : 'yerinde';
+
+      // Yoldan yerine donus: varis gerceklesti
+      if (sonKonum === 'yolda' && suan === 'yerinde') {
+        yolKilidi = false;
+        const panel = $('#yolPanel');
+        if (panel) panel.hidden = true;
+        if (yolZaman) { clearInterval(yolZaman); yolZaman = null; }
+        // Konum yazilari ve harita tazelenir
+        await karakterYukle().catch(() => {});
+        await haritaYukle().catch(() => {});
+        bildirimYukle().catch(() => {});
+      }
+      sonKonum = suan;
+    } catch (e) { /* sessiz: denetim hata verse de oyun akmali */ }
+  }, 4000);
+}
+
 // --- SEYAHAT SAYFASI --------------------------------------------------------
 // Yolda olan oyuncu bu sayfada bekler: yoldaşlar, sohbet ve haydutluk.
 let yolZaman = null;
@@ -2906,6 +2936,7 @@ $('#formKayit').onsubmit = async (e) => {
 
 (async function basla() {
   await beylikleriYukle().catch(() => {});
+  konumDenetimiBaslat();
   if (!jeton()) return goster(false);
   // Önce oturum doğrulanır; jeton geçerli değilse giriş ekranına dönülür.
   // Bu sıra önemli: sayfa açılırken atılan giysi isteği jetonu taşımalı.
