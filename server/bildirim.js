@@ -7,6 +7,10 @@ const { ayar, sayi, duz } = inv;
 // Bildirim ekle (transaction içinden çağrılır)
 // playerId null verilirse beylik geneli bildirim olur.
 async function ekle(c, { playerId = null, beylikId = null, tur = 'islem', baslik, mesaj = '' }) {
+  // Beylik duyuruları oyunculara GÖSTERİLMEZ. Kayıt tutulur (divan ve bey
+  // işlem listesinde görünür) ama oyuncunun bildirim kutusuna düşmez.
+  if (tur === 'beylik' && !playerId) return;
+
   const acikAnahtar = tur === 'beylik' ? 'bildirim_beylik' : 'bildirim_islemler';
   const acik = duz(await ayar(c, acikAnahtar, 'true')) === 'true';
   if (!acik && tur !== 'admin') return;
@@ -25,9 +29,9 @@ async function listele(pool, playerId) {
       `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
     const limit = sayi(duz(await ayar(c, 'bildirim_sayisi', 30)));
     const { rows } = await c.query(
+      // Beylik duyuruları (player_id IS NULL) oyuncuya gösterilmez.
       `SELECT id, tur, baslik, mesaj, okundu, at FROM bildirimler
         WHERE (player_id = $1)
-           OR (player_id IS NULL AND beylik_id = $2)
            OR (player_id IS NULL AND beylik_id IS NULL AND tur = 'admin')
         ORDER BY at DESC LIMIT $3`,
       [playerId, p.beylik_id, limit]);
@@ -35,7 +39,6 @@ async function listele(pool, playerId) {
       `SELECT COUNT(*) AS n FROM bildirimler
         WHERE okundu = FALSE
           AND ((player_id = $1)
-            OR (player_id IS NULL AND beylik_id = $2)
             OR (player_id IS NULL AND beylik_id IS NULL AND tur = 'admin'))`,
       [playerId, p.beylik_id]);
     return { bildirimler: rows, okunmamis: Number(sayi2.n) };
