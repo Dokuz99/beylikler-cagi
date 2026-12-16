@@ -448,8 +448,10 @@ async function uygula(c, beylikId, islem, veri) {
   if (islem === 'nobet') {
     // Nöbetçi asker ilanı: 1 gün sürer, 20 akçe, 3-5 kişi
     const ucret = sayi(duz(await ayar(c, 'nobet_ucret', 20)));
-    const enAz = sayi(duz(await ayar(c, 'nobet_min', 3)));
-    const enCok = sayi(duz(await ayar(c, 'nobet_max', 5)));
+    // Nöbetçi sayısı: en az 1, en fazla nobet_max (varsayılan 10).
+    // Kontenjan kadar kişi alınır; her biri +5 savunma +5 saldırı.
+    const enAz = 1;
+    const enCok = sayi(duz(await ayar(c, 'nobet_max', 10)));
     const gun = sayi(duz(await ayar(c, 'nobet_gun', 1)));
     let kisi = Number(veri.kisi || enAz);
     if (!Number.isInteger(kisi) || kisi < enAz || kisi > enCok)
@@ -472,7 +474,7 @@ async function uygula(c, beylikId, islem, veri) {
         `INSERT INTO ilanlar (beylik_id, tip, urun_id, arac_id, ucret, kontenjan,
                               veren_id, is_turu, aktif)
          VALUES ($1,'nobet','odun','bicak',$2,$3,NULL,'nobet',TRUE) RETURNING id`,
-        [beylikId, ucret, kisi]);
+        [beylikId, ucret, kisi]);   // kontenjan = nöbetçi sayısı
       i = r.rows[0];
       await c.query('RELEASE SAVEPOINT nobet_ekle');
     } catch (e) {
@@ -488,20 +490,16 @@ async function uygula(c, beylikId, islem, veri) {
 
     await c.query(`UPDATE beyliks SET hazine = hazine - $1 WHERE id=$2`, [toplam, beylikId]);
 
-    // NOBETCILER: her nöbetçi kaydedilir. Haydutlukta +5 savunma,
-    // +5 saldırı verir. Süre dolunca sayılmaz.
+    // NOBETCI KAYDI BURADA ACILMAZ. Ilan yalnizca kac kisilik oldugunu
+    // belirtir; nöbetçi kaydi her BASVURAN oyuncu icin iseGir'de acilir.
+    // Böylece savunma, gercek nöbetçi sayisindan hesaplanir.
     const N_S = sayi(duz(await ayar(c, 'nobetci_savunma', 5)));
     const N_A = sayi(duz(await ayar(c, 'nobetci_saldiri', 5)));
-    await c.query(
-      `INSERT INTO nobetciler (beylik_id, adet, saldiri, savunma, basladi, bitis)
-       VALUES ($1,$2,$3,$4, now(), now() + ($5 || ' hours')::interval)`,
-      [beylikId, kisi, N_A, N_S, Math.max(1, gun) * 24])
-      .catch(e => { if (e.code !== '42P01') throw e; });
 
     await bildirim.ekle(c, { beylikId, tur: 'beylik', baslik: 'Nöbetçi ilanı',
-      mesaj: `${kisi} nöbetçi · ${ucret} akçe · ${gun} gün · `
-        + `her biri +${N_S} savunma +${N_A} saldırı` });
-    return { ozet: `${kisi} nöbetçi ilanı (${toplam} akçe) · +${N_S * kisi} savunma` };
+      mesaj: `${kisi} kişilik nöbet ilanı · ${ucret} akçe · ${gun} gün · `
+        + `her nöbetçi +${N_S} savunma +${N_A} saldırı` });
+    return { ozet: `${kisi} kişilik nöbet ilanı (${toplam} akçe)` };
   }
 
   if (islem === 'hukuk') {

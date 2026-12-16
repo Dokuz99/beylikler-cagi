@@ -279,6 +279,24 @@ async function iseGir(pool, playerId, ilanId) {
     await c.query(`UPDATE ilanlar SET dolu = dolu + 1 WHERE id=$1`, [i.id]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, 'İş: ' + i.tip]);
+
+    // NOBET ILANI: her basvuran oyuncu 1 nobetci sayilir.
+    // Boylece savunma gercek kisi sayisindan hesaplanir; 1 kisi
+    // basvurursa +5, 3 kisi basvurursa +15 gelir.
+    if (i.is_turu === 'nobet' || i.tip === 'nobet') {
+      const nS = sayi(duz(await ayar(c, 'nobetci_savunma', 5)));
+      const nA = sayi(duz(await ayar(c, 'nobetci_saldiri', 5)));
+      // Nöbet süresi: ilanın bitişi (iş süresi) kadar
+      await c.query(
+        `INSERT INTO nobetciler (beylik_id, player_id, adet, saldiri, savunma,
+                                basladi, bitis)
+         VALUES ($1,$2,1,$3,$4, now(), $5)`,
+        [i.beylik_id, playerId, nA, nS, bitis])
+        .catch(e => { if (e.code !== '42P01') throw e; });
+      await c.query(
+        `UPDATE ilanlar SET aktif = (dolu + 1 < kontenjan) WHERE id=$1`, [i.id])
+        .catch(() => {});
+    }
     await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'İşe girdin',
       mesaj: `${i.tip} işi · bitiş ${bitis.toLocaleString('tr-TR')} · ücret ${i.ucret} akçe` });
     if (i.veren_id) await bildirim.ekle(c, { playerId: i.veren_id, tur: 'islem',
