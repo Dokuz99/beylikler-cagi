@@ -10,7 +10,6 @@ async function adminMi(c, playerId) {
   return !!(p && p.admin);
 }
 async function sureHesapla(c, playerId, saat) {
-  if (await adminMi(c, playerId)) return 1000;
   return Number(saat) * 60 * 60 * 1000;
 }
 
@@ -26,6 +25,11 @@ async function yerindeMi(c, playerId) {
   return Number(p.beylik_id) === Number(p.yer_id);
 }
 async function yerKontrol(c, playerId) {
+  // Yonetici her yerden calisir: konum ve zindan kontrolu uygulanmaz
+  const { rows: [yn] } = await c.query(
+    `SELECT admin FROM players WHERE id=$1`, [playerId])
+    .catch(() => ({ rows: [null] }));
+  if (yn && yn.admin) return;
   // Zindan: ceza suresi boyunca tarla islemi yapilamaz
   try {
     const hukuk = require('./hukuk');

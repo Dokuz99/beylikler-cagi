@@ -15,7 +15,7 @@ async function isGunuMs(c) {
   return Math.max(1, saat) * 60 * 60 * 1000;
 }
 async function sureHesapla(c, playerId, saat) {
-  if (await adminMi(c, playerId)) return 3000;
+
   return await isGunuMs(c);
 }
 

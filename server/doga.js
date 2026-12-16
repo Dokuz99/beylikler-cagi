@@ -11,7 +11,6 @@ async function adminMi(c, playerId) {
 }
 // Süre hesabı: admin için 1 saniye, diğerleri için verilen saat
 async function sureHesapla(c, playerId, saat) {
-  if (await adminMi(c, playerId)) return 1000;
   return Number(saat) * 60 * 60 * 1000;
 }
 

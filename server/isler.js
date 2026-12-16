@@ -8,7 +8,6 @@ async function adminMi(c, playerId) {
   return !!(p && p.admin);
 }
 async function sureHesapla(c, playerId, saat) {
-  if (await adminMi(c, playerId)) return 1000;
   return Number(saat) * 60 * 60 * 1000;
 }
 
@@ -289,7 +288,7 @@ async function bitir(pool, playerId, calismaId) {
       `SELECT * FROM calismalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [calismaId, playerId]);
     if (!cal) throw new Error('Çalışma bulunamadı');
     if (cal.teslim) throw new Error('Bu çalışma zaten teslim edildi');
-    if (!(await adminMi(c, playerId)) && new Date(cal.bitis) > new Date())
+    if (new Date(cal.bitis) > new Date())
       throw new Error('İş süresi henüz dolmadı');
 
     const { rows: [ilan] } = await c.query(
