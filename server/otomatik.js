@@ -200,7 +200,9 @@ async function ilanBitir(c, cal) {
     `SELECT * FROM ilanlar WHERE id=$1 FOR UPDATE`, [cal.ilan_id]);
   if (!i) return 'ilan bulunamadı';
   const beylikId = i.beylik_id;
-  const beylikIlani = i.tip === 'odun' || i.tip === 'maden';
+  // SUR İŞ İLANI: madencilik sayılmaz, kendi yolu vardır.
+  const surIlani = String(i.is_turu || '') === 'sur';
+  const beylikIlani = !surIlani && (i.tip === 'odun' || i.tip === 'maden');
 
   if (beylikIlani) {
     // Ödünç aracı beyliğe geri al

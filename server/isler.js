@@ -261,7 +261,9 @@ async function iseGir(pool, playerId, ilanId) {
 
     // Araç yalnızca beylik ilanlarında (odun/maden) beylik envanterinden ödünç verilir.
     // Tarla/ağıl ilanlarında araç işlemi yapılmaz; malzeme ilan verenin çadırından kullanılır.
-    const beylikIlani = i.tip === 'odun' || i.tip === 'maden';
+    // Sur ilanı madencilik sayılmaz; araç ödünç verilmez.
+    const surIlani = String(i.is_turu || '') === 'sur';
+    const beylikIlani = !surIlani && (i.tip === 'odun' || i.tip === 'maden');
     if (beylikIlani) {
       await inv.beylikDus(c, i.beylik_id, i.arac_id, 1);
       await inv.ekle(c, playerId, i.arac_id, 1);
