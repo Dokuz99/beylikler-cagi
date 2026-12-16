@@ -161,27 +161,47 @@ async function basla(pool, playerId, tip, urunId) {
       cikti = tip === 'odun' ? 'odun' : 'balik';
     }
 
-    // Araç: odun için balta, maden için kazma, balık için olta
+    // Araç: odun için balta, maden için kazma.
+    // Balıkta araç zorunluluğu aşağıda ayrıca ele alınır (olta ya da kayık).
     const arac = tip === 'odun' ? 'balta' : tip === 'maden' ? 'kazma' : 'olta';
-    const { rows: [a] } = await c.query(
-      `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, arac]);
-    if (!a || Number(a.qty) < 1) {
-      const adlar = { balta: 'balta', kazma: 'kazma', olta: 'olta' };
-      throw new Error(`${adlar[arac]} gerekir`);
+    if (tip !== 'balik') {
+      const { rows: [a] } = await c.query(
+        `SELECT qty FROM inventory WHERE player_id=$1 AND item_id=$2`, [playerId, arac]);
+      if (!a || Number(a.qty) < 1) {
+        const adlar = { balta: 'balta', kazma: 'kazma' };
+        throw new Error(`${adlar[arac]} gerekir`);
+      }
     }
 
-    // Balık: sandalla çıkılırsa kürek de gerekir. Sandal küreksiz çalışmaz.
+    // Balık: OLTA ya da KAYIK yeterlidir. Kürek gerekmez.
+    // İkisi de varsa oyuncu seçer: 'olta' ya da 'kayik'.
+    // Seçim verilmezse olta tercih edilir.
+    const { rows: [o] } = await c.query(
+      `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='olta'`, [playerId]);
+    const { rows: [k] } = await c.query(
+      `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='kayik'`, [playerId]);
+    const oltaVar = !!(o && Number(o.qty) >= 1);
+    const kayikVar = !!(k && Number(k.qty) >= 1);
     let sandal = false;
+
     if (tip === 'balik') {
-      const { rows: [k] } = await c.query(
-        `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='kayik'`, [playerId]);
-      if (k && Number(k.qty) >= 1) {
-        const { rows: [kur] } = await c.query(
-          `SELECT qty FROM inventory WHERE player_id=$1 AND item_id='kurek'`, [playerId]);
-        if (!kur || Number(kur.qty) < 1)
-          throw new Error('Sandalın var ama küreğin yok; sandal küreksiz çalışmaz');
+      const secim = String(urunId || '').trim().toLowerCase();
+      if (!oltaVar && !kayikVar)
+        throw new Error('Balık tutmak için olta ya da kayık gerekir');
+      // Seçim verilmişse ona uyulur
+      if (secim === 'kayik' || secim === 'sandal') {
+        if (!kayikVar) throw new Error('Kayığın yok; oltayla tutabilirsin');
         sandal = true;
+      } else if (secim === 'olta') {
+        if (!oltaVar) throw new Error('Oltan yok; kayıkla tutabilirsin');
+        sandal = false;
+      } else {
+        // Seçim yok: ikisi de varsa olta tercih edilir
+        sandal = !oltaVar && kayikVar;
       }
+      // sandal false ise olta kullanilacak: oltasi yoksa hata
+      if (!sandal && !oltaVar)
+        throw new Error('Oltan yok; kayıkla tutabilirsin');
     }
 
     // ÜCRET: yalnızca maden işinde, beylik kasasından oyuncuya ödenir
