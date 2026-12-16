@@ -1112,15 +1112,13 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
       .map(n => `<option value="${n}"${n === elinde ? ' selected' : ''}>${n}</option>`)
       .join('');
     const adetSatiri = `<label class="miniEtiket">Adet
-        <select class="miniAdet adetKutu">${secenek}</select></label>
-        <span class="bos miniStok">stok ${elinde}</span>`;
+        <select class="miniAdet adetKutu">${secenek}</select></label>`;
     kutu.innerHTML = fiyatVar
       ? `<div class="miniSatir">
            ${adetSatiri}
            <label class="miniEtiket">Fiyat
              <input class="miniFiyat adetKutu" type="number" min="${min}" max="${max}" value="${min}">
            </label>
-           <span class="bos miniAralik">${min}-${max} akçe</span>
            <span class="miniDugmeler">
              <button class="miniTamam">Satışa koy</button>
              <button type="button" class="miniVazgec">Vazgeç</button>
