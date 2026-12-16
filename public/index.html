@@ -2776,116 +2776,12 @@ function onayOzet(veri) {
 
 // --- SEÇİM ------------------------------------------------------------------
 async function secimYukle() {
-  const v = await api('/secim');
-  $('#hataGrup').textContent = ''; $('#hataOy').textContent = '';
-  const durumAd = { adaylik: 'Adaylık süresi', oylama: 'Oylama açık', bitti: 'Bitti', iptal: 'İptal' };
-
-  $('#secimOzet').innerHTML = `<div class="kartlar">
-      <div class="kart"><span class="etiket">Dönem</span><strong>${v.secim.donem}</strong></div>
-      <div class="kart"><span class="etiket">Durum</span><strong>${durumAd[v.secim.durum] || v.secim.durum}</strong></div>
-      <div class="kart"><span class="etiket">Bitiş</span><strong>${new Date(v.secim.bitis).toLocaleString('tr-TR')}</strong></div>
-      <div class="kart"><span class="etiket">Katılım ücreti</span><strong>${v.k.katilim} akçe</strong></div>
-      <div class="kart"><span class="etiket">Grup büyüklüğü</span><strong>${v.k.grupBuyukluk} kişi</strong></div>
-      <div class="kart"><span class="etiket">Özellik şartı</span><strong>${v.k.ozellikSinir}</strong></div>
-    </div>
-    <p class="bos">Adaylık durumun: ${
-      v.uygun.ozellikTam ? 'özellikler tam' : `özellikler ${v.k.ozellikSinir} olmalı`}
-      · akçen ${v.uygun.akce} (${v.uygun.akceYeter ? 'yeterli' : 'yetersiz'})</p>
-    <p class="hata" id="grupNeden"></p>`;
-
-  // Düğme kapalıysa nedenini yaz
-  {
-    const nedenler = [];
-    if (!v.uygun.ozellikTam) nedenler.push(`Güç, Zeka ve Karizma'nın üçü de ${v.k.ozellikSinir} olmalı (senin: ${v.benimOzellik.guc}/${v.benimOzellik.zeka}/${v.benimOzellik.karizma}).`);
-    if (!v.uygun.akceYeter) nedenler.push(`Katılım ücreti ${v.k.katilim} akçe, kasanda ${v.uygun.akce} var.`);
-    if (v.benimGrup) nedenler.push('Bu dönemde zaten bir gruptasın.');
-    if (v.secim.durum !== 'adaylik') nedenler.push('Adaylık süresi kapandı; oylama aşamasında grup kurulamaz.');
-    $('#grupNeden').textContent = nedenler.length ? 'Grup kuramazsın: ' + nedenler.join(' ') : '';
-  }
-
-  // Gruplar
-  $('#secimGruplar').innerHTML = v.gruplar.length
-    ? '<table><tr><th>Grup</th><th>Kurucu</th><th>Üye</th><th>Oy</th><th>Görevler</th><th></th></tr>' +
-      v.gruplar.map(g => {
-        const gorevler = (g.uyeler || []).map(u => `${u.gorev}: ${u.username}`).join(', ');
-        const dolu = (g.uyeler || []).length >= v.k.grupBuyukluk;
-        const katilDugme = (v.secim.durum === 'adaylik' && !v.benimGrup && !dolu)
-          ? `<button data-katil="${g.id}">Katıl</button>` : '';
-        const oyDugme = (v.secim.durum === 'oylama' && !v.benimGrup)
-          ? `<button data-oy="${g.id}">${v.oyum === g.id ? 'Oyun (değiştir)' : 'Oy ver'}</button>` : '';
-        return `<tr><td>${g.ad}</td><td>${g.kurucu}</td><td>${g.uye}/${v.k.grupBuyukluk}</td>
-          <td>${g.oy}</td><td>${gorevler || '-'}</td><td>${katilDugme} ${oyDugme}</td></tr>`;
-      }).join('') + '</table>'
-    : '<p class="bos">Bu dönemde henüz grup kurulmadı. İlk grubu sen kur.</p>';
-
-  // Divan: yalnizca beylik yetkilileri gorur (bey, divan uyeleri).
-  // Gorevsiz oyuncuya bu liste gosterilmez.
-  const divanListe = $('#secimDivan');
-  const divanGorunur = false;   // divan listesi ayri sayfada gosterilir
-  divanListe.parentElement.hidden = !divanGorunur;
-  if (!divanGorunur) {
-    divanListe.innerHTML = '';
-  } else {
-    divanListe.innerHTML = v.divan.length
-      ? '<table><tr><th>Görev</th><th>Oyuncu</th></tr>' +
-        v.divan.map(d => `<tr><td>${d.gorev}</td><td>${d.username}</td></tr>`).join('') + '</table>'
-      : '<p class="bos">Divan henüz kurulmadı. Seçim bitince görevliler buraya gelir.</p>';
-  }
-
-  // Grup kurma: şartlar tutmuyorsa düğmeyi kapat
-  $('#formGrupKur').querySelector('button').disabled =
-    !v.uygun.ozellikTam || !v.uygun.akceYeter || !!v.benimGrup || v.secim.durum !== 'adaylik';
-
-  $$('[data-katil]').forEach(b => b.onclick = async () => {
-    try {
-      const out = await api('/secim/katil', { method: 'POST',
-        body: JSON.stringify({ grupId: Number(b.dataset.katil) }) });
-      alert(`Gruba katıldın. Görevin: ${out.gorevAd}. Ödenen: ${out.odenen} akçe.`);
-      await secimYukle(); await karakterYukle();
-    } catch (e) { $('#hataOy').textContent = e.message; }
-  });
-
-  $$('[data-oy]').forEach(b => b.onclick = async () => {
-    try {
-      await api('/secim/oy', { method: 'POST',
-        body: JSON.stringify({ grupId: Number(b.dataset.oy) }) });
-      $('#hataOy').textContent = 'Oyun kaydedildi.';
-      await secimYukle();
-    } catch (e) { $('#hataOy').textContent = e.message; }
-  });
-
-  // Admin: seçim beklemeden bey ol
-  $('#dogrudanBey').hidden = !v.yonetici;
-  $('#dogrudanBey').onclick = async () => {
-    try {
-      await api('/secim/bey', { method: 'POST' });
-      $('#hataBey').textContent = 'Bey oldun; tahta oturdun.';
-      await merkezYukle(); await beylikYukle();
-    } catch (e) { $('#hataBey').textContent = e.message; }
-  };
-
-  $('#oylamaBaslat').onclick = async () => {
-    try {
-      const out = await api('/secim/oylama', { method: 'POST' });
-      $('#hataOy').textContent = out.durum === 'oylama'
-        ? 'Oylama başladı.' : `Seçim durumu: ${out.durum}`;
-      await secimYukle();
-    } catch (e) { $('#hataOy').textContent = e.message; }
-  };
+  // Seçim ve gruplar bölümü Divan Merkezi'nden kaldırıldı.
+  // Kutular artık yok; bu fonksiyon yalnızca uyumluluk için duruyor.
+  const kutu = $('#secimOzet');
+  if (!kutu) return;
 }
 
-$('#formGrupKur').onsubmit = async (e) => {
-  e.preventDefault();
-  $('#hataGrup').textContent = '';
-  const f = Object.fromEntries(new FormData(e.target));
-  try {
-    const out = await api('/secim/grup', { method: 'POST',
-      body: JSON.stringify({ ad: f.ad }) });
-    alert(`Grup kuruldu: ${out.ad}. Ödenen: ${out.odenen} akçe. Sen Bey'sin.`);
-    e.target.reset();
-    await secimYukle(); await karakterYukle();
-  } catch (err) { $('#hataGrup').textContent = err.message; }
-};
 
 // --- ADMIN PANELİ -----------------------------------------------------------
 // Görev adları: panelin her bölümü aynı sözlüğü kullanır.
