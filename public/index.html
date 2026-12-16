@@ -2417,6 +2417,11 @@ function gorevPanelKur(v) {
          || '<option value="">beyliğin madeni yok</option>')
       + '</select> <input id="gv-ucret" type="number" min="0" value="100" style="width:80px" placeholder="Ücret">'
       + ' <input id="gv-kontenjan" type="number" min="1" value="1" style="width:60px" placeholder="Kişi">',
+    pazaral: () => '<b>Pazardan al:</b> <input id="gv-purun" maxlength="40"'
+      + ' placeholder="Ürün kodu" style="width:110px">'
+      + ' <input id="gv-pfiyat" type="number" min="1" value="10" style="width:60px" placeholder="Fiyat">'
+      + ' <input id="gv-padet" type="number" min="1" value="1" style="width:55px" placeholder="Adet">'
+      + ' <span class="bos">Akçe beylik kasasından çıkar, ürün beylik deposuna girer.</span>',
     envanter: () => '<b>Ürün:</b> <select id="gv-item">'
       + ((v.beylikEnvanter || []).map(a =>
           `<option value="${a.item_id}">${a.simge || ''} ${a.ad} (${a.qty})</option>`).join('')
@@ -2430,7 +2435,7 @@ function gorevPanelKur(v) {
         <b>${islemAd[islem] || islem}</b>
         ${(alanlar[islem] || (() => ''))()}
         <input id="gv-not-${islem}" placeholder="Beye not (sebep)" style="width:180px">
-        <button data-gorev-gonder="${islem}">Beye sun</button>
+        <button data-gorev-gonder="${islem}">${islem === 'pazaral' ? 'Al (onaysız)' : 'Beye sun'}</button>
       </div>`).join('')
     : '<p class="bos">Yetkili işlem yok.</p>';
 
@@ -2447,12 +2452,23 @@ function gorevPanelKur(v) {
     if (islem === 'hukuk') veri = { konu: deger('gv-konu'), karar: deger('gv-karar') };
     if (islem === 'ilan') veri = { urunId: deger('gv-urun'), ucret: Number(deger('gv-ucret')),
       kontenjan: Number(deger('gv-kontenjan')) };
+    if (islem === 'pazaral') veri = { itemId: deger('gv-purun'),
+      fiyat: Number(deger('gv-pfiyat')), adet: Number(deger('gv-padet')) };
     if (islem === 'envanter') veri = { itemId: deger('gv-item'),
       adet: Number(deger('gv-sadet')), fiyat: Number(deger('gv-sfiyat')) };
     veri.not = deger('gv-not-' + islem) || '';
     try {
-      await api('/onay/istek', { method: 'POST', body: JSON.stringify({ islem, veri }) });
-      $('#hataGorev').textContent = 'Öneri beyin onayına gönderildi.';
+      const out = await api('/onay/istek', { method: 'POST',
+        body: JSON.stringify({ islem, veri }) });
+      // Onaysız işlemler anında uygulanır: sonucu doğrudan yaz.
+      const kutu = $('#hataGorevIslem');
+      if (out && out.dogrudan) {
+        kutu.textContent = 'Uygulandı: ' + out.ozet;
+        await merkezYukle().catch(() => {});
+        await karakterYukle().catch(() => {});
+      } else {
+        $('#hataGorev').textContent = 'Öneri beyin onayına gönderildi.';
+      }
       await onayYukle();
     } catch (e) { $('#hataGorevIslem').textContent = e.message; }
   });
@@ -2694,6 +2710,10 @@ function onayOzet(veri) {
     bitir: 'Savaşı bitirme' };
   const urunAd = { bugday: 'Buğday', misir: 'Mısır', odun: 'Odun',
     altin: 'Altın', gumus: 'Gümüş', zumrut: 'Zümrüt', tas: 'Taş', demir: 'Demir' };
+
+  // Pazardan alım: {itemId, fiyat, adet}
+  if (v.itemId !== undefined && v.fiyat !== undefined && v.adet !== undefined)
+    return `${v.adet} ${v.itemId} · ${v.fiyat} akçe · pazardan beylik adına`;
 
   // Sur inşası: {} -> "500 taş → savunma +100"
   if (v.sur !== undefined || (Object.keys(v).length === 1 && v.not !== undefined))
