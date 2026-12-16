@@ -1640,13 +1640,15 @@ async function agilYukle() {
     }).join('');
     // İlan kutusu: bu hayvana uygun işler ve ücret (en fazla 50 akçe)
     const ilanIsler = isler.filter(t => t !== 'kirpma' || h.tur === 'koyun');
+    // İlan kutusu: hayvan 1 günlük olduktan sonra da görünür kalır.
+    // (hazir=false ise yalnızca "İş ilanı ver" düğmesi kilitli olur.)
     const ilanKutu = h.adet > 0
       ? `<select id="agilIs-${h.tur}" class="adetKutu">
            ${ilanIsler.map(tip => `<option value="${tip}">${isTanimi[tip].ad}</option>`).join('')}
          </select>
          <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
            id="agilUcret-${h.tur}" class="adetKutu" style="width:56px">
-         <button data-agililan="${h.tur}">İş ilanı ver</button>`
+         <button data-agililan="${h.tur}"${hazir ? '' : ' disabled'}>İş ilanı ver</button>`
       : '';
     return `<tr>
       <td>${h.simge} ${h.ad}</td><td>${h.adet} / ${h.kapasite}</td>
