@@ -186,12 +186,28 @@ async function al(pool, playerId, itemId, fiyat, adet, kaynak = 'kendi') {
       kalan -= alinan;
     }
 
-    // ÜRÜN: beylik için beylik envanterine, kendi için çadıra
+    // ÜRÜN: beylik için beylik envanterine.
+    // Kendi alımında: kendi beyliğindeysen çadıra, DIŞINDAYSA doğrudan
+    // envantere girer (başka beylikteyken çadırına bırakamazsın).
     let nereye;
     if (kaynak === 'beylik') {
       await inv.beylikEkle(c, p.beylik_id, itemId, adet);
       nereye = 'beylik';
     } else {
+      const { rows: [yer] } = await c.query(
+        `SELECT COALESCE(bulundugu_beylik, beylik_id) = beylik_id AS kendi
+           FROM players WHERE id=$1`, [playerId]);
+      const kendiYerinde = !!(yer && yer.kendi);
+
+      if (!kendiYerinde) {
+        // Kendi beyliğinde değil: ürün doğrudan envantere
+        await inv.ekle(c, playerId, itemId, adet);
+        nereye = 'envanter';
+        await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Satın aldın',
+          mesaj: `${adet} adet · ${tutar} akçe ödendi · kendi beyliğinde olmadığın için envanterine kondu` });
+        return { itemId, adet, tutar, kaynak, nereye };
+      }
+
       const { rows: cadir } = await c.query(
         `SELECT 1 FROM cadirlar WHERE player_id=$1`, [playerId]);
       if (!cadir.length) throw new Error('Önce çadırını kurmalısın; ürün çadıra bırakılır');

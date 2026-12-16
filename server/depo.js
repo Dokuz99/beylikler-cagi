@@ -18,7 +18,7 @@ async function yerKontrol(c, playerId) {
     `SELECT admin FROM players WHERE id=$1`, [playerId]);
   if (p && p.admin) return;   // admin her yerden işlem yapar
   if (!(await yerindeMi(c, playerId)))
-    throw new Error('Çadırın kendi beyliğinde; uzaktan depoya işlem yapamazsın. Önce kendi beyliğine dön.');
+    throw new Error('Çadırın kendi beyliğinde. Uzaktan çadıra bırakamaz, çadırdan alamazsın — önce kendi beyliğine dön.');
 }
 
 async function kapasite(c) {
