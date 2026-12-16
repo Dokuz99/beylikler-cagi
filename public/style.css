@@ -177,6 +177,27 @@ td input, td select { width: auto; margin-top: 0; }
 }
 .sohbetSatir { margin-bottom: 6px; line-height: 1.45; }
 
+/* Sohbette kullanici adi: tiklanabilir ama normal metin gibi durur */
+button.kisiAd {
+  padding: 0; margin: 0; border: none; background: none;
+  color: inherit; font: inherit; font-weight: 700;
+  cursor: pointer; text-decoration: none;
+}
+button.kisiAd:hover { text-decoration: underline; background: none; color: inherit; }
+
+/* Kisi menusu: arkadas ekle / sikayet et */
+.kisiPencere {
+  position: fixed; inset: 0; background: rgba(30,20,10,.35);
+  display: flex; align-items: center; justify-content: center; z-index: 50;
+}
+.kisiIcerik {
+  background: #fffdf7; border: 1px solid var(--altin); border-radius: 8px;
+  padding: 12px 14px; max-width: 260px; width: 88%;
+  display: flex; flex-direction: column; gap: 8px; font-size: 12px;
+}
+.kisiDugmeler { display: flex; flex-direction: column; gap: 4px; }
+.kisiDugmeler button { padding: 3px 8px; font-size: 11px; text-align: center; }
+
 /* Sikayet dugmesi: sohbet metninden ayri, kucuk ve soluk */
 button.sikayetKucuk {
   padding: 0 5px; font-size: 9px; line-height: 1.4;
