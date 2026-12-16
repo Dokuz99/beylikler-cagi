@@ -307,6 +307,11 @@ app.post('/api/admin/maden/rezerv', wrap(async r =>
   admin.madenRezerv(pool, uid(r), Number(r.body && r.body.kaynak),
     r.body && r.body.deger)));
 app.post('/api/admin/maden/doldur', wrap(async r => admin.madenDoldur(pool, uid(r))));
+// Ürün fiyat sınırları: en alt ve en üst fiyat, ürün başına
+app.get('/api/admin/fiyat', wrap(async r => admin.fiyatListe(pool, uid(r))));
+app.post('/api/admin/fiyat/kaydet', wrap(async r =>
+  admin.fiyatKaydet(pool, uid(r), String((r.body && r.body.itemId) || ''),
+    r.body && r.body.minFiyat, r.body && r.body.maxFiyat)));
 // Yöneticiye katalogdaki her üründen hediye
 app.post('/api/admin/hediye', wrap(async r => admin.hediyeVer(pool, uid(r))));
 // Bir oyuncunun envanterini boşalt (yönetici testi)
