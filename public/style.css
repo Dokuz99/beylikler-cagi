@@ -185,6 +185,9 @@ button.kisiAd {
 }
 button.kisiAd:hover { text-decoration: underline; background: none; color: inherit; }
 
+/* Kayan islem listesi: son 50 divan islemi */
+.kutu.kaydir { max-height: 220px; overflow-y: auto; }
+
 /* Hediye penceresi: oyuncu, urun ve adet secimi */
 .hediyePencere {
   position: fixed; inset: 0; background: rgba(30,20,10,.35);

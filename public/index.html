@@ -258,19 +258,15 @@
       <div id="beylikYonetim"></div>
       <p class="hata" id="hataBeylik"></p>
       <div id="divanYonetim"></div>
+
+      <h4>Son divan işlemleri</h4>
+      <p class="bos">Beylik adına yapılan son 50 işlem: kim önerdi, bey ne karar verdi.</p>
+      <div id="divanIslemler" class="kutu kaydir"></div>
+
+      <h4>Beylik deposu</h4>
+      <div id="beylikStok"></div>
     </div>
 
-    <h3>Seçim</h3>
-    <div id="secimOzet"></div>
-    <h4>Aday grubu kur</h4>
-    <form id="formGrupKur" class="satir">
-      <input name="ad" placeholder="Grup adı" maxlength="40" required>
-      <button type="submit">Grup kur (500 akçe)</button>
-    </form>
-    <p class="hata" id="hataGrup"></p>
-    <h4>Gruplar</h4>
-    <div id="secimGruplar"></div>
-    <p class="hata" id="hataOy"></p>
   </section>
 
   <section id="sayfaKadi" class="sayfa" hidden>
@@ -2529,6 +2525,44 @@ async function divanListeKur(v) {
       : '<p class="bos">Divanda görevli yok. Aşağıdaki formdan görev verebilirsin.</p>';
   } catch (e) {
     kutu.innerHTML = '<p class="bos">Divan listesi alınamadı.</p>';
+  }
+
+  // Son 50 divan işlemi: YALNIZCA bey görür.
+  const ik = $('#divanIslemler');
+  if (ik) {
+    const bv2 = await api('/beylik2').catch(() => null);
+    const benBey = !!(bv2 && bv2.tahtta);
+    if (!benBey) {
+      ik.hidden = true;
+      ik.innerHTML = '';
+    } else {
+      ik.hidden = false;
+      const islemler = (bv2.divanIslemler || []);
+      ik.innerHTML = islemler.length
+        ? islemler.map(x => {
+            const a = x.ayrinti || {};
+            const durum = a.durum === 'onaylandi' ? '✅ onaylandı'
+              : a.durum === 'reddedildi' ? '❌ reddedildi' : '⏳ bekliyor';
+            const kod = String(x.islem || '').replace('divan:', '');
+            const ad = (window.ISLEM_AD || {})[kod] || kod;
+            return `<div class="sohbetSatir"><b>${ad}</b> · ${durum}`
+              + `<br><span class="bos">${x.isyen_ad || '—'} · `
+              + `${new Date(x.at).toLocaleString('tr-TR')}`
+              + `${a.ozet ? ' · ' + a.ozet : ''}</span></div>`;
+          }).join('')
+        : '<p class="bos">Henüz divan işlemi yok.</p>';
+    }
+
+    // Beylik deposu: bey görür
+    const sk = $('#beylikStok');
+    if (sk) {
+      const stok = (bv2 && bv2.beylikStok) || [];
+      sk.innerHTML = stok.length
+        ? '<table><tr><th>Ürün</th><th>Adet</th></tr>'
+          + stok.map(x => `<tr><td>${x.simge || ''} ${x.ad || x.item_id}</td>`
+            + `<td>${x.qty}</td></tr>`).join('') + '</table>'
+        : '<p class="bos">Beylik deposu boş ya da görme yetkin yok.</p>';
+    }
   }
 }
 

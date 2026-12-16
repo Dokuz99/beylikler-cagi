@@ -239,6 +239,14 @@ async function istek(pool, playerId, islem, veri) {
        VALUES ($1,$2,$3::jsonb,$4) RETURNING id`,
       [p.beylik_id, islem, JSON.stringify(veri || {}), playerId]);
 
+    // Öneri de kayda geçer: "bekliyor" durumuyla listelenir.
+    await c.query(
+      `INSERT INTO admin_log (player_id, islem, ayrinti) VALUES ($1,$2,$3)`,
+      [playerId, 'divan:' + islem, JSON.stringify({
+        beylik: p.beylik_id, durum: 'bekliyor', ozet: '',
+        onayId: o.id
+      })]).catch(e => { if (e.code !== '42P01') throw e; });
+
     // Beye bildirim
     const { rows: [t] } = await c.query(
       `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id])
@@ -300,9 +308,21 @@ async function karar(pool, playerId, onayId, kabul, not) {
 
     const ek = sebep ? ` · Bey notu: ${sebep}` : '';
 
+    // Divan işlemi kaydı: kim önerdi, kim karar verdi, sonuç ne oldu.
+    const logla = async (durum, ozet) => {
+      await c.query(
+        `INSERT INTO admin_log (player_id, islem, ayrinti)
+         VALUES ($1,$2,$3)`,
+        [o.isteyen, 'divan:' + o.islem, JSON.stringify({
+          beylik: p.beylik_id, durum, ozet: ozet || '',
+          kararVeren: playerId, kararVerenAd: p.username, not: sebep || ''
+        })]).catch(e => { if (e.code !== '42P01') throw e; });
+    };
+
     if (!kabul) {
       await c.query(
         `UPDATE beylik_onay SET durum='reddedildi', karar_at=now() WHERE id=$1`, [o.id]);
+      await logla('reddedildi', sebep);
       await bildirim.ekle(c, { playerId: o.isteyen, tur: 'islem',
         baslik: 'Önerin reddedildi',
         mesaj: `${ISLEM_AD[o.islem] || o.islem} önerisi bey tarafından reddedildi${ek}` });
@@ -312,6 +332,7 @@ async function karar(pool, playerId, onayId, kabul, not) {
     const sonuc = await uygula(c, p.beylik_id, o.islem, o.veri || {});
     await c.query(
       `UPDATE beylik_onay SET durum='onaylandi', karar_at=now() WHERE id=$1`, [o.id]);
+    await logla('onaylandi', sonuc.ozet);
     await bildirim.ekle(c, { playerId: o.isteyen, tur: 'islem',
       baslik: 'Önerin onaylandı',
       mesaj: `${ISLEM_AD[o.islem] || o.islem}: ${sonuc.ozet}${ek}` });
