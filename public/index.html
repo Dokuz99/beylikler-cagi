@@ -1108,16 +1108,27 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
     // Sat: adet + fiyat. Eve birak / depodan al: yalnizca adet.
     // Adet kutusu stok kadar secenekle ve STOK DEGERI SECILI gelir.
     // Kullanici isterse azaltir; varsayilan "hepsi".
+    // Adet: 1'den stok değerine kadar açılır liste; kutu 1 ile gelir,
+    // oyuncu istediği adedi seçer.
     const secenek = Array.from({ length: elinde }, (_, i) => i + 1)
-      .map(n => `<option value="${n}"${n === elinde ? ' selected' : ''}>${n}</option>`)
+      .map(n => `<option value="${n}"${n === 1 ? ' selected' : ''}>${n}</option>`)
       .join('');
     const adetSatiri = `<label class="miniEtiket">Adet
         <select class="miniAdet adetKutu">${secenek}</select></label>`;
+    // Fiyat: en alt ile en üst arasındaki her değer açılır listede.
+    // En alt değer seçili gelir; oyuncu yukarı çekebilir.
+    const fiyatAlt = Math.max(1, Math.floor(Number(min) || 1));
+    const fiyatUst = Math.max(fiyatAlt, Math.floor(Number(max) || fiyatAlt));
+    const fiyatSecenek = Array.from({ length: fiyatUst - fiyatAlt + 1 },
+      (_, i) => fiyatAlt + i)
+      .map(v => `<option value="${v}"${v === fiyatAlt ? ' selected' : ''}>${v}</option>`)
+      .join('');
+
     kutu.innerHTML = fiyatVar
       ? `<div class="miniSatir">
            ${adetSatiri}
            <label class="miniEtiket">Fiyat
-             <input class="miniFiyat adetKutu" type="number" min="${min}" max="${max}" value="${min}">
+             <select class="miniFiyat adetKutu">${fiyatSecenek}</select>
            </label>
            <span class="miniDugmeler">
              <button class="miniTamam">Satışa koy</button>
