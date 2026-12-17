@@ -1429,15 +1429,16 @@ async function ilanYukle() {
             ? `<button data-kaldir="${i.id}" class="sil">Kaldır</button>` : ''}</td></tr>`).join('') + '</table>'
     : '';
 
-  $('#calismaListe').innerHTML = v.calismalar.length
-    ? '<h3>Çalışmaların</h3><table><tr><th>İş</th><th>Ürün</th><th>Bitiş</th><th></th></tr>' +
-      v.calismalar.map(c => {
-        const bitti = new Date(c.bitis) <= new Date();
-        return `<tr><td>${c.tip}</td><td>${c.urun_id}</td>
-          <td>${new Date(c.bitis).toLocaleString('tr-TR')}</td>
-          <td>${c.teslim ? 'Teslim edildi' : bitti ? `<button data-bitir="${c.id}">Bitir ve teslim et</button>` : 'Sürüyor'}</td></tr>`;
-      }).join('') + '</table>'
-    : '';
+  // Çalışmalar listesi kaldırıldı: iş bitince sonucu bildirim olarak gelir.
+  // Suren iş varsa yalnızca ince bir satır bırakılır.
+  { const suren = (v.calismalar || []).filter(c => !c.teslim && new Date(c.bitis) > new Date());
+    $('#calismaListe').innerHTML = suren.length
+      ? '<p class="bos">' + suren.map(c => {
+          const kalan = Math.max(0, Math.ceil((new Date(c.bitis) - new Date()) / 60000));
+          return `${c.tip} · ${kalan} dk kaldı`;
+        }).join(' · ')
+        + ' — iş bitince sonucu <strong>Bildirimler</strong> sekmesinde görürsün.</p>'
+      : ''; }
 
   $$('[data-gir]').forEach(b => b.onclick = async () => {
     try {
@@ -1460,16 +1461,7 @@ async function ilanYukle() {
       await ilanYukle();
     } catch (e) { $('#hataIlan').textContent = e.message; }
   });
-  $$('[data-bitir]').forEach(b => b.onclick = async () => {
-    try {
-      const out = await api('/ilanlar/bitir', { method: 'POST',
-        body: JSON.stringify({ calismaId: Number(b.dataset.bitir) }) });
-      const yanYazi = (out.yan && out.yanAdet)
-        ? ` Ayrıca yan ürün olarak ${out.yanAdet} ${out.yanAd || out.yan} çıktı.` : '';
-      alert(`İş bitti. ${out.cikti} adet ürün ve ${out.arac} beyliğe teslim edildi. ${out.ucret} akçe ödendi.${yanYazi}`);
-      await ilanYukle(); await envanterYukle(); await karakterYukle();
-    } catch (e) { $('#hataIlan').textContent = e.message; }
-  });
+  // data-bitir kaldırıldı: işler sunucuda kendiliğinden tamamlanır.
 }
 
 // Beylik adına ilan açma: Beylik Merkezi'ndeki form (varsa)

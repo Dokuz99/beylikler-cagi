@@ -4,6 +4,7 @@
 // Ücreti beylik belirler; varsayılan 10, üst sınır 50 akçe.
 const inv = require('./inventory');
 const sureler = require('./sureler');
+const bildirim = require('./bildirim');
 
 // Admin oyuncular tüm işleri 1 saniyede yapar; diğerleri normal süreyi bekler.
 async function adminMi(c, playerId) {
@@ -333,6 +334,20 @@ async function topla(pool, playerId, calismaId) {
 
     await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
     await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [playerId]);
+
+    // İş bitince sonucu bildirim olarak gönder: bildirim sekmesinden görünür.
+    { const tipAd = cal.tip === 'odun' ? 'Odun kesme'
+                 : cal.tip === 'maden' ? 'Maden çıkarma' : 'Balık tutma';
+      const { rows: [kal] } = await c.query(
+        `SELECT ad, simge FROM items WHERE id=$1`, [cal.urun_id]).catch(() => ({ rows: [] }));
+      const kalemAd = kal ? `${kal.simge || ''} ${kal.ad}`.trim() : cal.urun_id;
+      const yanYazi = (yan && yanAdet)
+        ? ` Ayrıca ${yanAdet} adet ${yanAd || yan} çıktı.` : '';
+      await bildirim.ekle(c, {
+        playerId, tur: 'islem',
+        baslik: `${tipAd} bitti`,
+        mesaj: `${cikti} adet ${kalemAd} ${nereye} eklendi.${yanYazi}` }); }
+
     return { urun: cal.urun_id, cikti, nereye, yan, yanAdet, yanAd };
   });
 }
