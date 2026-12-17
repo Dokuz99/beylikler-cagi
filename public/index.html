@@ -340,8 +340,6 @@
       <p class="hata" id="hataAyar"></p>
     </details>
 
-        </details>
-
 <details id="adBolumDuyuru">
       <summary>Duyuru gönder</summary>
     <form id="formDuyuru" class="satir">
@@ -491,6 +489,15 @@
 <details id="adBolumSecim">
       <summary>Seçimler</summary>
     <div id="adminSecimler"></div>
+
+        </details>
+
+<details id="adBolumKayitlar">
+      <summary>🗑️ Kayıt temizliği · sohbet, dava, işlem</summary>
+      <p class="bos">Seçtiğin kayıt türünü siler. <strong>Silme geri alınamaz.</strong>
+        Yanında o türden kaç kayıt olduğu yazılıdır.</p>
+      <div id="adminKayitlar"></div>
+      <p class="hata" id="hataKayitlar"></p>
 
         </details>
 
@@ -2883,6 +2890,37 @@ const gAd = { bey: 'Bey', kadi: 'Kadı',
   beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar' };
 
 // Süreler bölümü: /api/sureler ucundan okunur, aynı uca kaydedilir
+// Kayıt temizliği: hangi türden kaç kayıt var, tek tuşla temizle
+async function kayitlarYukle() {
+  const kutu = document.getElementById('adminKayitlar');
+  if (!kutu) return;
+  try {
+    const v = await api('/kayitlar');
+    const liste = (v && v.turler) || [];
+    kutu.innerHTML = liste.map(t =>
+      '<div class="kayitSatir"><span class="kayitAd">' + t.ad +
+      ' <b class="kayitSayi">' + t.adet + '</b></span>' +
+      '<button class="sil" data-temizle="' + t.key + '">Sil</button></div>').join('');
+    document.querySelectorAll('#adminKayitlar [data-temizle]').forEach(b => {
+      b.onclick = async () => {
+        const hata = document.getElementById('hataKayitlar');
+        const key = b.dataset.temizle;
+        const satir = b.closest('.kayitSatir');
+        const ad = satir ? satir.querySelector('.kayitAd').textContent.trim() : key;
+        if (!confirm(ad + ' kayıtları silinsin mi? Bu işlem geri alınamaz.')) return;
+        try {
+          const out = await api('/kayitlar/temizle', { method: 'POST',
+            body: JSON.stringify({ tur: key, yontem: 'sil' }) });
+          if (hata) hata.textContent = out.tur + ': ' + out.etkilenen + ' kayıt silindi.';
+          await kayitlarYukle();
+        } catch (e) { if (hata) hata.textContent = e.message; }
+      };
+    });
+  } catch (e) {
+    kutu.innerHTML = '<p class="hata">Kayıtlar alınamadı: ' + e.message + '</p>';
+  }
+}
+
 async function surelerYukle() {
   const kutu = document.getElementById('adminSureler');
   if (!kutu) return;
@@ -3027,6 +3065,7 @@ async function adminYukle() {
       g === '' ? '— görev yok —' : (gAd[g] || g)}</option>`).join('');
 
   surelerYukle();
+  kayitlarYukle();
   $('#adminOyuncular').innerHTML = '<table><tr><th>Oyuncu</th><th>Beylik</th><th>Görev</th><th>Akçe</th>' +
     '<th>Güç</th><th>Zeka</th><th>Karizma</th><th>Meslek</th><th>Admin</th><th></th></tr>' +
     v.oyuncular.map(o => `<tr>

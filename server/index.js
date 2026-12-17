@@ -25,6 +25,7 @@ const secim = require('./secim');
 const otomatik = require('./otomatik');
 const admin = require('./admin');
 const sureler = require('./sureler');
+const kayitlar = require('./kayitlar');
 const onay = require('./onay');
 const hukuk = require('./hukuk');
 const meslek = require('./meslek');
@@ -325,6 +326,27 @@ app.post('/api/divan/gorev', wrap(async r =>
 
 // --- ADMIN PANELI -----------------------------------------------------------
 app.get('/api/admin', wrap(async r => admin.durum(pool, uid(r))));
+// Kayıt temizliği: hangi türden kaç kayıt var, ve temizle (yalnızca yönetici)
+app.get('/api/kayitlar', wrap(async r => {
+  const c = await pool.connect();
+  try {
+    const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [uid(r)]);
+    if (!p || !p.admin) throw new Error('Bu işlem yalnızca yöneticiye açık');
+  } finally { c.release(); }
+  return kayitlar.durum(pool);
+}));
+
+app.post('/api/kayitlar/temizle', wrap(async r => {
+  const c = await pool.connect();
+  try {
+    const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [uid(r)]);
+    if (!p || !p.admin) throw new Error('Bu işlem yalnızca yöneticiye açık');
+  } finally { c.release(); }
+  const { tur, yontem } = (r.body || {});
+  if (!tur) throw new Error('Temizlenecek kayıt türü seçilmedi');
+  return kayitlar.temizle(pool, uid(r), tur, yontem || 'sil');
+}));
+
 // Süre ayarları: oku ve kaydet (yalnızca yönetici)
 app.get('/api/sureler', wrap(async r => {
   const c = await pool.connect();
