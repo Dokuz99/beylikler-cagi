@@ -30,6 +30,17 @@
 </header>
 
 <main>
+  <section id="sayfaMeydan" class="sayfa meydan" hidden>
+    <div class="mSahne">
+      <button class="mNokta birincil n-merkez" data-sayfa="merkez"><span>♜</span>Beylik Merkezi</button>
+      <button class="mNokta n-han" data-sayfa="han"><span>🍵</span>Han</button>
+      <button class="mNokta n-evim" data-sayfa="cadir"><span>♙</span>Evim</button>
+      <button class="mNokta birincil n-pazar" data-sayfa="pazar"><span>⚖</span>Pazar</button>
+      <button class="mNokta n-agil" data-sayfa="cadir"><span>🐔</span>Ağıl</button>
+      <button class="mNokta n-tarla" data-sayfa="cadir"><span>🌾</span>Tarlalar</button>
+    </div>
+  </section>
+
   <section id="panelGiris" class="girisPaneli">
     <h2>Giriş</h2>
     <form id="formGiris">
@@ -550,9 +561,9 @@ function goster(oturumVar) {
         sayfaAc('yol');
       } else {
         yolKilidi = false;
-        sayfaAc('karakter');
+        sayfaAc('meydan');
       }
-    }).catch(() => sayfaAc('karakter'));
+    }).catch(() => sayfaAc('meydan'));
   } else {
     $('#sekmeAdmin').hidden = true;
     $$('.sayfa').forEach(x => { if (x.id === 'sayfaAdmin') x.hidden = true; });

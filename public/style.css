@@ -293,3 +293,29 @@ button.mini:hover { opacity: 1; }
 }
 #yolSohbet div:last-child { border-bottom: none; }
 #yolSohbet b { color: var(--kahve); }
+.meydan{padding:0;max-width:520px;margin:0 auto}
+.mSahne{position:relative;width:100%;aspect-ratio:756/1344;
+  background:url("/resimler/koy.jpg") center/cover no-repeat;overflow:hidden}
+.mNokta{position:absolute;z-index:4;display:flex;align-items:center;gap:7px;
+  padding:7px 13px 7px 8px;background:rgba(245,235,214,.95);
+  border:2px solid #a98b57;border-radius:999px;color:#2a2119;
+  font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+  box-shadow:0 4px 0 rgba(90,70,40,.55),0 6px 14px rgba(0,0,0,.35)}
+.mNokta span{width:26px;height:26px;border-radius:50%;background:#2a2119;
+  color:#f5ebd6;display:grid;place-items:center;font-size:14px}
+.mNokta.birincil{background:#c9a45d;border-color:#8a6f3c;color:#20180c}
+.n-merkez{left:66%;top:17%}.n-han{left:50%;top:33%}.n-evim{left:6%;top:47%}
+.n-pazar{left:62%;top:41%}.n-agil{left:34%;top:60%}.n-tarla{left:8%;top:63%}
+.meydan{padding:0;max-width:520px;margin:0 auto}
+.mSahne{position:relative;width:100%;aspect-ratio:756/1344;
+  background:url("/resimler/koy.jpg") center/cover no-repeat;overflow:hidden}
+.mNokta{position:absolute;z-index:4;display:flex;align-items:center;gap:7px;
+  padding:7px 13px 7px 8px;background:rgba(245,235,214,.95);
+  border:2px solid #a98b57;border-radius:999px;color:#2a2119;
+  font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+  box-shadow:0 4px 0 rgba(90,70,40,.55),0 6px 14px rgba(0,0,0,.35)}
+.mNokta span{width:26px;height:26px;border-radius:50%;background:#2a2119;
+  color:#f5ebd6;display:grid;place-items:center;font-size:14px}
+.mNokta.birincil{background:#c9a45d;border-color:#8a6f3c;color:#20180c}
+.n-merkez{left:66%;top:17%}.n-han{left:50%;top:33%}.n-evim{left:6%;top:47%}
+.n-pazar{left:62%;top:41%}.n-agil{left:34%;top:60%}.n-tarla{left:8%;top:63%}
