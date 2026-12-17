@@ -100,8 +100,13 @@ async function agilBitir(c, cal) {
   await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
   await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
   const ozet = Object.entries(verilen).map(([u, n]) => `${n} ${u}`).join(', ');
-  await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem',
-    baslik: 'Ağıl işi tamamlandı', mesaj: `${tip} (${tur}): ${ozet}` });
+  { const isAd = tip === 'kesim' ? 'Kesim bitti'
+              : tip === 'sut' ? 'Sağım bitti'
+              : tip === 'kirpma' ? 'Kırpma bitti'
+              : tip === 'yumurta' ? 'Yumurta toplandı' : 'Ağıl işi tamamlandı';
+    const hayvanAd = { tavuk: 'Tavuk', koyun: 'Koyun', inek: 'İnek', dana: 'Dana' }[tur] || tur;
+    await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem',
+      baslik: isAd, mesaj: `${hayvanAd}: ${ozet || 'sonuç yok'} · envanterine eklendi` }); }
   return `${tip} (${tur}) → ${ozet}`;
 }
 
@@ -169,8 +174,18 @@ async function dogaBitir(c, cal) {
 
   await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
   await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
-  await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Doğa işi tamamlandı',
-    mesaj: `${cal.tip}: ${cikti} ${cal.urun_id}${yanAdet ? ` + ${yanAdet} ${yan}` : ''}` });
+  { const sandalli = cal.tip === 'balik_sandal';
+    const isAd = cal.tip === 'odun' ? 'Odun kesme bitti'
+               : cal.tip === 'maden' ? 'Maden çıkarma bitti'
+               : sandalli ? 'Balık tutma bitti (kayıkla)'
+               : 'Balık tutma bitti (oltayla)';
+    const { rows: [kal] } = await c.query(
+      `SELECT ad, simge FROM items WHERE id=$1`, [cal.urun_id]).catch(() => ({ rows: [] }));
+    const kalemAd = kal ? `${kal.simge || ''} ${kal.ad}`.trim() : cal.urun_id;
+    const nereye = cal.tip === 'maden' ? 'beylik deposuna' : 'envanterine';
+    const yanYazi = yanAdet ? ` Ayrıca ${yanAdet} ${yan} çıktı.` : '';
+    await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: isAd,
+      mesaj: `${cikti} adet ${kalemAd} ${nereye} eklendi.${yanYazi}` }); }
   return `${cal.tip} → ${cikti} ${cal.urun_id}`;
 }
 
