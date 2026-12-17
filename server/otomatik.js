@@ -417,7 +417,10 @@ async function calistir(pool) {
         if (String(cal.tip).startsWith('uretim:')) sonuc = await uretimBitir(c, cal);
         else if (cal.ilan_id) sonuc = await ilanBitir(c, cal);
         else if (String(cal.tip).startsWith('tarla')) sonuc = await tarlaBitir(c, cal);
-        else if (['balik', 'odun', 'maden'].includes(cal.tip)) sonuc = await dogaBitir(c, cal);
+        // Balık işi 'balik', 'balik_olta' ya da 'balik_sandal' olabilir:
+        // hepsi doğa işine gider, ağıl işine değil.
+        else if (['balik', 'balik_olta', 'balik_sandal', 'odun', 'maden'].includes(cal.tip))
+          sonuc = await dogaBitir(c, cal);
         else if (String(cal.tip).includes('_')) sonuc = await agilBitir(c, cal);
         else sonuc = 'bilinmeyen iş';
         await c.query('COMMIT');
