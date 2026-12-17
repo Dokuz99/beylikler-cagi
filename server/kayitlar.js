@@ -56,28 +56,34 @@ async function temizle(pool, playerId, key, yontem = 'sil') {
   if (!t) throw new Error('Bilinmeyen kayıt türü');
   if (!['sil', 'gizle'].includes(yontem)) throw new Error('Geçersiz yöntem');
 
-  return tx(pool, async c => {
-    let etkilenen = 0;
+  // Silme işlemi tek başına yapılır: işlem kaydı yazılamazsa bile
+  // silinen kayıtlar geri alınmasın.
+  const c = await pool.connect();
+  let etkilenen = 0;
+  try {
     if (yontem === 'sil') {
       const r = await c.query(`DELETE FROM ${t.tablo}`);
-      etkilenen = r.rowCount || 0;
+      etkilenen = Number(r.rowCount) || 0;
     } else {
-      // Gizle: arşiv bayrağı varsa işaretle, yoksa gizlenecek alan arayalım.
-      try {
-        const r = await c.query(`UPDATE ${t.tablo} SET gizli = TRUE WHERE gizli = FALSE`);
-        etkilenen = r.rowCount || 0;
-      } catch (e) {
-        throw new Error(`${t.ad} için "gizle" desteklenmiyor; silmeyi kullan`);
-      }
+      const r = await c.query(`UPDATE ${t.tablo} SET gizli = TRUE WHERE gizli = FALSE`)
+        .catch(() => { throw new Error(`${t.ad} için "gizle" desteklenmiyor; silmeyi kullan`); });
+      etkilenen = Number(r.rowCount) || 0;
     }
-    // İşlem kaydı: kim, ne zaman, ne kadar kayıt
-    await c.query(
-      `INSERT INTO admin_log (player_id, islem, detay)
-       VALUES ($1, $2, $3)`,
-      [playerId, 'kayit_temizle',
-       `${t.ad} · ${yontem} · ${etkilenen} kayıt`]).catch(() => {});
-    return { tur: t.ad, yontem, etkilenen };
-  });
+  } finally { c.release(); }
+
+  // İşlem kaydı ayrı bağlantıda; başarısız olsa da silme geri alınmaz.
+  try {
+    const c2 = await pool.connect();
+    try {
+      await c2.query(
+        `INSERT INTO admin_log (player_id, islem, detay)
+         VALUES ($1, $2, $3)`,
+        [playerId, 'kayit_temizle',
+         `${t.ad} · ${yontem} · ${etkilenen} kayıt`]);
+    } finally { c2.release(); }
+  } catch { /* kayıt yazılamadı: silme yine de geçerli */ }
+
+  return { tur: t.ad, yontem, etkilenen };
 }
 
 module.exports = { TURLER, durum, temizle };

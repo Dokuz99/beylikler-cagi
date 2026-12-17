@@ -17,6 +17,7 @@
     <button data-sayfa="ilanlar">İş İlanları</button>
     <button data-sayfa="pazar">Pazar</button>
     <button data-sayfa="merkez">Beylik Merkezi</button>
+    <button data-sayfa="beylikler">Beylikler</button>
     <button data-sayfa="atolye">Atölye</button>
     <button data-sayfa="han">Han</button>
     <button data-sayfa="bildirim">Bildirimler</button>
@@ -76,9 +77,6 @@
     <p class="bos" id="beylikOzet"></p>
     <p class="hata" id="seyahatBilgi"></p>
 
-    <h3>Envanter</h3>
-    <div class="cubuk"><div id="envDoluluk"></div></div>
-    <p class="etiket" id="envYazi"></p>
     <h3>Karakterin</h3>
     <div class="figurKutu">
       <div id="karakterFigur"></div>
@@ -88,6 +86,9 @@
         <div id="giyilenListe"></div>
       </div>
     </div>
+
+    <h4>Envanter · <span id="envYazi"></span></h4>
+    <div class="cubuk"><div id="envDoluluk"></div></div>
 
     <div id="envListe"></div>
     <p class="hata" id="hataIslem"></p>
@@ -331,7 +332,7 @@
     <div id="adminOzet"></div>
 
     <details open id="adBolumGenel">
-      <summary>🎛️ Genel ayarlar · oyun günü ve temel değerler</summary>
+      <summary>Genel ayarlar · oyun günü ve temel değerler</summary>
       <p class="bos">Oyun günü kaç gerçek saat sürer, envanter sınırı, başlangıç akçesi
         gibi temel değerler. <strong>Oyun günü</strong> satırı bütün iş sürelerini,
         tarla olgunlaşmasını ve seyahati etkiler.</p>
@@ -377,7 +378,7 @@
         </details>
 
 <details id="adBolumSureler">
-      <summary>⏱️ Süreler · tüm işler (dakika)</summary>
+      <summary>Süreler · tüm işler (dakika)</summary>
       <p class="bos">Oyun günü ve bütün işlerin süresi buradan ayarlanır.
         Değerler <strong>dakika</strong> cinsindendir; kaydete basınca anında geçerli olur.
         Yönetici işleri ayrıca "Yönetici iş süresi" ile saniye cinsinden çalışır.</p>
@@ -492,7 +493,7 @@
         </details>
 
 <details id="adBolumKayitlar">
-      <summary>🗑️ Kayıt temizliği · sohbet, dava, işlem</summary>
+      <summary>Kayıt temizliği · sohbet, dava, işlem</summary>
       <p class="bos">Seçtiğin kayıt türünü siler. <strong>Silme geri alınamaz.</strong>
         Yanında o türden kaç kayıt olduğu yazılıdır.</p>
       <div id="adminKayitlar"></div>
@@ -2912,7 +2913,13 @@ async function kayitlarYukle() {
             body: JSON.stringify({ tur: key, yontem: 'sil' }) });
           if (hata) hata.textContent = out.tur + ': ' + out.etkilenen + ' kayıt silindi.';
           await kayitlarYukle();
-        } catch (e) { if (hata) hata.textContent = e.message; }
+          // Ilgili ekranlar da tazelensin: silinen kayit orada da kaybolsun
+          try { await hanYukle(); } catch {}
+          try { await bildirimYukle(); } catch {}
+        } catch (e) {
+          console.error('kayit silme hatasi:', e);
+          if (hata) hata.textContent = 'Silinemedi: ' + e.message;
+        }
       };
     });
   } catch (e) {
