@@ -1,5 +1,6 @@
 // BEYLİKLER ÇAĞI - Tarla ve ağıl için iş ilanı; tarla/ağıl kilidi
 const inv = require('./inventory');
+const sureler = require('./sureler');
 
 async function adminMi(c, playerId) {
   const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
@@ -11,7 +12,7 @@ async function sureHesapla(c, playerId, saat) {
     const sn = sayi(duz(await ayar(c, 'admin_is_sn', 3))) || 3;
     return sn * 1000;
   }
-  return Number(saat) * 60 * 60 * 1000;
+  return Number(saat) * 60 * 1000;
 }
 
 const bildirim = require('./bildirim');
@@ -76,9 +77,8 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
       if (t.asama === 'ekili' && t.olgun_beklenen
           && new Date(t.olgun_beklenen) > new Date()) {
         const kalanMs = new Date(t.olgun_beklenen) - new Date();
-        const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 6))) || 1;
-        const kalanGun = Math.max(0, Math.ceil(kalanMs / (saat * 3600 * 1000)));
-        const m = `Tarla büyüme aşamasında; ${kalanGun} iş günü sonra hasat ilanı açılabilir. `
+        const kalanDk = Math.max(0, Math.ceil(kalanMs / (60 * 1000)));
+        const m = `Tarla büyüme aşamasında; ${kalanDk} dakika sonra hasat ilanı açılabilir. `
           + 'Ürün 6 günü doldurduğunda hasat edilebilir.';
         await notlar.not(c, playerId, 'tarla', m);
         throw new Error(m);
@@ -138,8 +138,8 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
 
     // Malzeme kontrolü yapılmaz: ilan verenin çadırında ürün olmasa da iş kabul edilir.
 
-    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 6)));
-    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, saat));
+    const isDk = await sureler.dk(c, 'is_sure_dk', 60);
+    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, isDk));
 
     // Çalışma kaydında urun_id zorunludur: hedef ürün (tarla) ya da hayvan (ağıl)
     let urunId = (typeof i.hedef_urun === 'string' && i.hedef_urun)

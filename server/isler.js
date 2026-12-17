@@ -2,6 +2,7 @@
 // Kural: İlanlar yalnızca ilanın verildiği beyliğin İÇİNDEKİ oyunculara görünür.
 // İşe girmek için o beyliğe seyahat etmiş olmak gerekir.
 const inv = require('./inventory');
+const sureler = require('./sureler');
 
 async function adminMi(c, playerId) {
   const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
@@ -13,7 +14,7 @@ async function sureHesapla(c, playerId, saat) {
     const sn = sayi(duz(await ayar(c, 'admin_is_sn', 3))) || 3;
     return sn * 1000;
   }
-  return Number(saat) * 60 * 60 * 1000;
+  return Number(saat) * 60 * 1000;
 }
 
 const bildirim = require('./bildirim');
@@ -269,9 +270,8 @@ async function iseGir(pool, playerId, ilanId) {
       await inv.ekle(c, playerId, i.arac_id, 1);
     }
 
-    const gun = sayi(duz(await ayar(c, 'is_sure_gun', 1)));
-    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 6)));
-    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, gun * saat));
+    const isDk = await sureler.dk(c, 'is_sure_dk', 60);
+    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, isDk));
 
     const { rows: [calisma] } = await c.query(
       `INSERT INTO calismalar (player_id, ilan_id, tip, urun_id, arac_id, ucret, bitis)

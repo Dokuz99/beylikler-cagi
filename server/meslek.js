@@ -3,6 +3,7 @@
 // Atölyede tarife göre üretim yapılır: malzeme envanter/çadırdan düşer,
 // üretim belirli iş günü sürer ve iş bitince ürün envantere girer.
 const inv = require('./inventory');
+const sureler = require('./sureler');
 const bildirim = require('./bildirim');
 const { tx, ayar, sayi, duz } = inv;
 
@@ -260,11 +261,12 @@ async function uret(pool, playerId, urunId, adet = 1) {
       await malzemeDus(c, playerId, malz, Number(gerek) * adet);
     }
 
-    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 6)));
+    // Temel uretim suresi artik DAKIKA ayarindan okunur
+    const temelDk = await sureler.dk(c, 'uretim_temel_dk', 60);
     const ekDk = sayi(duz(await ayar(c, 'uretim_ek_dk', 10)));
     const { rows: [adm] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
     // Temel süre iş günü cinsinden; her ek adet için ekDk dakika eklenir
-    const temelMs = t.sure_gun * saat * 60 * 60 * 1000;
+    const temelMs = temelDk * 60 * 1000;
     const ekMs = (adet - 1) * ekDk * 60 * 1000;
     const adminSn = sayi(duz(await ayar(c, 'admin_is_sn', 3))) || 3;
     const sureMs = adm && adm.admin ? adminSn * 1000 : temelMs + ekMs;

@@ -2,6 +2,7 @@
 // Hayvanlar beylikten satın alınır. Tavuk yumurta, koyun yün+süt, inek süt verir.
 // Kesim: koyun 1-2 deri, inek 1 kg et + 1-2 deri, dana 1-3 kg et + 1-3 deri.
 const inv = require('./inventory');
+const sureler = require('./sureler');
 const notlar = require('./notlar');
 const merkez = require('./merkez');
 const bildirim = require('./bildirim');

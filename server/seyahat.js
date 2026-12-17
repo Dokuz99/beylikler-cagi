@@ -2,6 +2,7 @@
 // Kurallar: seyahat 1 saat sürer, meşgulken çıkılmaz, yolda iş yapılmaz.
 // Kendi konutunun bulunduğu beyliğe gidişte han ücreti alınmaz; başkasında alınır.
 const inv = require('./inventory');
+const sureler = require('./sureler');
 const bildirim = require('./bildirim');
 
 async function adminMi(c, playerId) {
@@ -11,8 +12,8 @@ async function adminMi(c, playerId) {
 // Yolculuk süresi: admin 3 saniye (seyahat_admin_sn), normal oyuncu 1 iş günü.
 // İş günü ayarı game_config'teki is_gunu_saat değeridir (1 iş günü = 1 saat).
 async function isGunuMs(c) {
-  const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 6)));
-  return Math.max(1, saat) * 60 * 60 * 1000;
+  // Yolculuk suresi DAKIKA ayarindan okunur (seyahat_dk)
+  return Math.max(1, await sureler.dk(c, 'seyahat_dk', 60)) * 60 * 1000;
 }
 // Yolculuk suresi: admin 3 saniye, normal oyuncu 1 is gunu.
 async function sureHesapla(c, playerId, saat) {

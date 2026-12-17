@@ -22,6 +22,8 @@ const SURELER = [
   { key: 'yun_1gun_dk',  ad: 'Ağıl: yün (1. gün)', yedek: 360, grup: 'Ağıl' },
   { key: 'yun_2gun_dk',  ad: 'Ağıl: yün (2. gün)', yedek: 720, grup: 'Ağıl' },
   { key: 'hayvan_olgun_dk', ad: 'Ağıl: ürün olgunlaşma', yedek: 360, grup: 'Ağıl' },
+  { key: 'kesim_dk',   ad: 'Ağıl: kesim',   yedek: 30, grup: 'Ağıl' },
+  { key: 'kirpma_dk',  ad: 'Ağıl: kırpma',  yedek: 30, grup: 'Ağıl' },
 
   { key: 'balik_dk',   ad: 'Doğa: balık tutma',  yedek: 60, grup: 'Doğa' },
   { key: 'odun_dk',    ad: 'Doğa: odun kesme',   yedek: 60, grup: 'Doğa' },
