@@ -379,17 +379,6 @@
 
         </details>
 
-<details id="adBolumSureler">
-      <summary>⏱️ Süreler · tüm işler (dakika)</summary>
-      <p class="bos">Oyun günü ve bütün işlerin süresi buradan ayarlanır.
-        Değerler <strong>dakika</strong> cinsindendir; kaydete basınca anında geçerli olur.
-        Yönetici işleri ayrıca "Yönetici iş süresi" ile saniye cinsinden çalışır.</p>
-      <div id="adminSureler"></div>
-      <button id="sureleriKaydet" class="buyuk">Süreleri kaydet</button>
-      <p class="hata" id="hataSureler"></p>
-
-        </details>
-
 <details id="adBolumMeslek">
       <summary>Meslek gereklilikleri</summary>
     <p class="bos">Meslek şartları ve ücretleri. Kaydet'e basınca anında geçerli olur.</p>
@@ -530,22 +519,6 @@ async function api(yol, secenekler = {}) {
   if (!metin) throw new Error('Sunucu boş cevap döndü (' + r.status + ')');
   return veri;
 }
-
-// Süreleri kaydet
-{ const b = document.getElementById('sureleriKaydet');
-  if (b) b.onclick = async () => {
-    const hata = document.getElementById('hataSureler');
-    const gelen = {};
-    document.querySelectorAll('#adminSureler input[data-key]').forEach(x => {
-      gelen[x.dataset.key] = Number(x.value);
-    });
-    try {
-      const out = await api('/sureler', { method: 'POST',
-        body: JSON.stringify({ sureler: gelen }) });
-      if (hata) hata.textContent = 'Kaydedildi: ' + out.kaydedilen + ' ayar.';
-      await surelerYukle();
-    } catch (e) { if (hata) hata.textContent = e.message; }
-  }; }
 
 $('#kayitGec').onclick = () => { $('#panelGiris').hidden = true; $('#panelKayit').hidden = false; };
 $('#girisGec').onclick = () => { $('#panelKayit').hidden = true; $('#panelGiris').hidden = false; };
@@ -2890,28 +2863,6 @@ async function secimYukle() {
 const gAd = { bey: 'Bey', kadi: 'Kadı',
   beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar' };
 
-// Süreler bölümü: /api/sureler ucundan okunur, aynı uca kaydedilir
-async function surelerYukle() {
-  const kutu = document.getElementById('adminSureler');
-  if (!kutu) return;
-  try {
-    const v = await api('/sureler');
-    const liste = (v && v.sureler) || [];
-    const gruplar = {};
-    for (const s of liste) (gruplar[s.grup] = gruplar[s.grup] || []).push(s);
-    kutu.innerHTML = Object.entries(gruplar).map(([grup, items]) =>
-      '<h4>' + grup + '</h4>' +
-      items.map(s =>
-        '<div class="sureSatir"><span class="sureAd">' + s.ad + '</span>' +
-        '<input type="number" min="0" step="1" value="' + s.deger +
-        '" id="sure-' + s.key + '" class="adetKutu sureKutu" data-key="' + s.key + '">' +
-        '<span class="sureBirim">dk</span></div>').join('')
-    ).join('');
-  } catch (e) {
-    kutu.innerHTML = '<p class="hata">Süreler alınamadı: ' + e.message + '</p>';
-  }
-}
-
 async function adminYukle() {
   let v;
   try {
@@ -3034,7 +2985,6 @@ async function adminYukle() {
     .map(g => `<option value="${g}"${(secili || '') === g ? ' selected' : ''}>${
       g === '' ? '— görev yok —' : (gAd[g] || g)}</option>`).join('');
 
-  surelerYukle();
   $('#adminOyuncular').innerHTML = '<table><tr><th>Oyuncu</th><th>Beylik</th><th>Görev</th><th>Akçe</th>' +
     '<th>Güç</th><th>Zeka</th><th>Karizma</th><th>Meslek</th><th>Admin</th><th></th></tr>' +
     v.oyuncular.map(o => `<tr>
