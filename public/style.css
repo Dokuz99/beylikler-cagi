@@ -1,0 +1,36 @@
+:root{--parsomen:#f3e6c8;--kagit:#fbf3e2;--kahve:#4a3722;--altin:#b58b3c}
+*{box-sizing:border-box}
+body{margin:0;font-family:Georgia,'Times New Roman',serif;color:var(--kahve);
+background:repeating-linear-gradient(45deg,#e9d9b6,#e9d9b6 12px,#e3d1ab 12px,#e3d1ab 24px)}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 22px;
+background:var(--kahve);color:var(--parsomen);border-bottom:4px double var(--altin)}
+header h1{margin:0;font-size:22px;letter-spacing:2px}
+main{max-width:900px;margin:26px auto;padding:0 18px;display:grid;gap:18px;
+grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+section{background:var(--kagit);border:1px solid #c8b895;border-radius:14px;
+padding:18px;box-shadow:0 2px 8px rgba(74,55,34,.12)}
+button{font:inherit;cursor:pointer;padding:9px 18px;color:#fff;font-weight:600;
+background:var(--altin);border:1px solid var(--altin);border-radius:8px}
+input,select{width:100%;padding:8px;margin-top:4px;font:inherit;
+border:1px solid #c8b895;border-radius:8px;background:#fff}
+.sayfa{grid-column:1/-1}
+#sekmeler{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;background:#3a2a1a}
+#sekmeler button{padding:9px 12px;font-size:13px;min-height:44px;
+background:transparent;border:1px solid transparent;color:var(--parsomen)}
+#sekmeler button.aktif{background:var(--altin);color:var(--kahve);font-weight:bold}
+.tamDugme{width:100%}
+.kartlar{display:flex;flex-wrap:wrap;gap:12px}
+.kart{flex:1 1 46%;padding:12px;background:#fff;border:1px solid #c8b895;border-radius:10px}
+.kart .etiket{display:block;font-size:12px;text-transform:uppercase;color:#8a6f45}
+.kart strong{font-size:20px}
+.hata{color:#c4342a;min-height:20px;font-size:14px}
+.bos{color:#8a6f45;font-style:italic;font-size:14px}
+.icMenu{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:8px 0 14px}
+.icMenu button{display:flex;flex-direction:column;align-items:center;gap:6px;
+min-height:78px;font-size:12px;box-shadow:0 2px 0 #8a6f45}
+@media(max-width:760px){
+  main{display:block;padding:0 10px}
+  section{padding:14px;margin-bottom:12px}
+  #sekmeler{padding:6px}
+  #sekmeler button{padding:8px 10px;font-size:12px}
+}
