@@ -24,6 +24,7 @@ const tick = require('./tick');
 const secim = require('./secim');
 const otomatik = require('./otomatik');
 const admin = require('./admin');
+const sureler = require('./sureler');
 const onay = require('./onay');
 const hukuk = require('./hukuk');
 const meslek = require('./meslek');
@@ -242,6 +243,23 @@ app.post('/api/meslek/uret', wrap(async r =>
     Number((r.body && r.body.adet) || 1))));
 app.post('/api/meslek/bitir', wrap(async r => meslek.bitir(pool, uid(r))));
 
+// Atölyeyi yık: meslek silinir, oyuncu yeniden meslek seçebilir.
+app.post('/api/atolye/yik', wrap(async r => {
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    const { rows } = await c.query(
+      `UPDATE players SET meslek = NULL, meslek_at = NULL
+        WHERE id = $1
+        RETURNING meslek`, [uid(r)]);
+    await c.query('COMMIT');
+    return { yikildi: true, meslek: rows[0] ? rows[0].meslek : null };
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { c.release(); }
+}));
+
 // --- GİYSİ VE TAKI ----------------------------------------------------------
 app.get('/api/giysi', wrap(async r => giysi.durum(pool, uid(r))));
 app.post('/api/giysi/giy', wrap(async r =>
@@ -270,6 +288,10 @@ app.get('/api/divan', wrap(async r => onay.divanListesi(pool, uid(r))));
 // --- ARKADAŞLIK --------------------------------------------------------------
 const arkadas = require('./arkadas');
 app.get('/api/arkadas', wrap(async r => arkadas.listele(pool, uid(r))));
+app.get('/api/mesaj', wrap(async r =>
+  arkadas.mektuplar(pool, uid(r), r.query.hedefId)));
+app.post('/api/mesaj', wrap(async r =>
+  arkadas.mektupGonder(pool, uid(r), r.body && r.body.hedefId, r.body && r.body.metin)));
 app.post('/api/arkadas/ekle', wrap(async r =>
   arkadas.ekle(pool, uid(r), Number(r.body && r.body.hedefId))));
 app.post('/api/arkadas/cikar', wrap(async r =>
@@ -303,6 +325,46 @@ app.post('/api/divan/gorev', wrap(async r =>
 
 // --- ADMIN PANELI -----------------------------------------------------------
 app.get('/api/admin', wrap(async r => admin.durum(pool, uid(r))));
+// Süre ayarları: oku ve kaydet (yalnızca yönetici)
+app.get('/api/sureler', wrap(async r => {
+  const c = await pool.connect();
+  try {
+    const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [uid(r)]);
+    if (!p || !p.admin) throw new Error('Bu işlem yalnızca yöneticiye açık');
+  } finally { c.release(); }
+  return sureler.liste(pool);
+}));
+
+app.post('/api/sureler', wrap(async r => {
+  const c = await pool.connect();
+  try {
+    const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [uid(r)]);
+    if (!p || !p.admin) throw new Error('Bu işlem yalnızca yöneticiye açık');
+  } finally { c.release(); }
+
+  const gelen = (r.body && r.body.sureler) || {};
+  const gecerli = new Set(sureler.SURELER.map(x => x.key));
+  const yazilan = [];
+  const cl = await pool.connect();
+  try {
+    await cl.query('BEGIN');
+    for (const [key, deger] of Object.entries(gelen)) {
+      if (!gecerli.has(key)) continue;
+      const n = Number(deger);
+      if (!Number.isFinite(n) || n < 0) continue;
+      await cl.query(
+        `INSERT INTO game_config (key, value) VALUES ($1, $2::jsonb)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [key, JSON.stringify(Math.round(n))]);
+      yazilan.push(key);
+    }
+    await cl.query('COMMIT');
+  } catch (e) {
+    await cl.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { cl.release(); }
+  return { kaydedilen: yazilan.length, anahtarlar: yazilan };
+}));
 app.post('/api/admin/ayar', wrap(async r =>
   admin.ayarKur(pool, uid(r), String((r.body && r.body.key) || ''), r.body && r.body.deger)));
 app.post('/api/admin/oyuncu', wrap(async r =>
