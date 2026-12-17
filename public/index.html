@@ -340,6 +340,8 @@
       <p class="hata" id="hataAyar"></p>
     </details>
 
+        </details>
+
 <details id="adBolumDuyuru">
       <summary>Duyuru gönder</summary>
     <form id="formDuyuru" class="satir">
@@ -374,17 +376,6 @@
       <summary>Beylikler</summary>
     <div id="adminBeylikler"></div>
     <p class="hata" id="hataBeylikAdmin"></p>
-
-        </details>
-
-<details id="adBolumSureler">
-      <summary>⏱️ Süreler · tüm işler (dakika)</summary>
-      <p class="bos">Oyun günü ve bütün işlerin süresi buradan ayarlanır.
-        Değerler <strong>dakika</strong> cinsindendir; kaydete basınca anında geçerli olur.
-        Yönetici işleri ayrıca "Yönetici iş süresi" ile saniye cinsinden çalışır.</p>
-      <div id="adminSureler"></div>
-      <button id="sureleriKaydet" class="buyuk">Süreleri kaydet</button>
-      <p class="hata" id="hataSureler"></p>
 
         </details>
 
@@ -492,15 +483,6 @@
 
         </details>
 
-<details id="adBolumKayitlar">
-      <summary>🗑️ Kayıt temizliği · sohbet, dava, işlem</summary>
-      <p class="bos">Seçtiğin kayıt türünü siler. <strong>Silme geri alınamaz.</strong>
-        Yanında o türden kaç kayıt olduğu yazılıdır.</p>
-      <div id="adminKayitlar"></div>
-      <p class="hata" id="hataKayitlar"></p>
-
-        </details>
-
 <details id="adBolumLog">
       <summary>İşlem kaydı</summary>
     <div id="adminLog"></div>
@@ -537,22 +519,6 @@ async function api(yol, secenekler = {}) {
   if (!metin) throw new Error('Sunucu boş cevap döndü (' + r.status + ')');
   return veri;
 }
-
-// Süreleri kaydet
-{ const b = document.getElementById('sureleriKaydet');
-  if (b) b.onclick = async () => {
-    const hata = document.getElementById('hataSureler');
-    const gelen = {};
-    document.querySelectorAll('#adminSureler input[data-key]').forEach(x => {
-      gelen[x.dataset.key] = Number(x.value);
-    });
-    try {
-      const out = await api('/sureler', { method: 'POST',
-        body: JSON.stringify({ sureler: gelen }) });
-      if (hata) hata.textContent = 'Kaydedildi: ' + out.kaydedilen + ' ayar.';
-      await surelerYukle();
-    } catch (e) { if (hata) hata.textContent = e.message; }
-  }; }
 
 $('#kayitGec').onclick = () => { $('#panelGiris').hidden = true; $('#panelKayit').hidden = false; };
 $('#girisGec').onclick = () => { $('#panelKayit').hidden = true; $('#panelGiris').hidden = false; };
@@ -1436,16 +1402,15 @@ async function ilanYukle() {
             ? `<button data-kaldir="${i.id}" class="sil">Kaldır</button>` : ''}</td></tr>`).join('') + '</table>'
     : '';
 
-  // Çalışmalar listesi kaldırıldı: iş bitince sonucu bildirim olarak gelir.
-  // Suren iş varsa yalnızca ince bir satır bırakılır.
-  { const suren = (v.calismalar || []).filter(c => !c.teslim && new Date(c.bitis) > new Date());
-    $('#calismaListe').innerHTML = suren.length
-      ? '<p class="bos">' + suren.map(c => {
-          const kalan = Math.max(0, Math.ceil((new Date(c.bitis) - new Date()) / 60000));
-          return `${c.tip} · ${kalan} dk kaldı`;
-        }).join(' · ')
-        + ' — iş bitince sonucu <strong>Bildirimler</strong> sekmesinde görürsün.</p>'
-      : ''; }
+  $('#calismaListe').innerHTML = v.calismalar.length
+    ? '<h3>Çalışmaların</h3><table><tr><th>İş</th><th>Ürün</th><th>Bitiş</th><th></th></tr>' +
+      v.calismalar.map(c => {
+        const bitti = new Date(c.bitis) <= new Date();
+        return `<tr><td>${c.tip}</td><td>${c.urun_id}</td>
+          <td>${new Date(c.bitis).toLocaleString('tr-TR')}</td>
+          <td>${c.teslim ? 'Teslim edildi' : bitti ? `<button data-bitir="${c.id}">Bitir ve teslim et</button>` : 'Sürüyor'}</td></tr>`;
+      }).join('') + '</table>'
+    : '';
 
   $$('[data-gir]').forEach(b => b.onclick = async () => {
     try {
@@ -1468,7 +1433,16 @@ async function ilanYukle() {
       await ilanYukle();
     } catch (e) { $('#hataIlan').textContent = e.message; }
   });
-  // data-bitir kaldırıldı: işler sunucuda kendiliğinden tamamlanır.
+  $$('[data-bitir]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/ilanlar/bitir', { method: 'POST',
+        body: JSON.stringify({ calismaId: Number(b.dataset.bitir) }) });
+      const yanYazi = (out.yan && out.yanAdet)
+        ? ` Ayrıca yan ürün olarak ${out.yanAdet} ${out.yanAd || out.yan} çıktı.` : '';
+      alert(`İş bitti. ${out.cikti} adet ürün ve ${out.arac} beyliğe teslim edildi. ${out.ucret} akçe ödendi.${yanYazi}`);
+      await ilanYukle(); await envanterYukle(); await karakterYukle();
+    } catch (e) { $('#hataIlan').textContent = e.message; }
+  });
 }
 
 // Beylik adına ilan açma: Beylik Merkezi'ndeki form (varsa)
@@ -2889,59 +2863,6 @@ async function secimYukle() {
 const gAd = { bey: 'Bey', kadi: 'Kadı',
   beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar' };
 
-// Süreler bölümü: /api/sureler ucundan okunur, aynı uca kaydedilir
-// Kayıt temizliği: hangi türden kaç kayıt var, tek tuşla temizle
-async function kayitlarYukle() {
-  const kutu = document.getElementById('adminKayitlar');
-  if (!kutu) return;
-  try {
-    const v = await api('/kayitlar');
-    const liste = (v && v.turler) || [];
-    kutu.innerHTML = liste.map(t =>
-      '<div class="kayitSatir"><span class="kayitAd">' + t.ad +
-      ' <b class="kayitSayi">' + t.adet + '</b></span>' +
-      '<button class="sil" data-temizle="' + t.key + '">Sil</button></div>').join('');
-    document.querySelectorAll('#adminKayitlar [data-temizle]').forEach(b => {
-      b.onclick = async () => {
-        const hata = document.getElementById('hataKayitlar');
-        const key = b.dataset.temizle;
-        const satir = b.closest('.kayitSatir');
-        const ad = satir ? satir.querySelector('.kayitAd').textContent.trim() : key;
-        if (!confirm(ad + ' kayıtları silinsin mi? Bu işlem geri alınamaz.')) return;
-        try {
-          const out = await api('/kayitlar/temizle', { method: 'POST',
-            body: JSON.stringify({ tur: key, yontem: 'sil' }) });
-          if (hata) hata.textContent = out.tur + ': ' + out.etkilenen + ' kayıt silindi.';
-          await kayitlarYukle();
-        } catch (e) { if (hata) hata.textContent = e.message; }
-      };
-    });
-  } catch (e) {
-    kutu.innerHTML = '<p class="hata">Kayıtlar alınamadı: ' + e.message + '</p>';
-  }
-}
-
-async function surelerYukle() {
-  const kutu = document.getElementById('adminSureler');
-  if (!kutu) return;
-  try {
-    const v = await api('/sureler');
-    const liste = (v && v.sureler) || [];
-    const gruplar = {};
-    for (const s of liste) (gruplar[s.grup] = gruplar[s.grup] || []).push(s);
-    kutu.innerHTML = Object.entries(gruplar).map(([grup, items]) =>
-      '<h4>' + grup + '</h4>' +
-      items.map(s =>
-        '<div class="sureSatir"><span class="sureAd">' + s.ad + '</span>' +
-        '<input type="number" min="0" step="1" value="' + s.deger +
-        '" id="sure-' + s.key + '" class="adetKutu sureKutu" data-key="' + s.key + '">' +
-        '<span class="sureBirim">dk</span></div>').join('')
-    ).join('');
-  } catch (e) {
-    kutu.innerHTML = '<p class="hata">Süreler alınamadı: ' + e.message + '</p>';
-  }
-}
-
 async function adminYukle() {
   let v;
   try {
@@ -3064,8 +2985,6 @@ async function adminYukle() {
     .map(g => `<option value="${g}"${(secili || '') === g ? ' selected' : ''}>${
       g === '' ? '— görev yok —' : (gAd[g] || g)}</option>`).join('');
 
-  surelerYukle();
-  kayitlarYukle();
   $('#adminOyuncular').innerHTML = '<table><tr><th>Oyuncu</th><th>Beylik</th><th>Görev</th><th>Akçe</th>' +
     '<th>Güç</th><th>Zeka</th><th>Karizma</th><th>Meslek</th><th>Admin</th><th></th></tr>' +
     v.oyuncular.map(o => `<tr>
