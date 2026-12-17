@@ -2902,10 +2902,10 @@ async function surelerYukle() {
     kutu.innerHTML = Object.entries(gruplar).map(([grup, items]) =>
       '<h4>' + grup + '</h4>' +
       items.map(s =>
-        '<div class="satir"><label style="flex:1">' + s.ad +
-        ' <input type="number" min="0" step="1" value="' + s.deger +
-        '" id="sure-' + s.key + '" class="adetKutu" data-key="' + s.key + '"></label>' +
-        '<span class="bos">dakika</span></div>').join('')
+        '<div class="sureSatir"><span class="sureAd">' + s.ad + '</span>' +
+        '<input type="number" min="0" step="1" value="' + s.deger +
+        '" id="sure-' + s.key + '" class="adetKutu sureKutu" data-key="' + s.key + '">' +
+        '<span class="sureBirim">dk</span></div>').join('')
     ).join('');
   } catch (e) {
     kutu.innerHTML = '<p class="hata">Süreler alınamadı: ' + e.message + '</p>';
