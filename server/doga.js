@@ -3,20 +3,21 @@
 // akçe ödenir. Balık ve odun oyuncunun envanterinde kalır, ücret yoktur.
 // Ücreti beylik belirler; varsayılan 10, üst sınır 50 akçe.
 const inv = require('./inventory');
+const sureler = require('./sureler');
 
 // Admin oyuncular tüm işleri 1 saniyede yapar; diğerleri normal süreyi bekler.
 async function adminMi(c, playerId) {
   const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [playerId]);
   return !!(p && p.admin);
 }
-// Süre hesabı: admin için 1 saniye, diğerleri için verilen saat
-async function sureHesapla(c, playerId, saat) {
+// Süre hesabı: admin için 1 saniye, diğerleri için verilen DAKİKA
+async function sureHesapla(c, playerId, dk) {
   // Admin tüm işleri 3 saniyede yapar (admin_is_sn)
   if (await adminMi(c, playerId)) {
     const sn = sayi(duz(await ayar(c, 'admin_is_sn', 3))) || 3;
     return sn * 1000;
   }
-  return Number(saat) * 60 * 60 * 1000;
+  return Number(dk) * 60 * 1000;
 }
 
 const { tx, ayar, sayi, duz } = inv;
@@ -212,9 +213,9 @@ async function basla(pool, playerId, tip, urunId) {
       await c.query(`UPDATE players SET akce = akce + $1 WHERE id=$2`, [odeme, playerId]);
     }
 
-    const gun = sayi(duz(await ayar(c, 'is_sure_gun', 1)));
-    const saat = sayi(duz(await ayar(c, 'is_gunu_saat', 6)));
-    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, gun * saat));
+    const anahtar = tip === 'balik' ? 'balik_dk' : tip === 'odun' ? 'odun_dk' : 'maden_dk';
+    const dk = await sureler.dk(c, anahtar, 60);
+    const bitis = new Date(Date.now() + await sureHesapla(c, playerId, dk));
 
     // urun_id items tablosuna bağlıdır. Katalogda yoksa kayıt patlar;
     // önce kontrol edip, gerekirse ürünü katalogda oluştururuz.

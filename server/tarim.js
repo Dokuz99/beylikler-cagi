@@ -3,6 +3,7 @@
 const inv = require('./inventory');
 const notlar = require('./notlar');
 const merkez = require('./merkez');
+const sureler = require('./sureler');
 
 // Admin oyuncular tüm işleri 1 saniyede yapar
 async function adminMi(c, playerId) {
@@ -61,7 +62,8 @@ async function ayarlar(c) {
   };
 }
 
-const gunEkle = (saat, gun) => new Date(Date.now() + gun * saat * 60 * 60 * 1000);
+// Gun yerine dakika: sureler modulunden okunur
+const dkEkle = (dk) => new Date(Date.now() + dk * 60 * 1000);
 
 // Tarla durumu: her tarlanın aşaması ve kalan süresi
 async function durum(pool, playerId) {
@@ -79,7 +81,7 @@ async function durum(pool, playerId) {
       let kalanGun = 0, asama = t.asama;
       const hedef = asama === 'ekili' ? t.olgun_beklenen
                   : asama === 'olgun' ? t.hasat_beklenen : null;
-      if (hedef) kalanGun = Math.max(0, Math.ceil((new Date(hedef) - simdi) / (a.saat * 3600 * 1000)));
+      if (hedef) kalanGun = Math.max(0, Math.ceil((new Date(hedef) - simdi) / (60 * 1000)));
       return {
         id: t.id, urun: t.urun, asama, verim: Number(t.verim),
         ekim: t.ekim, olgun_beklenen: t.olgun_beklenen, hasat_beklenen: t.hasat_beklenen,
@@ -101,9 +103,12 @@ async function durum(pool, playerId) {
       isciUcretUst,
       beylik: p.beylik_ad,
       urunler: Object.entries(URUN).map(([id, u]) => ({ id, ad: u.ad, simge: u.simge })),
-      sureler: { ekme: a.ekme, bicme: a.bicme,
-        misir: sayi(duz(await ayar(c, 'misir_olgun_gun', 5))),
-        bugday: sayi(duz(await ayar(c, 'bugday_olgun_gun', 6))) }
+      sureler: {
+        ekme: await sureler.dk(c, 'ekme_dk', 60),
+        bicme: await sureler.dk(c, 'bicme_dk', 60),
+        misir: await sureler.dk(c, 'misir_olgun_dk', 300),
+        bugday: await sureler.dk(c, 'bugday_olgun_dk', 360) },
+      dakika: true
     };
   } finally { c.release(); }
 }
@@ -168,7 +173,9 @@ async function ek(pool, playerId, tarlaId, urun) {
     const yonetici = await adminMi(c, playerId);
     const olgun = yonetici
       ? new Date(Date.now() + 1000)
-      : gunEkle(a.saat, a.ekme + sayi(duz(await ayar(c, URUN[urun].olgunAnahtar, URUN[urun].yedekOlgun))));
+      : dkEkle(await sureler.dk(c, 'ekme_dk', 60)
+               + await sureler.dk(c, urun === 'misir' ? 'misir_olgun_dk' : 'bugday_olgun_dk',
+                                  urun === 'misir' ? 300 : 360));
     await c.query(
       `UPDATE tarlalar SET urun=$2, asama='ekili', ekim=now(), olgun_beklenen=$3,
               hasat_beklenen=NULL WHERE id=$1`, [tarlaId, urun, olgun]);
