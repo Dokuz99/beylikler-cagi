@@ -434,7 +434,7 @@ async function haydutluk(pool, playerId, hedefId) {
       : `${b.username} direndi · saldırın ${ben.saldiri}, savunması ${o.savunma}`
         + (ben.essiz || o.essiz ? ' · eşya yok, sonuç rastgele' : '');
     const hedefMesaj = basarili
-      ? `${a.username} seni soyda · kayıp: ${alinanAkce} akçe`
+      ? `${a.username} seni soydu · kayıp: ${alinanAkce} akçe`
         + (esyaAdet ? `, ${esyaAdet} parça eşya` : '')
         + ` · saldırısı ${ben.saldiri}, savunman ${o.savunma}`
       : `${a.username} sana saldırdı ama başaramadı`
