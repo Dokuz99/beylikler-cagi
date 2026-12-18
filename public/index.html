@@ -2234,13 +2234,17 @@ async function beyPanelKur(v) {
     const bekle = (onayVeri.bekleyen || []);
     liste.innerHTML = bekle.map(o => `
       <div class="gvKart">
-        <div class="gvSatir"><b>${o.islemAd || o.islem}</b>
-          <span class="bos">${o.isteyenAd || o.isteyen || ''}</span></div>
-        <div class="gvSatir">${onayOzet(o)}</div>
+        <div class="gvSatir"><span class="gvEtiket">İşlem</span>
+          <b>${o.islemAd || o.islem}</b></div>
+        <div class="gvSatir"><span class="gvEtiket">İsteyen</span>
+          <span>${o.isteyenAd || o.isteyen || '—'}</span></div>
+        <div class="gvSatir"><span class="gvEtiket">Talep</span>
+          <span>${onayOzet(o) || '—'}</span></div>
+        <div class="gvSatir"><span class="gvEtiket">Neden</span>
+          <input id="beyNot-${o.id}" placeholder="Karar nedenini yaz" style="width:220px"></div>
         <div class="gvSatir">
-          <input id="beyNot-${o.id}" placeholder="Karar notu (sebep)" style="width:200px">
-          <button data-beyonay="${o.id}">Onayla</button>
           <button data-beyred="${o.id}">Reddet</button>
+          <button data-beyonay="${o.id}">Onayla</button>
         </div>
       </div>`).join('');
     if (bos) bos.hidden = bekle.length > 0;
@@ -2264,9 +2268,6 @@ async function beyPanelKur(v) {
       } catch (e) { $('#hataMerkez').textContent = e.message; }
     });
   }
-  console.log('BEY PANEL VERISI:', JSON.stringify({
-    beylik: v.beylik, envanter: (v.beylikEnvanter||[]).length,
-    oyuncu: (v.oyuncular||[]).length, sayi: v.sayi }));
 
 }
 
