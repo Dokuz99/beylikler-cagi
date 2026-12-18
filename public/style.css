@@ -309,3 +309,19 @@ button.mini:hover { opacity: 1; }
 
 .adminNot { display: none; }
 body.yonetici .adminNot { display: block; }
+
+/* Merkez agili penceresi */
+#magilPencere {
+  border: 2px solid #6b5433; border-radius: 10px; padding: 14px;
+  margin: 12px 0; background: #fdf8ee;
+}
+.pencereBaslik { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.pencereBaslik button { padding: 4px 10px; }
+.kart-satir { border-bottom: 1px solid #e3d6bd; padding: 10px 0; }
+.magilUst { display: flex; justify-content: space-between; align-items: baseline; }
+.magilAd { font-size: 1.1em; font-weight: bold; }
+.magilAlt { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+@media (max-width: 640px) {
+  .magilAlt { gap: 6px; }
+  .magilAlt button { width: 100%; }
+}

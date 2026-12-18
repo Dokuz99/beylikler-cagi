@@ -229,6 +229,18 @@
 
   <section id="sayfaDivan" class="sayfa" hidden>
     <h2>Divan Merkezi — <span id="divanAd"></span></h2>
+    <div id="magilKapisi">
+      <button id="magilAc" class="buyuk">🐄 Merkez Ağılı</button>
+      <p class="bos">Stokları gör, hayvan satın al. Ücret beylik hazinesinden düşer.</p>
+    </div>
+    <div id="magilPencere" hidden>
+      <div class="pencereBaslik">
+        <strong>Merkez Ağılı</strong>
+        <button id="magilKapat">✕ Kapat</button>
+      </div>
+      <p class="bos" id="magilHazine"></p>
+      <div id="magilStok"></div>
+    </div>
     <p class="bos" id="divanKimlik"></p>
 
     <div id="gorevPanel" hidden>
@@ -1901,6 +1913,60 @@ async function divanAgilYukle() {
   } catch (e) { ac.hidden = true; }
 }
 
+// Defterdar: merkez agili penceresi (stok + satin alma)
+const MAGIL_HAYVAN = { tavuk: '🐔 Tavuk', koyun: '🐑 Koyun', inek: '🐄 İnek', dana: '🐂 Dana' };
+async function magilYukle() {
+  const kapi = $('#magilKapisi'), pencere = $('#magilPencere'), stok = $('#magilStok');
+  if (!kapi) return;
+  const ac = $('#magilAc'), kapat = $('#magilKapat');
+  if (ac) ac.onclick = () => { pencere.hidden = false; };
+  if (kapat) kapat.onclick = () => { pencere.hidden = true; };
+  try {
+    const v = await api('/beylik2/merkezagil');
+    // Yalnizca defterdar gorur
+    if (!v.yetkili || v.beyMi) { kapi.hidden = true; return; }
+    kapi.hidden = false;
+    $('#magilHazine').textContent = `Beylik hazinesi: ${v.hazine} akçe · Alınan hayvan beylik merkezi havuzuna eklenir`;
+    stok.innerHTML = v.stok.map(x => `
+      <div class="kart-satir">
+        <div class="magilUst">
+          <span class="magilAd">${MAGIL_HAYVAN[x.tur] || x.tur}</span>
+          <span class="bos">merkezde ${x.havuz} adet</span>
+        </div>
+        <div class="magilAlt">
+          <span>Stok: <strong>${x.adet}</strong> adet</span>
+          <span>Alış: <strong>${x.fiyat}</strong> akçe</span>
+          <span>Satış: <strong>${x.satisFiyat}</strong> akçe</span>
+          <input type="number" min="1" max="${x.adet}" value="1" id="magilAdet-${x.tur}"
+            class="adetKutu" style="width:70px" placeholder="adet">
+          <span class="bos" id="magilTutar-${x.tur}">= ${x.fiyat} akçe</span>
+          <button data-magil="${x.tur}">Satın al</button>
+        </div>
+      </div>`).join('');
+
+    // Adet degisince tutari goster
+    v.stok.forEach(x => {
+      const k = $(`#magilAdet-${x.tur}`), t = $(`#magilTutar-${x.tur}`);
+      if (k && t) k.oninput = () => {
+        const n = Math.max(0, Math.min(x.adet, Number(k.value) || 0));
+        t.textContent = `= ${n * x.fiyat} akçe`;
+      };
+    });
+
+    document.querySelectorAll('[data-magil]').forEach(b => b.onclick = async () => {
+      const tur = b.dataset.magil;
+      const k = $(`#magilAdet-${tur}`);
+      const adet = Math.max(1, Number(k.value) || 1);
+      try {
+        const out = await api('/beylik2/merkezagil/al', { method: 'POST',
+          body: JSON.stringify({ tur, adet }) });
+        alert(`${out.adet} ${out.tur} alındı. Hazineden ${out.toplam} akçe düştü.`);
+        await magilYukle();
+      } catch (e) { $('#magilHazine').textContent = e.message; }
+    });
+  } catch (e) { kapi.hidden = true; }
+}
+
 async function merkezYukle() {
   let v;
   try {
@@ -2019,6 +2085,7 @@ async function merkezYukle() {
 
   // Divan içeriği: yetkiliye açık, yetkisize uyarı
   divanGorunumKur(v);
+  await magilYukle().catch(() => {});
   await divanAgilYukle().catch(() => {});
 
   // Yönetim bölümü: bey yalnızca onay/red verir.
