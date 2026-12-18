@@ -471,9 +471,9 @@ async function tarlaAsamalari(pool) {
     const { rows } = await c.query(
       `SELECT id, player_id, urun, asama, olgun_beklenen, hasat_beklenen
          FROM tarlalar
-        WHERE (asama='ekiliyor'  AND olgun_beklenen <= now())
-           OR (asama='ekili'     AND olgun_beklenen <= now())
-           OR (asama='biciliyor' AND hasat_beklenen <= now())
+        WHERE (asama='ekiliyor'  AND olgun_beklenen IS NOT NULL AND olgun_beklenen <= now())
+           OR (asama='ekili'     AND olgun_beklenen IS NOT NULL AND olgun_beklenen <= now())
+           OR (asama='biciliyor' AND COALESCE(hasat_beklenen, now()) <= now())
         LIMIT 100`);
     for (const t of rows) {
       await c.query('BEGIN');
