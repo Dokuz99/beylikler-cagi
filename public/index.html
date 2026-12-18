@@ -206,6 +206,13 @@
       <p class="bos" id="beyTalepBos" hidden>Onay bekleyen öneri yok.</p>
     </div>
 
+    <div id="beyDivan">
+      <h3>Divan görevleri ver</h3>
+      <p class="bos">Beyliğindeki oyuncuya görev verebilirsin. Görev değişince eskisi kapanır.</p>
+      <div id="beyDivanListe"></div>
+      <p class="hata" id="hataDivanVer"></p>
+    </div>
+
     <div id="beyDuyuru">
       <h3>Beyliğe duyuru gönder</h3>
       <textarea id="beyDuyuruMetin" rows="3" maxlength="300"
@@ -2170,6 +2177,40 @@ async function beyPanelKur(v) {
         + v.beylikEnvanter.map(a => `<tr><td>${a.ad}</td><td>${a.qty}</td></tr>`).join('')
         + '</table>'
       : '<p class="bos">Beylik deposu boş.</p>';
+  }
+
+  // Divan gorevleri: beylik oyuncularina gorev ver
+  const dliste = $('#beyDivanListe');
+  if (dliste) {
+    const oyuncular = (v.oyuncular || []);
+    dliste.innerHTML = oyuncular.length
+      ? oyuncular.filter(o => Number(o.id) !== Number(v.ben)).map(o => `
+        <div class="gvKart">
+          <div class="gvSatir"><b>${o.username}</b>
+            <span class="bos">${o.akce} akçe${o.gorev ? ' · görevi: ' + o.gorev : ''}</span></div>
+          <div class="gvSatir">
+            <span class="gvEtiket">Görev</span>
+            <select id="beyGorev-${o.id}">
+              <option value="">— görevsiz —</option>
+              <option value="defterdar">Defterdar</option>
+              <option value="beylerbeyi">Beylerbeyi</option>
+              <option value="kadi">Kadı</option>
+            </select>
+            <button data-beygorev="${o.id}">Görevi ver</button>
+          </div>
+        </div>`).join('')
+      : '<p class="bos">Beylikte başka oyuncu yok.</p>';
+
+    document.querySelectorAll('[data-beygorev]').forEach(b => b.onclick = async () => {
+      const hedef = Number(b.dataset.beygorev);
+      const gv = $(`#beyGorev-${hedef}`);
+      try {
+        await api('/divan/gorev', { method: 'POST',
+          body: JSON.stringify({ hedef, gorev: gv ? gv.value : '' }) });
+        alert('Görev güncellendi.');
+        await beylikYukle();
+      } catch (e) { $('#hataDivanVer').textContent = e.message; }
+    });
   }
 
   const liste = $('#beyTalepListe'), bos = $('#beyTalepBos');
