@@ -221,11 +221,17 @@ async function merkezAgil(pool, playerId) {
     }
     const { rows } = await c.query(
       `SELECT hayvan_turu, adet FROM beylik_agil WHERE beylik_id=$1`, [p.beylik_id]);
+    const fiyat = sayi(duz(await ayar(c, 'merkez_hayvan_fiyat', 100)));
+    const { rows: havuz } = await c.query(
+      `SELECT tur, adet FROM beylik_hayvan WHERE beylik_id=$1`, [p.beylik_id])
+      .catch(() => ({ rows: [] }));
+    const havuzMap = {};
+    for (const h of havuz) havuzMap[h.tur] = Number(h.adet);
     return {
       yetkili: !!y.yetkili, gorev: y.gorev || null,
-      beylik: b.ad, hazine: b.hazine,
+      beylik: b.ad, hazine: Number(b.hazine), fiyat,
       stok: rows.map(r => ({ tur: r.hayvan_turu, ad: HAYVAN_AD[r.hayvan_turu] || r.hayvan_turu,
-                             adet: Number(r.adet) }))
+                             adet: Number(r.adet), fiyat, havuz: havuzMap[r.hayvan_turu] || 0 }))
     };
   } finally { c.release(); }
 }

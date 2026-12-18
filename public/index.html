@@ -1908,10 +1908,12 @@ async function merkezAgilYukle() {
       <div class="satir">
         <span>${MERKEZ_HAYVAN[x.tur] || x.tur}</span>
         <strong>${x.adet} adet</strong>
-        <input type="number" min="1" value="1" id="magilAdet-${x.tur}" class="adetKutu" style="width:60px">
-        <button data-magil="${x.tur}">Al</button>
+        <span class="bos">· ${x.fiyat} akçe/adet</span>
+        <span class="bos">· merkezde ${x.havuz} adet</span>
+        <input type="number" min="1" max="${x.adet}" value="1" id="magilAdet-${x.tur}" class="adetKutu" style="width:60px">
+        <button data-magil="${x.tur}">Satın al</button>
       </div>`).join('')
-      + `<p class="bos">Hazine: ${v.hazine} akçe · Hayvan fiyatı panelden ayarlanır</p>`;
+      + `<p class="bos">Beylik hazinesi: ${v.hazine} akçe · Alınan hayvan beylik merkezi havuzuna eklenir</p>`;
     document.querySelectorAll('[data-magil]').forEach(b => b.onclick = async () => {
       const tur = b.dataset.magil;
       const adet = Number($(`#magilAdet-${tur}`).value) || 1;
