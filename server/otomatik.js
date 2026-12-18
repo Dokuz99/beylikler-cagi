@@ -191,8 +191,10 @@ async function dogaBitir(c, cal) {
 
 // --- TARLA -------------------------------------------------------------------
 async function tarlaBitir(c, cal) {
+  // Tarla numarasi arac_id'de tutulur (urun_id urun kataloguna baglidir)
+  const tarlaNo = Number(cal.arac_id || cal.urun_id);
   const { rows: [t] } = await c.query(
-    `SELECT * FROM tarlalar WHERE id=$1 FOR UPDATE`, [cal.urun_id]);
+    `SELECT * FROM tarlalar WHERE id=$1 FOR UPDATE`, [tarlaNo]);
   if (!t) return 'tarla bulunamadı';
 
   // Ekme suresi doldu: tarla artik 'ekili' ve olgunlasma sayaci baslar
