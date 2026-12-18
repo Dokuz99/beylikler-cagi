@@ -16,6 +16,7 @@ const SURELER = [
   { key: 'bugday_olgun_dk', ad: 'Tarla: buğday olgunlaşma', yedek: 360, grup: 'Tarla' },
   { key: 'misir_olgun_dk',  ad: 'Tarla: mısır olgunlaşma',  yedek: 300, grup: 'Tarla' },
   { key: 'bicme_dk',        ad: 'Tarla: biçme',            yedek: 1,   grup: 'Tarla' },
+  { key: 'tarla_gun_sayisi', ad: 'Tarla: olgunlaşma gün sayısı', yedek: 3, grup: 'Tarla' },
 
   { key: 'yumurta_dk',   ad: 'Ağıl: yumurta',    yedek: 360, grup: 'Ağıl' },
   { key: 'sut_dk',       ad: 'Ağıl: süt',        yedek: 360, grup: 'Ağıl' },
