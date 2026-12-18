@@ -646,6 +646,23 @@ function goster(oturumVar) {
   }
 }
 
+// Mobil hizli islem cubugu: bolumlere tek dokunusla gider
+(function mobilCubukKur() {
+  const cubuk = document.getElementById('mobilIslemCubugu');
+  if (!cubuk) return;
+  const guncelle = () => { cubuk.hidden = !jeton(); };
+  document.querySelectorAll('#mobilIslemCubugu [data-hizli]').forEach(b => {
+    b.onclick = () => {
+      const hedef = b.dataset.hizli;
+      if (typeof sayfaAc === 'function') sayfaAc(hedef);
+      const kutu = document.getElementById(hedef === 'tarla' || hedef === 'agil' || hedef === 'atolye'
+        ? 'sayfaCadir' : 'sayfa' + hedef[0].toUpperCase() + hedef.slice(1));
+      if (kutu) kutu.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  });
+  window.mobilCubukGuncelle = guncelle;
+})();
+
 function sayfaAc(ad) {
   // Yolda kilidi: başka sekmeye geçilemez
   if (yolKilidi && !['karakter', 'harita', 'yol'].includes(ad)) {
@@ -4091,5 +4108,12 @@ $('#formKayit').onsubmit = async (e) => {
 })();
 </script>
 <script src="/beylik.js"></script>
+<div id="mobilIslemCubugu" hidden>
+  <button data-hizli="tarla">🌾 Tarla</button>
+  <button data-hizli="agil">🐑 Ağıl</button>
+  <button data-hizli="atolye">⚒️ Üretim</button>
+  <button data-hizli="cadir">⛺ Çadır</button>
+  <button data-hizli="karakter">♙ Karakter</button>
+</div>
 </body>
 </html>

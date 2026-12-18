@@ -441,3 +441,22 @@ body.girisModu {
   #sayfaCadir .kartlar { grid-template-columns: 1fr 1fr; gap: 6px; }
   #sayfaCadir button { padding: 7px 11px; font-size: 13px; }
 }
+
+/* MOBIL: islemler ekranin altina sabitlenir, parmak hep ayni yerde */
+@media (max-width: 640px) {
+  #sayfaCadir, .sayfa { padding-bottom: 78px; }
+  #mobilIslemCubugu {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, #24170f 0%, #18100a 100%);
+    border-top: 2px solid #c59b3c; box-shadow: 0 -4px 14px rgba(0,0,0,.4);
+  }
+  #mobilIslemCubugu::-webkit-scrollbar { display: none; }
+  #mobilIslemCubugu button {
+    flex: 0 0 auto; padding: 10px 14px; font-size: 13px; font-weight: 700;
+    background: linear-gradient(180deg, #e5c36b 0%, #bd9132 100%);
+    color: #1e120a; border: 1px solid #f5dfa1; border-radius: 10px;
+  }
+  #mobilIslemCubugu button:active { transform: scale(.96); }
+}
