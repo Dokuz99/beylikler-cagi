@@ -389,21 +389,55 @@ body.girisModu {
   #sekmeler button { padding: 6px 9px; font-size: 11px; }
 }
 
-/* CADIR: parsomen kartlar ve altin bolum basliklari */
-#sayfaCadir section, #sayfaCadir .cadirKart { border-radius: 10px; }
+
+/* === CADIR: senin arayuzdeki hava === */
+#sayfaCadir {
+  background: transparent; border: none; box-shadow: none; padding: 0;
+}
 #sayfaCadir h3 {
-  margin: 18px 0 8px; font-size: 17px; letter-spacing: .3px;
-  color: var(--kahve); border-bottom: 1px solid var(--altin); padding-bottom: 4px;
+  margin: 16px 0 8px; font-size: 16px; letter-spacing: .4px;
+  color: #24170f; font-weight: 700;
 }
-#sayfaCadir .adminNot {
-  background: rgba(209,181,132,.22); border-left: 3px solid var(--altin);
-  padding: 8px 10px; border-radius: 0 6px 6px 0; font-size: 13px;
+
+/* Parsomen kart: her bolum ve ic kartlar */
+#sayfaCadir > div, #sayfaCadir .kartlar {
+  background: linear-gradient(160deg, #faf2e2 0%, #efe1c4 100%);
+  border: 1px solid #d4b680; border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.65);
+  padding: 12px 14px;
 }
+#sayfaCadir .kartlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap: 8px; }
+#sayfaCadir .kart {
+  background: rgba(209,181,132,.28); border: 1px solid rgba(158,120,36,.28);
+  border-radius: 10px; padding: 8px 10px; box-shadow: none;
+}
+#sayfaCadir .etiket { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; opacity: .75; }
+#sayfaCadir strong { display: block; font-size: 16px; color: #24170f; }
+
+/* Altin dugme */
 #sayfaCadir button {
-  border-radius: 8px; transition: transform .1s, background .12s;
+  background: linear-gradient(180deg, #e5c36b 0%, #bd9132 100%);
+  color: #1e120a; border: 1px solid #f5dfa1; border-radius: 8px;
+  padding: 7px 13px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0,0,0,.25);
+  transition: transform .1s, filter .12s;
 }
+#sayfaCadir button:hover { filter: brightness(1.06); }
 #sayfaCadir button:active { transform: scale(.97); }
+#sayfaCadir input, #sayfaCadir select {
+  border: 1px solid #d4b680; border-radius: 8px; background: #fffdf7;
+  padding: 7px 9px;
+}
+
+/* Uyari kutusu: parsonmen icine oturan ince serit */
+#sayfaCadir .adminNot {
+  background: rgba(209,181,132,.22); border-left: 3px solid #c59b3c;
+  border-radius: 0 8px 8px 0; padding: 7px 10px; font-size: 12.5px;
+}
+
+/* Mobil */
 @media (max-width: 640px) {
-  #sayfaCadir h3 { font-size: 15px; }
-  #sayfaCadir .adminNot { font-size: 12px; }
+  #sayfaCadir > div, #sayfaCadir .kartlar { border-radius: 12px; padding: 10px 12px; }
+  #sayfaCadir .kartlar { grid-template-columns: 1fr 1fr; gap: 6px; }
+  #sayfaCadir button { padding: 7px 11px; font-size: 13px; }
 }
