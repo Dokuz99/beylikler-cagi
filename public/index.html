@@ -1944,6 +1944,8 @@ async function merkezAgilYukle() {
     const v = await api('/beylik2/merkezagil');
     if (!v.yetkili) { kutu.hidden = true; return; }
     kutu.hidden = false;
+    // Liste bölümün içinde dogrudan görünür; gizli kap yok
+    if (stok) stok.hidden = false;
     stok.innerHTML = v.stok.map(x => `
       <div class="satir">
         <span>${MERKEZ_HAYVAN[x.tur] || x.tur}</span>
