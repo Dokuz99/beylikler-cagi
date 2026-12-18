@@ -472,6 +472,7 @@ async function tarlaAsamalari(pool) {
       `SELECT id, player_id, urun, asama, olgun_beklenen, hasat_beklenen
          FROM tarlalar
         WHERE (asama='ekiliyor'  AND olgun_beklenen <= now())
+           OR (asama='ekili'     AND olgun_beklenen <= now())
            OR (asama='biciliyor' AND hasat_beklenen <= now())
         LIMIT 100`);
     for (const t of rows) {
@@ -484,6 +485,12 @@ async function tarlaAsamalari(pool) {
           await bildirim.ekle(c, { playerId: t.player_id, tur: 'islem',
             baslik: 'Ekim tamamlandi', mesaj: `${t.urun} ekildi, olgunlaşmayı bekliyor` });
           rapor.push('ekim ' + t.id);
+        } else if (t.asama === 'ekili') {
+          // Olgunlasma doldu: tarla hasada hazir
+          await c.query(`UPDATE tarlalar SET asama='olgun' WHERE id=$1`, [t.id]);
+          await bildirim.ekle(c, { playerId: t.player_id, tur: 'islem',
+            baslik: 'Ürün olgunlaştı', mesaj: `${t.urun} hasada hazır` });
+          rapor.push('olgun ' + t.id);
         } else {
           // Bicme suresi doldu: urun CADIRA gider, tarla bosa doner
           const olcek = await gucOlcek(c, t.player_id);
