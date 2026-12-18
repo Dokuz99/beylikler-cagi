@@ -1,0 +1,3706 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beylikler Çağı</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Beylikler Çağı</h1>
+  <nav id="sekmeler" hidden>
+    <button data-sayfa="karakter" class="aktif">Karakter</button>
+    <button data-sayfa="harita">Harita</button>
+    <button data-sayfa="cadir">Çadır</button>
+    <button data-sayfa="doga">Doğa</button>
+    <button data-sayfa="ilanlar">İş İlanları</button>
+    <button data-sayfa="pazar">Pazar</button>
+    <button data-sayfa="merkez">Beylik Merkezi</button>
+    <button data-sayfa="atolye">Atölye</button>
+    <button data-sayfa="han">Han</button>
+    <button data-sayfa="bildirim">Bildirimler</button>
+    <button data-sayfa="admin" id="sekmeAdmin" hidden>Admin</button>
+  </nav>
+  <div id="sagUst">
+    <span id="konumEtiket"></span>
+    <span id="oturum"></span>
+  </div>
+</header>
+
+<main>
+  <section id="panelGiris" class="girisPaneli">
+    <h2>Giriş</h2>
+    <form id="formGiris">
+      <label>Kullanıcı adı <input name="username" autocomplete="username" required></label>
+      <label>Şifre <input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Giriş yap</button>
+    </form>
+    <p class="hata" id="hataGiris"></p>
+    <p class="bos">Hesabın yok mu? <button type="button" id="kayitGec" class="baglanti">Kayıt ol</button></p>
+  </section>
+
+  <section id="panelKayit" class="girisPaneli" hidden>
+    <h2>Kayıt ol</h2>
+    <form id="formKayit">
+      <label>Kullanıcı adı <input name="username" autocomplete="username" required></label>
+      <label>Şifre <input name="password" type="password" autocomplete="new-password" required></label>
+      <label>Beylik
+        <select name="beylikId" id="beylikSecim" required>
+          <option value="">Beylikler yükleniyor...</option>
+        </select>
+      </label>
+      <label>Karakter
+        <select name="cinsiyet" id="kayitCinsiyet" required>
+          <option value="erkek">Erkek</option>
+          <option value="kadin">Kadın</option>
+        </select>
+      </label>
+      <button type="submit">Kayıt ol</button>
+    </form>
+    <p class="hata" id="hataKayit"></p>
+    <p class="bos">Zaten hesabın var mı? <button type="button" id="girisGec" class="baglanti">Giriş yap</button></p>
+  </section>
+
+  <section id="sayfaKarakter" class="sayfa" hidden>
+    <h2 id="karakterAd"></h2>
+    <div class="kartlar">
+      <div class="kart"><span class="etiket">Kendi beyliğim</span><strong id="k-beylik"></strong></div>
+      <div class="kart"><span class="etiket">Şu an buradayım</span><strong id="k-konum"></strong></div>
+      <div class="kart"><span class="etiket">Akçe</span><strong id="k-akce"></strong></div>
+      <div class="kart"><span class="etiket">Güç</span><strong id="k-guc"></strong></div>
+      <div class="kart"><span class="etiket">Zeka</span><strong id="k-zeka"></strong></div>
+      <div class="kart"><span class="etiket">Karizma</span><strong id="k-karizma"></strong>
+        <span class="bos" id="k-giysikarizma"></span></div>
+    </div>
+    <p class="bos" id="beylikOzet"></p>
+    <p class="hata" id="seyahatBilgi"></p>
+
+    <h3>Envanter</h3>
+    <div class="cubuk"><div id="envDoluluk"></div></div>
+    <p class="etiket" id="envYazi"></p>
+    <h3>Karakterin</h3>
+    <div class="figurKutu">
+      <div id="karakterFigur"></div>
+      <div class="figurYan">
+        <p class="bos adminNot">Cinsiyet kayıtta seçilir ve oyun içinde değişmez.</p>
+        <h4>Giyilenler</h4>
+        <div id="giyilenListe"></div>
+      </div>
+    </div>
+
+    <div id="envListe"></div>
+    <p class="hata" id="hataIslem"></p>
+    <p class="bos adminNot">Yalnızca üzerinde taşıdığın ürünler görünür; depoya bıraktıkların burada çıkmaz.
+      Sat: birim fiyat 1-20 akçe arasıdır, elinde birden fazla varsa adet seçersin.</p>
+
+    <h3>Karın</h3>
+    <div class="cubuk"><div id="karinDoluluk"></div></div>
+    <p class="etiket" id="karinYazi"></p>
+    <p class="bos" id="karinNot"></p>
+
+    <p class="bos adminNot">Karın 3 birimde doyar. Yiyecekler envanter listesindeki "Ye" düğmesiyle yenir.
+      Gün sonunda karın dolmamışsa rastgele iki özellikten 2'şer puan kaybedersin.</p>
+  </section>
+
+  <section id="sayfaHarita" class="sayfa" hidden>
+    <h2>Harita</h2>
+    <div id="haritaCizim" class="harita"></div>
+    <p class="bos" id="haritaBilgi"></p>
+    <div id="seyahatKutu"></div>
+    <p class="hata" id="hataSeyahat"></p>
+
+    <!-- Yolculuk paneli: yalnızca seyahat sırasında görünür -->
+    <div id="yolPanel" hidden>
+      <h3>Yoldasın — <span id="yolBaslik"></span></h3>
+      <p class="bos" id="yolBilgi"></p>
+      <p class="hata" id="hataYol"></p>
+
+      <h4>Yoldakiler</h4>
+      <div id="yolYoldakiler"></div>
+
+      <h4>Yol Sohbeti</h4>
+      <p class="bos adminNot">Aynı güzergâhta olanlar burada konuşur. Gidiş ve dönüş aynı odadır.</p>
+      <div id="yolSohbet" class="kutu"></div>
+      <div class="satir">
+        <input id="yolMesaj" maxlength="300" placeholder="Mesaj yaz">
+        <button id="yolGonder">Gönder</button>
+      </div>
+
+      <h4>Haydutluk</h4>
+      <p class="bos adminNot">Yolda olduğun için aynı güzergâhtaki bir yolcuya saldırabilirsin.
+        Kazanırsan soyulandan pay alırsın; kaybedersen hiçbir şey alamazsın.</p>
+      <div id="yolHaydut"></div>
+      <p class="hata" id="hataHaydut"></p>
+    </div>
+  </section>
+
+  <section id="sayfaCadir" class="sayfa" hidden>
+    <h2>Çadır</h2>
+    <div id="cadirDurum"></div>
+    <p class="hata" id="hataDepo"></p>
+
+    <p class="bos adminNot">Üzerindeki ve depondaki ürünler Karakter sekmesinde görünür.
+      Burada çadırın, deposu, tarlan ve ağılın yer alır.</p>
+
+    <h3>Tarla</h3>
+    <div id="tarlaDurum"></div>
+    <p class="hata" id="hataTarla"></p>
+    <p class="bos adminNot">Buğday: 1 gün ekme, 6 gün olgunlaşma, 1 gün biçme.
+      Mısır: 1 gün ekme, 5 gün olgunlaşma, 1 gün toplama.
+      Tohum envanterinde olmalı; pazarda 1 akçeye satılır.</p>
+
+    <h3>Ağıl</h3>
+    <div id="agilDurum"></div>
+    <p class="hata" id="hataAgil"></p>
+    <p class="bos adminNot">Ağılda 6 tavuk, 4 koyun, 4 inek ve 4 dana beslenir.
+      Tavuk her gün yumurta, koyun her gün süt ve 3 günde bir yün, inek her gün süt verir.
+      Kesim: koyun 1-2 deri, inek 1 kg et + 1-2 deri, dana 1-3 kg et + 1-3 deri.</p>
+
+    <h3>Üretim</h3>
+    <div id="atolyeTarifler"></div>
+    <p class="hata" id="hataUretim"></p>
+
+    <h3>Süren üretimler</h3>
+    <div id="atolyeUretimler"></div>
+  </section>
+
+  <section id="sayfaDoga" class="sayfa" hidden>
+    <h2>Doğa — <span id="dogaYer"></span></h2>
+    <p class="bos" id="dogaBilgi"></p>
+    <div class="satir" id="dogaDugmeler">
+      <button id="balikBtn">Oltayla balık tut</button>
+      <button id="kayikBtn">Kayıkla balık tut</button>
+      <button id="odunBtn">Odun kes (1 iş günü)</button>
+    </div>
+    <p class="bos" id="dogaYok"></p>
+    <div id="madenKutu"></div>
+    <p class="hata" id="hataDoga"></p>
+    <div id="dogaCalisma"></div>
+    <p class="bos adminNot">Bu işler bulunduğun beyliğe göredir. Maden çıkarma doğada yok; beylik iş ilanıyla yapılır. Balık yalnızca deniz kıyısındaki beyliğin
+      içindeyken tutulur, odun yalnızca ormanı olan beyliğin içindeyken kesilir, maden yalnızca
+      o beyliğin kendi madeninde çıkarılır. Çıkan ürün senin envanterinde kalır.
+      Başka beyliğin kaynağını kullanmak için oraya seyahat etmelisin.</p>
+  </section>
+
+  <section id="sayfaIlanlar" class="sayfa" hidden>
+    <h2>İş İlanları — <span id="ilanYer"></span></h2>
+    <p class="bos adminNot">Bu ilanlar yalnızca bulunduğun beyliğin ilanlarıdır. Ücret beyliğin kasasından
+      ödenir; iş boyunca balta ya da kazma sende durur, iş bitince araç ve çıkan ürün beyliğe döner.</p>
+    <div id="ilanListe"></div>
+    <p class="hata" id="hataIlan"></p>
+    <div id="calismaListe"></div>
+    <div id="uzakIlanlar"></div>
+
+    <div id="beylikEnvanter"></div>
+  </section>
+
+  <section id="sayfaPazar" class="sayfa" hidden>
+    <h2>Pazar — <span id="pazarYer"></span></h2>
+    <p class="bos adminNot">Pazar yalnızca bulunduğun beyliğin ilanlarını gösterir. Beylikler arası
+      ticaret, ticaret yolları açıldığında başlayacak.</p>
+    <div id="pazarListe"></div>
+    <p class="bos adminNot">Ürününü satmak için Karakter sekmesindeki envanter listesinden "Sat" düğmesini kullan.
+      Birim fiyat 1-20 akçe arasıdır; aynı ürün ve aynı fiyattaki ilanlar tek satırda toplanır.</p>
+
+
+    <h3>Satılık ürünlerim</h3>
+    <div id="pazarIlanlarim"></div>
+  </section>
+
+  <section id="sayfaMerkez" class="sayfa" hidden>
+    <h2>Beylik Merkezi — <span id="merkezAd"></span></h2>
+    <div id="merkezSur"></div>
+    <div id="merkezNobetci" hidden></div>
+    <p class="bos" id="merkezDurum"></p>
+
+    <!-- Herkes: satın alma -->
+    <h3>Satın al</h3>
+    <div id="merkezSatin"></div>
+    <p class="hata" id="hataSatin"></p>
+
+    <!-- Divan Merkezi ve Kadı Makamı: yan yana iki kapı -->
+    <div id="divanKapi" class="satir">
+      <button id="divanKapisi" class="buyuk">⚜️ Divan Merkezi</button>
+      <button id="kadiKapisi" class="buyuk">⚖️ Kadı Makamı</button>
+    </div>
+    <p class="bos adminNot">Divan görevleri, onay işleri ve beylik yönetimi burada.</p>
+    <p class="bos adminNot">Kadı Makamı'na herkes girebilir: süren davalar ve verilen cezalar açıktır.</p>
+
+    <!-- Yetkisiz oyuncuya gösterilen uyarı -->
+    <p class="hata" id="askerUyari" hidden></p>
+    <p class="hata" id="hataMerkez"></p>
+  </section>
+
+  <section id="sayfaDivan" class="sayfa" hidden>
+    <h2>Divan Merkezi — <span id="divanAd"></span></h2>
+    <p class="bos" id="divanKimlik"></p>
+
+    <div id="gorevPanel" hidden>
+      <h3>Görev Merkezi — <span id="gorevAd"></span></h3>
+      <p class="bos" id="gorevAciklama"></p>
+      <div id="gorevIslemler"></div>
+      <p class="hata" id="hataGorev"></p>
+      <p class="hata" id="hataGorevIslem"></p>
+    </div>
+
+    <h3>Onay bekleyen işlemler</h3>
+    <div id="onayKutu"></div>
+    <p class="hata" id="hataOnay"></p>
+
+    <div id="divanListeKutu" hidden>
+      <h3>Divan</h3>
+      <div id="divanListe"></div>
+    </div>
+
+    <div id="tahtPanel" hidden>
+      <h3>Beylik Yönetimi</h3>
+      <div id="beylikYonetim"></div>
+      <p class="hata" id="hataBeylik"></p>
+      <div id="divanYonetim"></div>
+
+      <h4>Son divan işlemleri</h4>
+      <p class="bos adminNot">Beylik adına yapılan son 50 işlem: kim önerdi, bey ne karar verdi.</p>
+      <div id="divanIslemler" class="kutu kaydir"></div>
+
+      <h4>Beylik deposu</h4>
+      <div id="beylikStok"></div>
+    </div>
+
+  </section>
+
+  <section id="sayfaKadi" class="sayfa" hidden>
+    <h2>⚖️ Kadı Makamı — <span id="kadiBeylik"></span></h2>
+    <p class="bos adminNot">Buraya herkes girebilir. Süren davalar ve verilen cezalar açıktır.
+      Şikâyet etmek için Han sekmesindeki sohbette bir mesajın yanındaki
+      "Kadıya şikâyet et" düğmesini kullan.</p>
+
+    <h3>Süren davalar</h3>
+    <div id="davaListe"></div>
+
+    <h3>Zindanda olanlar</h3>
+    <div id="zindanListe"></div>
+  </section>
+
+  <section id="sayfaHan" class="sayfa" hidden>
+    <h2>🏠 Han — <span id="hanBeylik"></span></h2>
+    <p class="bos adminNot">Han, yolcuların ve beylik halkının buluştuğu yerdir. Herkes yazar.
+      Rahatsız edici bir mesaj olursa yanındaki <strong>Kadıya şikâyet et</strong>
+      düğmesini kullan; şikâyet kadıya ve beyliğin divanına rapor edilir.</p>
+
+    <div id="hanSohbet" class="kutu"></div>
+    <div class="satir">
+      <input id="hanMesaj" maxlength="300" placeholder="Mesaj yaz">
+      <button id="hanGonder">Gönder</button>
+    </div>
+    <p class="hata" id="hataHan"></p>
+  </section>
+
+  <section id="sayfaBildirim" class="sayfa" hidden>
+    <h2>Bildirimler</h2>
+    <p class="bos adminNot">Bildirimler kişiye özeldir: yalnızca sana gelenler görünür.</p>
+
+    <div class="satir">
+      <button id="bildirimOkundu2">Tümünü okundu işaretle</button>
+    </div>
+    <p class="hata" id="hataBildirim"></p>
+    <div id="bildirimListe"></div>
+
+  </section>
+
+
+
+  <section id="sayfaAtolye" class="sayfa" hidden>
+    <h2>Atölye Meslek — <span id="atolyeMeslek"></span></h2>
+    <div id="atolyeOzet"></div>
+
+    <h3>Atölye Meslek</h3>
+    <p class="bos adminNot">Mesleğini buradan seç. Gereksinim ve ücret tutmuyorsa düğme kapalıdır.</p>
+    <div id="atolyeMeslekler"></div>
+    <p class="hata" id="hataMeslek"></p>
+  </section>
+
+  <section id="sayfaAdmin" class="sayfa" hidden>
+    <h2>⚙️ Admin Paneli</h2>
+    <p class="bos">Bütün oyun buradan yönetilir. Bölümler açılır panellerdir;
+      başlığa tıklayınca açılır. Bir değeri değiştirip <strong>Kaydet</strong>'e
+      bastığında anında geçerli olur.</p>
+    <div id="adminOzet"></div>
+
+    <details open id="adBolumGenel">
+      <summary>🎛️ Genel ayarlar · oyun günü ve temel değerler</summary>
+      <p class="bos">Oyun günü kaç gerçek saat sürer, envanter sınırı, başlangıç akçesi
+        gibi temel değerler. <strong>Oyun günü</strong> satırı bütün iş sürelerini,
+        tarla olgunlaşmasını ve seyahati etkiler.</p>
+      <div id="adminAyarlar"></div>
+      <p class="hata" id="hataAyar"></p>
+    </details>
+
+        
+
+<details id="adBolumDuyuru">
+      <summary>Duyuru gönder</summary>
+    <form id="formDuyuru" class="satir">
+      <input name="baslik" placeholder="Başlık" maxlength="80" required>
+      <input name="mesaj" placeholder="Mesaj" maxlength="500">
+      <select name="beylikId" id="duyuruBeylik">
+        <option value="">Herkese</option>
+      </select>
+      <button type="submit">Gönder</button>
+    </form>
+    <p class="hata" id="hataDuyuru"></p>
+
+    <button id="adminHediye" class="buyuk">Hediye gönder</button>
+    <p class="bos" id="adminKatalogOzet"></p>
+    <div class="satir">
+      <select id="adminHedefOyuncu"></select>
+      <button id="adminEnvanterSifirla" class="sil">Seçili oyuncunun envanterini boşalt</button>
+    </div>
+    <p class="hata" id="hataHediye"></p>
+    <div id="adminKatalog"></div>
+
+        </details>
+
+<details id="adBolumOyuncular">
+      <summary>Oyuncular</summary>
+    <div id="adminOyuncular"></div>
+    <p class="hata" id="hataOyuncu"></p>
+
+        </details>
+
+<details id="adBolumBeylikler">
+      <summary>Beylikler</summary>
+    <div id="adminBeylikler"></div>
+    <p class="hata" id="hataBeylikAdmin"></p>
+
+        </details>
+
+<details id="adBolumSureler">
+      <summary>Süreler · tüm işler (dakika)</summary>
+      <p class="bos">Değerler dakika cinsindendir; kaydete basınca geçerli olur.</p>
+      <div id="adminSureler"></div>
+      <button id="sureleriKaydet" class="buyuk">Süreleri kaydet</button>
+      <p class="hata" id="hataSureler"></p>
+
+        </details>
+
+<details id="adBolumMeslek">
+      <summary>Meslek gereklilikleri</summary>
+    <p class="bos">Meslek şartları ve ücretleri. Kaydet'e basınca anında geçerli olur.</p>
+    <div id="adminMeslekler"></div>
+    <p class="hata" id="hataMeslekAyari"></p>
+
+        </details>
+
+<details id="adBolumDogaAyar">
+      <summary>Doğa ayarları (balık ve maden rezervi)</summary>
+    <p class="bos">Balık ve maden rezervi buradan ayarlanır. Eşikler noktanın rengidir:
+      yeşil bol, sarı azalıyor, kırmızı tükeniyor.</p>
+    <div id="adminDoga"></div>
+
+        </details>
+
+<details id="adBolumHayvan">
+      <summary>Hayvan verimi</summary>
+    <p class="bos">Gün çarpanı: hayvan ne kadar beklediyse verim o kadar artar.
+      1. gün ×1.00, her gün +0.35. Tür başına olgunlaşma günü ve verim miktarları da burada.</p>
+    <div id="adminHayvan"></div>
+    <p class="hata" id="hataDoga"></p>
+
+    <h4>Kaynak rezervleri (beylik · maden, orman ve balık)</h4>
+    <p class="bos">Her beyliğin madeni, ormanı ve balığı ayrı ayrı yazılır.
+      Boş bırakırsan o kaynak dolu olur (üst sınırına çıkar).
+      Yeşil bol, sarı azalıyor, kırmızı tükeniyor demektir.</p>
+    <div class="satir">
+      <button id="madenDoldurBtn">Bütün kaynakları doldur</button>
+    </div>
+    <div id="adminMadenler"></div>
+    <p class="hata" id="hataMaden"></p>
+
+    <h4>Ürün fiyat sınırları (en alt / en üst akçe)</h4>
+    <p class="bos">Her ürünün pazarda satılabileceği en düşük ve en yüksek fiyat.
+      Değeri ağırlığına ve türüne göre biçilmiştir; buradan değiştirebilirsin.</p>
+    <div id="adminFiyatlar"></div>
+    <p class="hata" id="hataFiyat"></p>
+
+        </details>
+
+<details id="adBolumSilah">
+      <summary>Savaş eşyaları (saldırı / savunma katkısı)</summary>
+    <p class="bos">Kılıç, mızrak, kalkan ve zırhın savaşa katkısı. Savaşta bu değerler kullanılır.</p>
+    <div id="adminSilahlar"></div>
+    <p class="hata" id="hataSilah"></p>
+    <h4>Katalogdan yeni eşya ekle</h4>
+    <div class="satir">
+      <select id="silahUrun"></select>
+      <button id="silahEkleBtn">Ekle</button>
+    </div>
+
+        </details>
+
+<details id="adBolumTarif">
+      <summary>Üretim tarifleri</summary>
+    <p class="bos">Malzeme biçimi: {"demir": 2} · "Süre" iş günü cinsindendir.</p>
+    <div id="adminTarifler"></div>
+    <p class="hata" id="hataTarif"></p>
+    <h4>Yeni tarif ekle / güncelle</h4>
+    <div class="satir">
+      <select id="tarifMeslek">
+        <option value="demirci">Demirci</option>
+        <option value="marangoz">Marangoz</option>
+        <option value="firinci">Fırıncı</option>
+        <option value="terzi">Terzi</option>
+        <option value="kasap">Kasap</option>
+        <option value="sarraf">Sarraf</option>
+      </select>
+      <select id="tarifUrun"></select>
+      <input id="tarifMalzeme" placeholder='{"demir": 2}' style="width:170px">
+      <input id="tarifSure" type="number" min="1" max="30" value="1" style="width:56px" placeholder="Süre">
+      <input id="tarifGuc" type="number" min="0" value="0" style="width:56px" placeholder="Güç">
+      <input id="tarifZeka" type="number" min="0" value="0" style="width:56px" placeholder="Zeka">
+      <button id="tarifKaydet">Kaydet</button>
+    </div>
+
+        </details>
+
+<details id="adBolumDivanG">
+      <summary>Divan görevleri</summary>
+    <p class="bos">Her görev tek kişiye verilir. Bey görevi verilirse o kişi tahta da oturur.</p>
+    <div id="adminDivan"></div>
+    <p class="hata" id="hataDivan"></p>
+    <h4>Görev ver</h4>
+    <div class="satir">
+      <select id="gorevOyuncu"></select>
+      <select id="gorevTuru">
+        <option value="bey">Bey</option>
+        <option value="kadi">Kadı</option>
+        <option value="beylerbeyi">Beylerbeyi</option>
+        <option value="defterdar">Defterdar</option>
+      </select>
+      <button id="gorevVerBtn">Görevi ver</button>
+    </div>
+
+        </details>
+
+<details id="adBolumSecim">
+      <summary>Seçimler</summary>
+    <div id="adminSecimler"></div>
+
+        </details>
+
+<details id="adBolumKayitlar">
+      <summary>Kayıt temizliği · sohbet, dava, işlem</summary>
+      <p class="bos">Seçtiğin kayıt türünü siler. <strong>Geri alınamaz.</strong></p>
+      <div id="adminKayitlar"></div>
+      <p class="hata" id="hataKayitlar"></p>
+
+        </details>
+
+<details id="adBolumLog">
+      <summary>İşlem kaydı</summary>
+    <div id="adminLog"></div>
+
+    <div class="satir">
+      <button id="gunSonuTikla">Gün sonunu elle çalıştır (test)</button>
+      <button id="ilanSifirla" class="sil">Beyliğin iş ilanlarını sıfırla</button>
+    </div>
+    <p class="hata" id="hataIlanSifirla"></p>
+    </details>
+  </section>
+
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+
+function jeton() { return localStorage.getItem('jeton'); }
+function setJeton(t) { t ? localStorage.setItem('jeton', t) : localStorage.removeItem('jeton'); }
+
+async function api(yol, secenekler = {}) {
+  const r = await fetch('/api' + yol, {
+    ...secenekler,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(jeton() ? { Authorization: 'Bearer ' + jeton() } : {})
+    }
+  });
+  const metin = await r.text().catch(() => '');
+  let veri = {};
+  try { veri = metin ? JSON.parse(metin) : {}; } catch { veri = {}; }
+  if (!r.ok) throw new Error(veri.hata || ('Sunucu hatası: ' + r.status));
+  if (!metin) throw new Error('Sunucu boş cevap döndü (' + r.status + ')');
+  return veri;
+}
+
+{ const b = document.getElementById('sureleriKaydet');
+  if (b) b.onclick = async () => {
+    const gelen = {};
+    document.querySelectorAll('#adminSureler input[data-key]').forEach(x => {
+      gelen[x.dataset.key] = Number(x.value); });
+    const hata = document.getElementById('hataSureler');
+    try {
+      const out = await api('/sureler', { method: 'POST', body: JSON.stringify({ sureler: gelen }) });
+      if (hata) hata.textContent = 'Kaydedildi: ' + out.kaydedilen + ' ayar.';
+      await surelerYukle();
+    } catch (e) { if (hata) hata.textContent = e.message; }
+  }; }
+
+$('#kayitGec').onclick = () => { $('#panelGiris').hidden = true; $('#panelKayit').hidden = false; };
+$('#girisGec').onclick = () => { $('#panelKayit').hidden = true; $('#panelGiris').hidden = false; };
+
+// Seyahat sırasında yalnızca Karakter, Harita ve Yol sayfaları açılır.
+// Tanım, kullanan fonksiyonların ÜSTÜNDE olmalı.
+var yolKilidi = false;
+
+function goster(oturumVar) {
+  $('#panelGiris').hidden = oturumVar;
+  $('#panelKayit').hidden = true;
+  if (!oturumVar) $('#panelGiris').hidden = false;
+  if (!oturumVar) document.body.classList.remove('yonetici');
+  $('#sekmeler').hidden = !oturumVar;
+  $$('.sayfa').forEach(s => s.hidden = true);
+  $('#oturum').innerHTML = oturumVar ? '<button id="cikis">Çıkış</button>' : '';
+  if (oturumVar) {
+    $('#cikis').onclick = () => { setJeton(null); goster(false); };
+    // Admin sekmesi yalnızca yöneticilere görünür
+    api('/ben').then(v => {
+      const yonetici = !!(v && v.player && v.player.admin);
+      const sa = $('#sekmeAdmin');
+      if (sa) sa.hidden = !yonetici;
+      document.body.classList.toggle('yonetici', yonetici);
+    }).catch(() => {
+      const sa = $('#sekmeAdmin'); if (sa) sa.hidden = true;
+      document.body.classList.remove('yonetici');
+    });
+    // Yolda mıyız? Karakter'i açmadan ÖNCE bak: sayfa boş açılıp sonra
+    // yer değiştirmesin. Cevap gelince doğru sayfa bir kez açılır.
+    api('/yol/sohbet').then(v => {
+      if (v && v.yolda) {
+        yolKilidi = true;
+        sayfaAc('yol');
+      } else {
+        yolKilidi = false;
+        sayfaAc('karakter');
+      }
+    }).catch(() => sayfaAc('karakter'));
+  } else {
+    $('#sekmeAdmin').hidden = true;
+    $$('.sayfa').forEach(x => { if (x.id === 'sayfaAdmin') x.hidden = true; });
+  }
+}
+
+function sayfaAc(ad) {
+  // Yolda kilidi: başka sekmeye geçilemez
+  if (yolKilidi && !['karakter', 'harita', 'yol'].includes(ad)) {
+    ad = 'yol';
+  }
+  $$('.sayfa').forEach(s => s.hidden = true);
+  $$('#sekmeler button').forEach(b => {
+    const acik = b.dataset.sayfa === ad;
+    b.classList.toggle('aktif', acik);
+    // Yolda değilken tüm sekmeler açık; yoldayken yalnızca üçü
+    if (yolKilidi && !['karakter', 'harita', 'yol'].includes(b.dataset.sayfa)) {
+      b.disabled = true;
+    } else {
+      b.disabled = false;
+    }
+  });
+  // Sayfa kutusu yoksa (ör. 'yol') geçiş yapılmaz; harita üstünde kalınır.
+  const sayfaKutu = $('#sayfa' + ad[0].toUpperCase() + ad.slice(1));
+  if (sayfaKutu) sayfaKutu.hidden = false;
+  else if (ad !== 'yol') return;
+  if (ad === 'karakter') karakterYukle();
+  bildirimYukle();
+  if (ad === 'harita') { haritaYukle(); yolPaneliKur(); }
+  if (ad === 'cadir') {
+    envanterYukle();
+    tarlaYukle();
+    agilYukle();
+    atolyeYukle();
+  }
+  if (ad === 'doga') dogaYukle();
+  if (ad === 'ilanlar') ilanYukle();
+  if (ad === 'pazar') pazarYukle();
+  if (ad === 'yol') {
+    // Ayri yol sayfasi yok: harita acilir, panel altinda gorunur.
+    const hk = $('#sayfaHarita');
+    if (hk) hk.hidden = false;
+    haritaYukle();
+    yolPaneliKur();
+  }
+  if (ad === 'han') hanYukle();
+  if (ad === 'bildirim') bildirimSayfaAc();
+  if (ad === 'divan') divanSayfaAc(window.divanVeri);
+  if (ad === 'kadi') kadiSayfaAc();
+  if (ad === 'merkez') {
+    // Kapı kapalı başlar; içerik düğmeye basılınca açılır.
+    const ic = $('#divanIcerik'); if (ic) ic.hidden = true;
+    const uy = $('#askerUyari'); if (uy) { uy.hidden = true; uy.textContent = ''; }
+    merkezYukle();
+  }
+  if (ad === 'atolye') atolyeYukle();
+  if (ad === 'admin') adminYukle();
+}
+$$('#sekmeler button').forEach(b => b.onclick = () => sayfaAc(b.dataset.sayfa));
+
+
+// --- BİLDİRİMLER ------------------------------------------------------------
+// Bildirimler artık ayrı sekmede gösterilir (bildirimSayfaYukle).
+// Bu fonksiyon geriye dönük uyum için durur; yalnızca sayacı tazeler.
+async function bildirimYukle() {
+  try {
+    const v = await api('/bildirimler');
+    // Çan ve panel kaldırıldı; ekranda sayaç yok. Bildirimler sekmesi kullanılır.
+    const sayi = $('#bildirimSayi');
+    if (sayi) sayi.textContent = v.okunmamis > 0 ? v.okunmamis : '';
+  } catch { /* sessiz */ }
+}
+
+
+async function karakterYukle() {
+  const v = await api('/karakter');
+  const k = v.karakter;
+
+  $('#karakterAd').textContent = k.username;
+  $('#k-beylik').textContent = k.beylik;
+  $('#k-konum').textContent = k.bulundugu || k.beylik;
+  $('#k-akce').textContent = k.akce;
+  $('#k-guc').textContent = k.guc;
+  $('#k-zeka').textContent = k.zeka;
+  $('#k-karizma').textContent = k.karizma;
+  // Karizma zaten toplam (taban + giysi). Ayri "+N giysiden" yazisi gosterilmez.
+  { const gk = Number(k.giysiKarizma || 0);
+    const tb = Number(k.karizmaTaban || 0);
+    $('#k-giysikarizma').textContent = gk
+      ? `${tb} + ${gk} giysi` : ''; }
+  $('#konumEtiket').textContent = k.bulundugu || k.beylik;
+  $('#beylikOzet').textContent = '';   // kasa yalnızca Beylik Yönetimi'nde
+  $('#seyahatBilgi').textContent = k.mesgul ? `Şu an: ${k.mesgul}` : '';
+
+  // Karın çubuğu: 0-3 arası
+  const yuzde = Math.min(100, (k.karin / k.karinLimiti) * 100);
+  $('#karinDoluluk').style.width = yuzde + '%';
+  $('#karinYazi').textContent = `Karın: ${k.karin} / ${k.karinLimiti}`;
+  $('#karinNot').textContent = k.doydu
+    ? 'Karnın doydu.'
+    : 'Karnın doymadı. Gün sonunda özellik kaybedersin.';
+
+  // Yemek yeme işi envanter listesindeki "Ye" düğmesinden yapılır.
+
+  // --- ENVANTER: yalnızca üzerinde taşıdıkların (depodakiler burada görünmez) ---
+  const s2 = v.satisSiniri || { min: 1, max: 20 };
+  // Sunucudan gelen değer metin olabilir; sayıya çevrilir.
+  // limit 0 gelirse yonetici demektir (sinirsiz).
+  const envAgirlik = Number(v.envanter.agirlik) || 0;
+  const envLimitHam = v.envanter.limit;
+  const envLimit = (envLimitHam === 0 || envLimitHam === '0')
+    ? 0 : (Number(envLimitHam) || 50);
+  // Admin icin limit 0 gelir: sinirsiz demektir, cubuk dolu kalir
+  $('#envDoluluk').style.width = envLimit > 0
+    ? Math.min(100, (envAgirlik / envLimit) * 100) + '%' : '100%';
+  // Taşınan ağırlık / kapasite: örn. 7.0 / 50 birim
+  $('#envYazi').textContent = envLimit > 0
+    ? `${envAgirlik.toFixed(1)} / ${envLimit} birim`
+    : `${envAgirlik.toFixed(1)} birim · sınırsız (yönetici)`;
+  // --- KARAKTER FİGÜRÜ VE GİYİLENLER ---
+  // Figür her durumda çizilir: giysi verisi gelmezse yalnızca cinsiyetle.
+  let gv = { cinsiyet: v.cinsiyet || 'erkek', giyilen: [], cikarilabilir: [] };
+  try {
+    gv = await api('/giysi');
+  } catch (e) {
+    gv.cinsiyet = v.cinsiyet || 'erkek';
+  }
+  try {
+    $('#karakterFigur').innerHTML = karakterFigur(gv.cinsiyet, gv.giyilen);
+    $('#giyilenListe').innerHTML = gv.giyilen.length
+      ? '<table><tr><th>Giyilen</th><th>Karizma</th><th></th></tr>' +
+        gv.giyilen.map(g => `<tr><td>${g.simge} ${g.ad}</td><td>+${g.karizma}</td>
+          <td><button data-cikar="${g.item_id}" class="sil">Çıkar</button></td></tr>`).join('')
+        + '</table>'
+      : '<p class="bos">Üzerinde giysi ya da takı yok.</p>';
+
+    $$('[data-giy]').forEach(b => b.onclick = async () => {
+      try {
+        const out = await api('/giysi/giy', { method: 'POST',
+          body: JSON.stringify({ itemId: b.dataset.giy }) });
+        $('#hataIslem').textContent = `Giyildi (+${out.karizma} karizma).`;
+        await karakterYukle();
+      } catch (e) { $('#hataIslem').textContent = e.message; }
+    });
+    $$('[data-cikar]').forEach(b => b.onclick = async () => {
+      try {
+        await api('/giysi/cikar', { method: 'POST',
+          body: JSON.stringify({ itemId: b.dataset.cikar }) });
+        await karakterYukle();
+      } catch (e) { $('#hataIslem').textContent = e.message; }
+    });
+  } catch (e) {
+    // Giysi bölümü yoksa karakter sayfası yine açılsın
+  }
+
+  $('#envListe').innerHTML = v.envanter.urunler.length
+    ? '<table><tr><th>Ürün</th><th>Adet</th><th>Ağırlık</th><th>İşlem</th></tr>' +
+      v.envanter.urunler.map(u => {
+        // Adet kutusu: 1'den eldeki sayıya kadar seçenek
+        const elinde = Number(u.qty);
+        const secenekler = Array.from({ length: elinde }, (_, i) => i + 1)
+          .map(n => `<option value="${n}">${n}</option>`).join('');
+        return `<tr>
+        <td>${u.simge} ${u.ad}</td><td>${adetYazi(u.qty)}</td><td>${u.toplam_agirlik}</td>
+        <td class="islemHucresi">
+          ${u.cadir_esya && !v.cadirKurulu ? '<button data-kur="1">Çadırı kur</button>' : ''}
+          ${u.yenilebilir ? `<button data-ye2="${u.item_id}">Ye</button>` : ''}
+          ${((v.giyilebilir && v.giyilebilir.includes(u.item_id))
+             || ['giysi','taki','savas'].includes(String(u.kategori)))
+            ? `<button data-giykisa="${u.item_id}">Giy</button>` : ''}
+          <button data-sat="${u.item_id}" data-adet="${u.qty}">Sat</button>
+          ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}
+        </td></tr>`;
+      }).join('') + '</table>'
+    : '<p class="bos">Üzerinde hiçbir şey yok.</p>';
+
+  const b2 = (sel, fn) => $$(sel).forEach(x => x.onclick = fn);
+
+  b2('[data-kur]', async () => {
+    try {
+      const out = await api('/depo/cadir', { method: 'POST' });
+      alert(`Çadır kuruldu: ${out.beylik}. Depo kapasitesi ${out.kapasite} birim.`);
+      await karakterYukle(); await envanterYukle();
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+
+  b2('[data-ye2]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.ye2;
+    try {
+      const out = await api('/karakter/ye', { method: 'POST', body: JSON.stringify({ itemId }) });
+      alert(`${out.yedi} yedin. Karın: ${out.karin}/${out.limit}`);
+      await karakterYukle(); await envanterYukle();
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+
+  // Sat: açılır pencerede adet ve birim fiyat seçilir (1-20 akçe)
+  b2('[data-sat]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.sat;
+    const elinde = Number(ev.currentTarget.dataset.adet);
+    const u = v.envanter.urunler.find(x => x.item_id === itemId);
+    // Fiyat aralığı: ürünün kendi sınırı varsa o, yoksa genel sınır
+    const mn = Number(u && u.min_fiyat) || s2.min;
+    const mx = Number(u && u.max_fiyat) || s2.max;
+    const secilen = await islemPenceresi({
+      tetik: ev.currentTarget,
+      baslik: 'Satışa koy', urun: u, elinde, min: mn, max: mx, fiyatVar: true });
+    if (!secilen) return;
+    try {
+      const out = await api('/envanter/sat', { method: 'POST',
+        body: JSON.stringify({ itemId, fiyat: secilen.fiyat, adet: secilen.adet }) });
+      alert(`${out.adet} adet ${u.ad} pazara kondu, birim fiyat ${out.fiyat} akçe.`);
+      await karakterYukle();
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+
+  // Giy: giysi ve takılar envanterden giyilir, karizma eklenir
+  b2('[data-giykisa]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.giykisa;
+    try {
+      const out = await api('/giysi/giy', { method: 'POST',
+        body: JSON.stringify({ itemId }) });
+      $('#hataIslem').textContent = `Giyildi (+${out.karizma} karizma).`;
+      await karakterYukle();
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+
+  // Eve bırak: açılır pencerede adet seçilir
+  b2('[data-eve]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.eve;
+    const elinde = Number(ev.currentTarget.dataset.adet);
+    const u = v.envanter.urunler.find(x => x.item_id === itemId);
+    const secilen = await islemPenceresi({
+      tetik: ev.currentTarget,
+      baslik: 'Eve bırak', urun: u, elinde });
+    if (!secilen) return;
+    try {
+      const out = await api('/envanter/eve', { method: 'POST',
+        body: JSON.stringify({ itemId, adet: secilen.adet }) });
+      alert(`${out.adet} adet ${u.ad} depoya bırakıldı.`);
+      await karakterYukle();
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+}
+
+// --- HARİTA VE SEYAHAT ------------------------------------------------------
+let haritaVeri = null;
+let secilenBeylik = null;
+
+async function haritaYukle() {
+  haritaVeri = await api('/harita');
+  const renk = {};
+  const svg = haritaVeri.beylikler.map(b => {
+    renk[b.id] = b.renk;
+    const benim = b.benim_beyligim, burada = b.bulundugum;
+    return `<g class="haritaNokta" data-beylik="${b.id}" style="cursor:pointer">
+      <circle cx="${b.konum_x * 6}" cy="${b.konum_y * 3.6}" r="${burada ? 18 : 14}"
+        fill="${b.renk}" stroke="${burada ? '#c9a227' : '#4a3722'}" stroke-width="${burada ? 4 : 1}"></circle>
+      <text x="${b.konum_x * 6}" y="${b.konum_y * 3.6 - 24}" text-anchor="middle" font-size="12">
+        ${b.ad}${benim ? ' (senin)' : ''}</text>
+      <text x="${b.konum_x * 6}" y="${b.konum_y * 3.6 + 30}" text-anchor="middle" font-size="11">
+        ${burada ? 'buradasın' : b.icindeki_oyuncu + ' oyuncu'}</text>
+    </g>`;
+  }).join('');
+
+  $('#haritaCizim').innerHTML = `<svg viewBox="0 0 600 360" width="100%" height="320">
+      <rect width="600" height="360" fill="#f3e6c8"></rect>
+      <path d="M0,300 Q120,270 200,310 T400,330 T600,290 L600,360 L0,360 Z" fill="#7fb4d4" opacity="0.5"></path>
+      ${svg}
+    </svg>`;
+
+  $('#haritaBilgi').textContent =
+    `Kendi beyliğin: ${haritaVeri.beylikler.find(b => b.benim_beyligim)?.ad || '—'} · ` +
+    `Şu an: ${haritaVeri.beylikler.find(b => b.bulundugum)?.ad || '—'} · ` +
+    `Seyahat süresi: ${haritaVeri.seyahat_sure} saat · Han ücreti: ${haritaVeri.han_ucreti} akçe`;
+
+  // Yolculuk sürerken yalnızca kalan süre gösterilir.
+  // Süre dolunca oyuncu kendiliğinden hedef beyliğe geçer; düğme yok.
+  if (haritaVeri.yolda) {
+    $('#seyahatKutu').innerHTML = `<p class="bos">Yoldasın →
+      <strong>${haritaVeri.yolda.hedef || ''}</strong>. Varış:
+      ${new Date(haritaVeri.yolda.bitis).toLocaleString('tr-TR')}
+      <br>Yolculuk bitince kendiliğinden varırsın.</p>`;
+  } else {
+    $('#seyahatKutu').innerHTML = '<p class="bos">Gitmek istediğin beyliğe haritada tıkla.</p>';
+  }
+
+  $$('.haritaNokta').forEach(g => g.onclick = () => {
+    const b = haritaVeri.beylikler.find(x => String(x.id) === g.dataset.beylik);
+    if (!b) return;
+    secilenBeylik = b;
+    const benim = b.benim_beyligim, burada = b.bulundugum;
+    const hs = $('#hataSeyahat'); if (hs) hs.textContent = '';
+    if (!$('#seyahatKutu')) return;
+    if (burada) {
+      $('#seyahatKutu').innerHTML = `<p><strong>${b.ad}</strong> — şu an buradasın.</p>`;
+      return;
+    }
+    const donus = buradaBulunduguKendiMi();
+    $('#seyahatKutu').innerHTML = `
+      <p><strong>${b.ad}</strong><br>
+      ${b.aciklama}<br>
+      <span class="bos">Doğa: deniz ${b.kiyi ? '✔' : '—'}, orman ${b.orman ? '✔' : '—'} ·
+      kaynaklar: ${b.kaynaklar.map(k => k.urun_id).join(', ') || '—'}</span></p>
+      <button id="seyahatEt">${benim ? 'Kendi beyliğime dön (ücretsiz)' : `Seyahat et (${haritaVeri.seyahat_sure} saat)`}</button>
+      <p class="bos" id="seyahatNot"></p>`;
+    $('#seyahatNot').textContent = benim
+      ? 'Dönüş ücretsizdir.'
+      : `Kendi konutun bu beyliğe bağlı değilse varışta ${haritaVeri.han_ucreti} akçe han ücreti ödersin.`;
+    const seyahatEtBtn = $('#seyahatEt');
+    if (!seyahatEtBtn) return;
+    seyahatEtBtn.onclick = async () => {
+      try {
+        const out = benim
+          ? await api('/seyahat/don', { method: 'POST' })
+          : await api('/seyahat/git', { method: 'POST', body: JSON.stringify({ beylikId: b.id }) });
+        alert(`Yola çıktın: ${out.hedef}. Varış: ${new Date(out.bitis).toLocaleString('tr-TR')}`);
+        // Yolculuk basladi: sekmeler kilitlenir ve yol sayfasina gecilir
+        yolKilidi = true;
+        sayfaAc('yol');
+        await karakterYukle();
+      } catch (e) { $('#hataSeyahat').textContent = e.message; }
+    };
+  });
+}
+
+function buradaBulunduguKendiMi() {
+  const burada = haritaVeri.beylikler.find(b => b.bulundugum);
+  return !burada || burada.benim_beyligim;
+}
+
+// --- ENVANTER ---------------------------------------------------------------
+async function envanterYukle() {
+  const v = await api('/envanter');
+  const d = await api('/depo');
+
+  // Üstte çadır ve depo durumu
+  $('#cadirDurum').innerHTML = d.kurulu
+    ? `<div class="kartlar">
+         <div class="kart"><span class="etiket">Çadırım</span><strong>Kurulu</strong></div>
+         <div class="kart"><span class="etiket">Bulunduğu beylik</span><strong>${d.cadir.beylik_ad}</strong></div>
+         <div class="kart"><span class="etiket">Depo</span><strong>${Number(d.agirlik).toFixed(1)} / ${d.kapasite}</strong></div>
+       </div>
+       <div class="cubuk"><div style="width:${Math.min(100, d.doluluk)}%"></div></div>
+       ${d.urunler.length
+         ? '<table><tr><th>Depodaki ürün</th><th>Adet</th><th>Ağırlık</th><th></th></tr>' +
+           d.urunler.map(x => `<tr><td>${x.simge} ${x.ad}</td>
+             <td>${adetYazi(x.adet)} <span class="bos">stok</span></td>
+             <td>${x.toplam_agirlik}</td>
+             <td><button data-depoal="${x.item_id}" data-adet="${x.adet}"
+                  data-ad="${(x.ad || '').replace(/"/g, '')}">Yanıma al</button></td></tr>`).join('') + '</table>'
+         : '<p class="bos">Depo boş.</p>'}`
+    : `<p class="bos">Çadırın henüz kurulu değil. Envanter listesinden
+       "Çadırı kur" dersen ${d.kapasite} birimlik depo açılır.</p>`;
+
+  $('#envDoluluk').style.width = Math.min(100, (v.agirlik / v.limit) * 100) + '%';
+  $('#envYazi').textContent = `${v.agirlik.toFixed(1)} / ${v.limit} birim`;
+
+  const s = v.satisSiniri || { min: 1, max: 20 };
+  // Yalnızca elinde olan ürünler listelenir (sunucu zaten öyle döndürüyor)
+  $('#envListe').innerHTML = v.urunler.length
+    ? '<table><tr><th>Ürün</th><th>Adet</th><th>Ağırlık</th><th>İşlem</th></tr>' +
+      v.urunler.map(u => `<tr>
+        <td>${u.simge} ${u.ad}</td><td>${u.qty}</td><td>${u.toplam_agirlik}</td>
+        <td class="islemHucresi">
+          ${u.cadir_esya && !v.cadirKurulu ? `<button data-kur="1">Çadırı kur</button>` : ''}
+          ${u.yenilebilir ? `<button data-ye2="${u.item_id}">Ye</button>` : ''}
+        </td></tr>`).join('') +
+      '</table>'
+    : '<p class="bos">Envanterin boş.</p>';
+
+  // --- Düğmeler ---
+  const b = (sel, fn) => $$(sel).forEach(x => x.onclick = fn);
+
+  b('[data-kur]', async () => {
+    try {
+      const out = await api('/depo/cadir', { method: 'POST' });
+      alert(`Çadır kuruldu: ${out.beylik}. Depo kapasitesi ${out.kapasite} birim.`);
+      await envanterYukle();
+    } catch (e) { $('#hataDepo').textContent = e.message; }
+  });
+
+  b('[data-ye2]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.ye2;
+    try {
+      const out = await api('/karakter/ye', { method: 'POST', body: JSON.stringify({ itemId }) });
+      alert(`${out.yedi} yedin. Karın: ${out.karin}/${out.limit}`);
+      await envanterYukle(); await karakterYukle();
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+
+  b('[data-sat]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.sat;
+    const elinde = Number(ev.currentTarget.dataset.adet);
+    const u = v.urunler.find(x => x.item_id === itemId);
+    const mn2 = Number(u && u.min_fiyat) || s.min;
+    const mx2 = Number(u && u.max_fiyat) || s.max;
+    const secilen = await islemPenceresi({
+      tetik: ev.currentTarget,
+      baslik: 'Satışa koy', urun: u, elinde, min: mn2, max: mx2, fiyatVar: true });
+    if (!secilen) return;
+    try {
+      const out = await api('/envanter/sat', { method: 'POST',
+        body: JSON.stringify({ itemId, fiyat: secilen.fiyat, adet: secilen.adet }) });
+      alert(`${out.adet} adet ${u.ad} pazara kondu, birim fiyat ${out.fiyat} akçe.`);
+      await envanterYukle(); await pazarYukle && null;
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+
+  b('[data-eve]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.eve;
+    const elinde = Number(ev.currentTarget.dataset.adet);
+    const u = v.urunler.find(x => x.item_id === itemId);
+    const secilen = await islemPenceresi({
+      tetik: ev.currentTarget,
+      baslik: 'Eve bırak', urun: u, elinde });
+    if (!secilen) return;
+    try {
+      const out = await api('/envanter/eve', { method: 'POST',
+        body: JSON.stringify({ itemId, adet: secilen.adet }) });
+      alert(`${out.adet} adet ${u.ad} depoya bırakıldı. Depo: ${out.depo_agirlik.toFixed(1)}/${out.kapasite}`);
+      await envanterYukle();
+    } catch (e) { $('#hataIslem').textContent = e.message; }
+  });
+
+  // Yanıma al: adet pencerede secilir, depodaki miktar kadar
+  // Yanıma al: adet penceresi stok değeriyle hazır açılır
+  b('[data-depoal]', async (ev) => {
+    const itemId = ev.currentTarget.dataset.depoal;
+    // Stok: düğmenin taşıdığı adet; depodaki gerçek miktardır.
+    const elinde = Math.max(1, Math.floor(Number(ev.currentTarget.dataset.adet) || 1));
+    // Ürün bilgisi: depo listesinden, yoksa düğmedeki ad kullanılır.
+    const u = (d.urunler || []).find(x => x.item_id === itemId)
+      || { item_id: itemId, ad: ev.currentTarget.dataset.ad || itemId };
+    const secilen = await islemPenceresi({
+      tetik: ev.currentTarget, baslik: 'Yanıma al', urun: u, elinde });
+    if (!secilen) return;
+    try {
+      await api('/depo/al', { method: 'POST',
+        body: JSON.stringify({ itemId, adet: secilen.adet }) });
+      await envanterYukle();
+    } catch (e) { $('#hataDepo').textContent = e.message; }
+  });
+
+}
+
+// --- DOĞA -------------------------------------------------------------------
+async function dogaYukle() {
+  const v = await api('/doga');
+  $('#dogaYer').textContent = v.beylik + (v.kendi_beyligim ? ' (kendi beyliğin)' : '');
+  $('#dogaBilgi').innerHTML =
+    `Deniz: ${v.deniz ? 'var' : 'yok'} · Orman: ${v.orman ? 'var' : 'yok'}`
+    + ` · Baltan: ${v.balta} · Kazman: ${v.kazma}`
+    + (v.balikRenk
+      ? ` · Balık: <span class="rezerv ${v.balikRenk}" title="${
+          v.balikRenk === 'yesil' ? 'Denizde balık bol'
+          : v.balikRenk === 'sari' ? 'Balık azalıyor' : 'Balık tükeniyor'}"></span>`
+      : '');
+  if (v.yolda) {
+    $('#hataDoga').textContent = 'Yoldasın; seyahat bitmeden iş yapamazsın.';
+  } else {
+    $('#hataDoga').textContent = '';
+  }
+
+  // Yalnızca bulunduğun beyliğin yapabildiği işler görünür.
+  // Karasu'da balık, Yeşilova'da odun; diğer beyliğin düğmesi hiç çıkmaz.
+  const balikBtn = $('#balikBtn'), odunBtn = $('#odunBtn');
+  balikBtn.hidden = !v.deniz;
+  if (v.deniz && v.balikTukendi) {
+    balikBtn.disabled = true;
+    balikBtn.textContent = 'Balık tut (deniz tükendi)';
+  }
+  // Balık: olta ve kayık ayrı seçenek. Yalnızca elde olan gösterilir.
+  const kb = $('#kayikBtn');
+  if (kb) {
+    const oltaVar = Number(v.olta || 0) >= 1;
+    const kayikVar = Number(v.kayik || 0) >= 1;
+    balikBtn.hidden = !v.deniz || !oltaVar;
+    kb.hidden = !v.deniz || !kayikVar;
+    if (oltaVar) balikBtn.textContent = 'Oltayla balık tut';
+    if (kayikVar) kb.textContent = 'Kayıkla balık tut';
+    // Hiçbiri yoksa uyarı
+    if (v.deniz && !oltaVar && !kayikVar) {
+      $('#dogaYok').textContent =
+        'Balık tutmak için olta ya da kayık gerekir; elinde ikisi de yok.';
+    } else {
+      $('#dogaYok').textContent = '';
+    }
+    if (v.deniz && v.balikTukendi) {
+      if (oltaVar) balikBtn.disabled = true;
+      kb.disabled = true;
+    }
+  }
+  odunBtn.hidden = !v.orman;
+  if (!v.deniz && !v.orman && !v.madenler.length) {
+    $('#dogaCalisma').innerHTML = '<p class="bos">Bu beyliğin doğal kaynağı yok; burada yapabileceğin bir doğa işi bulunmuyor.</p>';
+  }
+
+  // MADEN ÇIKARMA KALDIRILDI: madenler yalnızca beyliklerin açtığı iş
+  // ilanlarıyla çıkarılır. Doğa sekmesinde yalnızca balık ve odun var.
+  const mk = $('#madenKutu');
+  if (mk) {
+    mk.innerHTML = v.madenler.length
+      ? '<h3>Bu beyliğin madenleri</h3>'
+        + '<p class="bos">Madenler doğadan kazılmaz; beylik iş ilanıyla çıkarılır. '
+        + 'İş İlanları sekmesinden başvurabilirsin.</p>'
+        + '<table><tr><th>Maden</th><th>Durum</th></tr>'
+        + v.madenler.map(m => `<tr><td><span class="rezerv ${m.renk}"></span> `
+          + `${m.simge} ${m.ad}</td><td class="bos">${m.tukendi ? 'tükendi' : 'iş ilanıyla çıkarılır'}</td></tr>`)
+          .join('') + '</table>'
+      : '';
+  }
+
+  if (v.calisma) {
+    const bitti = new Date(v.calisma.bitis) <= new Date();
+    geriSayimBaslat([['dogaGeri', v.calisma.bitis]]);
+    $('#dogaCalisma').innerHTML = `<p>Devam eden iş: <strong>${v.calisma.urun_id || v.calisma.tip}</strong>
+      <span class="bos">· kalan <span id="dogaGeri">${kalanSure(v.calisma.bitis)}</span></span></p>
+      ${bitti
+        ? '<p class="bos">İş bitti; ürün kendiliğinden envanterine eklenir.</p>'
+        : '<p class="bos">Süre dolunca ürün kendiliğinden envanterine eklenir.</p>'}`;
+  } else {
+    $('#dogaCalisma').innerHTML = '';
+  }
+}
+
+$('#balikBtn').onclick = () => dogaBasla('balik', 'olta');
+const kayikBtn2 = $('#kayikBtn');
+if (kayikBtn2) kayikBtn2.onclick = () => dogaBasla('balik', 'kayik');
+$('#odunBtn').onclick = () => dogaBasla('odun');
+async function dogaBasla(tip, urunId) {
+  $('#hataDoga').textContent = '';
+  try {
+    const out = await api('/doga/basla', { method: 'POST', body: JSON.stringify({ tip, urunId }) });
+    alert(`İş başladı: ${out.yer}. Bitiş: ${new Date(out.bitis).toLocaleString('tr-TR')}`);
+    await dogaYukle();
+  } catch (e) { $('#hataDoga').textContent = e.message; }
+}
+
+
+// İlan satırında ne yazacağını belirler: ürün, emoji ve iş türü
+// İlanı kim verdi? Beylik ilanı ayrı bir işaretle gösterilir.
+// Adet yazısı: tam sayı değilse en az 1 gösterilir (0.5 -> 1).
+// Böylece yarım birimlik ürünler listede boş görünmez.
+// Devam eden işlerin geri sayımını saniyede bir güncelle
+let geriZaman = null;
+function geriSayimBaslat(hedefler) {
+  if (geriZaman) clearInterval(geriZaman);
+  geriZaman = setInterval(() => {
+    let kaldi = false;
+    for (const [id, bitis] of hedefler) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      const yazi = kalanSure(bitis);
+      el.textContent = yazi;
+      if (yazi !== 'bitti') kaldi = true;
+    }
+    if (!kaldi) { clearInterval(geriZaman); geriZaman = null; }
+  }, 1000);
+}
+
+// İş adı: "yumurta_tavuk" gibi ham kod yerine okunur ad yazar
+function isAdi(tip) {
+  const t = { yumurta: 'Yumurta toplama', sut: 'Süt sağma', kirpma: 'Kırpma',
+              kesim: 'Kesim', toplam: 'Ağıl işi', ekim: 'Ekim', hasat: 'Hasat',
+              uretim: 'Üretim' };
+  const parca = String(tip || '').split('_');
+  const ad = t[parca[0]] || parca[0] || 'İş';
+  const hayvan = { tavuk: 'tavuk', koyun: 'koyun', inek: 'inek', dana: 'dana' };
+  const h = hayvan[parca[1]];
+  return h ? `${ad} (${h})` : ad;
+}
+
+// Geri sayım: kalan süreyi "12 dk 30 sn" biçiminde yazar
+function kalanSure(bitis) {
+  const ms = new Date(bitis) - new Date();
+  if (ms <= 0) return 'bitti';
+  const dk = Math.floor(ms / 60000);
+  const sn = Math.floor((ms % 60000) / 1000);
+  if (dk >= 60) {
+    const sa = Math.floor(dk / 60);
+    return `${sa} sa ${dk % 60} dk`;
+  }
+  return dk > 0 ? `${dk} dk ${sn} sn` : `${sn} sn`;
+}
+
+
+// --- İŞLEM PENCERESİ --------------------------------------------------------
+// Sat ve Eve bırak için açılır pencere: ürün, adet ve (satışta) birim fiyat.
+// Satışta fiyat 1-20 akçe arasında seçilir; pencere içinde gösterilir.
+// --- BİLDİRİMLER SEKMESİ -----------------------------------------------------
+// Bildirimler kişiye özeldir: yalnızca oyuncunun kendisine gelenler.
+async function bildirimSayfaAc() {
+  $$('.sayfa').forEach(s => s.hidden = true);
+  const kutu = $('#sayfaBildirim');
+  if (kutu) kutu.hidden = false;
+  await bildirimSayfaYukle();
+}
+
+async function bildirimSayfaYukle() {
+  const kutu = $('#bildirimListe');
+  if (!kutu) return;
+  try {
+    const v = await api('/bildirimler');
+    const turAd = { islem: 'İşlem', beylik: 'Beylik', admin: 'Duyuru' };
+    kutu.innerHTML = (v.bildirimler || []).length
+      ? '<table><tr><th>Tür</th><th>Başlık</th><th>Ayrıntı</th><th>Zaman</th></tr>'
+        + v.bildirimler.map(b => `<tr class="${b.okundu ? '' : 'okunmamis'}">
+            <td>${turAd[b.tur] || b.tur}</td><td>${b.baslik}</td>
+            <td>${b.mesaj || '—'}</td>
+            <td class="bos">${new Date(b.at).toLocaleString('tr-TR')}</td></tr>`).join('')
+        + '</table>'
+      : '<p class="bos">Sana gelen bildirim yok.</p>';
+  } catch (e) {
+    kutu.innerHTML = '<p class="bos">Bildirimler alınamadı.</p>';
+  }
+}
+
+const bOkundu = $('#bildirimOkundu2');
+if (bOkundu) bOkundu.onclick = async () => {
+  try {
+    await api('/bildirimler/okundu', { method: 'POST' });
+    $('#hataBildirim').textContent = 'Tümü okundu olarak işaretlendi.';
+    await bildirimSayfaYukle();
+    await bildirimYukle();
+  } catch (e) { $('#hataBildirim').textContent = e.message; }
+};
+
+
+// --- İŞLEM PENCERESİ (mini) -------------------------------------------------
+// Sat / Eve bırak düğmesinin hemen altında açılan küçük pencere.
+// Adet ve (satışta) birim fiyat buradan seçilir.
+function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatVar = false }) {
+  return new Promise((coz) => {
+    // Aynı anda tek pencere: varsa öncekini kapat
+    document.querySelectorAll('.miniPencere').forEach(x => x.remove());
+    // Yeni kutu, tetik düğmesinin yanında açılır
+    if (elinde < 1) return coz(null);
+
+    const kutu = document.createElement('div');
+    kutu.className = 'miniPencere';
+    // Adet pencerenin ICINDE secilir: stok kadar secenek sunulur.
+    // Sat: adet + fiyat. Eve birak / depodan al: yalnizca adet.
+    // Adet kutusu stok kadar secenekle ve STOK DEGERI SECILI gelir.
+    // Kullanici isterse azaltir; varsayilan "hepsi".
+    // Adet: 1'den stok değerine kadar açılır liste; kutu 1 ile gelir,
+    // oyuncu istediği adedi seçer.
+    const secenek = Array.from({ length: elinde }, (_, i) => i + 1)
+      .map(n => `<option value="${n}"${n === 1 ? ' selected' : ''}>${n}</option>`)
+      .join('');
+    const adetSatiri = `<label class="miniEtiket">Adet
+        <select class="miniAdet adetKutu">${secenek}</select></label>`;
+    // Fiyat: en alt ile en üst arasındaki her değer açılır listede.
+    // En alt değer seçili gelir; oyuncu yukarı çekebilir.
+    const fiyatAlt = Math.max(1, Math.floor(Number(min) || 1));
+    const fiyatUst = Math.max(fiyatAlt, Math.floor(Number(max) || fiyatAlt));
+    const fiyatSecenek = Array.from({ length: fiyatUst - fiyatAlt + 1 },
+      (_, i) => fiyatAlt + i)
+      .map(v => `<option value="${v}"${v === fiyatAlt ? ' selected' : ''}>${v}</option>`)
+      .join('');
+
+    kutu.innerHTML = fiyatVar
+      ? `<div class="miniSatir">
+           ${adetSatiri}
+           <label class="miniEtiket">Fiyat
+             <select class="miniFiyat adetKutu">${fiyatSecenek}</select>
+           </label>
+           <span class="miniDugmeler">
+             <button class="miniTamam">Satışa koy</button>
+             <button type="button" class="miniVazgec">Vazgeç</button>
+           </span>
+         </div>
+         <div class="hata miniHata"></div>`
+      : `<div class="miniSatir">
+           ${adetSatiri}
+           <span class="miniDugmeler">
+             <button class="miniTamam">Onayla</button>
+             <button type="button" class="miniVazgec">Vazgeç</button>
+           </span>
+         </div>
+         <div class="hata miniHata"></div>`;
+
+    // Düğmenin hemen yanına yerleştir: kutu, tetik düğmesinden sonra gelsin
+    if (tetik && tetik.parentElement) {
+      tetik.insertAdjacentElement('afterend', kutu);
+    } else {
+      document.body.appendChild(kutu);
+    }
+
+    const kapat = (sonuc) => { kutu.remove(); coz(sonuc); };
+    const iptal = kutu.querySelector('.miniIptal');
+    if (iptal) iptal.onclick = () => kapat(null);
+    const vazgec = kutu.querySelector('.miniVazgec');
+    if (vazgec) vazgec.onclick = () => kapat(null);
+    const tamam = kutu.querySelector('.miniTamam');
+    if (!tamam) { kapat(null); return; }
+    tamam.onclick = () => {
+      const hata = kutu.querySelector('.miniHata');
+      // Adet: satırdaki açılır kutudan okunur (Satır başındaki adet seçimi).
+      // Ürün kimliği islemPenceresi'ne verilen urun nesnesinden gelir.
+      // Adet, pencerenin ICINDEKI secim kutusundan okunur
+      const icAdet = kutu.querySelector('.miniAdet');
+      const eskiAdet = document.querySelector(`#adet-${urun.item_id}`);
+      let adet = icAdet ? Number(icAdet.value)
+        : (eskiAdet ? Number(eskiAdet.value) : elinde);
+      if (!Number.isInteger(adet) || adet < 1 || adet > elinde) {
+        hata.textContent = `Adet 1-${elinde} arasında olmalı`; return;
+      }
+      let fiyat = null;
+      if (fiyatVar) {
+        fiyat = Number(kutu.querySelector('.miniFiyat').value);
+        if (!Number.isInteger(fiyat) || fiyat < min || fiyat > max) {
+          hata.textContent = `Fiyat ${min}-${max} akçe arasında olmalı`; return;
+        }
+      }
+      kapat({ adet, fiyat });
+    };
+  });
+}
+
+function adetYazi(n) {
+  const s = Number(n);
+  if (!Number.isFinite(s) || s <= 0) return '0';
+  return String(Number.isInteger(s) ? s : Math.max(1, Math.round(s)));
+}
+
+// Karakter figürü: kadın ve erkek için sade çizim.
+// Giyilen eşyalar figürün üzerinde etiket olarak görünür.
+function karakterFigur(cinsiyet, giyilen) {
+  const kadin = cinsiyet === 'kadin';
+  // Renkler: ten, saç ve giysi katmanları
+  const ten = '#e8c39e', sac = kadin ? '#5b3a1e' : '#3a2a1a';
+  const giysi = '#8d6e46';
+  const etiket = (slot) => {
+    const g = (giyilen || []).find(x => x.slot === slot);
+    return g ? g.simge : '';
+  };
+  // Boy: kadın figür daha ince ve etekli, erkek daha geniş omuzlu
+  return `
+  <svg viewBox="0 0 120 200" class="figur" role="img" aria-label="${kadin ? 'Kadın' : 'Erkek'} karakter">
+    <!-- baş -->
+    <circle cx="60" cy="30" r="16" fill="${ten}"/>
+    <!-- saç -->
+    ${kadin
+      ? `<path d="M44 30 Q44 10 60 10 Q76 10 76 30 Q76 44 72 48 L48 48 Q44 44 44 30 Z" fill="${sac}"/>
+         <path d="M44 30 Q40 60 46 74 L52 74 Q48 54 50 34 Z" fill="${sac}"/>
+         <path d="M76 30 Q80 60 74 74 L68 74 Q72 54 70 34 Z" fill="${sac}"/>`
+      : `<path d="M44 30 Q44 11 60 11 Q76 11 76 30 Q74 22 60 22 Q46 22 44 30 Z" fill="${sac}"/>`}
+    <!-- gövde: gömlek/kaftan -->
+    <path d="M60 46 L${kadin ? 48 : 44} 52 L${kadin ? 46 : 40} 96 L74 96 L${kadin ? 74 : 80} 52 Z"
+      fill="${giysi}" stroke="#4a3722" stroke-width="1"/>
+    ${kadin ? '<path d="M46 96 L74 96 L84 132 L36 132 Z" fill="#a5825a" stroke="#4a3722" stroke-width="1"/>'
+            : '<path d="M40 96 L80 96 L76 140 L44 140 Z" fill="#6b5638" stroke="#4a3722" stroke-width="1"/>'}
+    <!-- kollar -->
+    <path d="M46 54 L30 92" stroke="${giysi}" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <path d="M74 54 L90 92" stroke="${giysi}" stroke-width="8" fill="none" stroke-linecap="round"/>
+    <!-- bacaklar -->
+    <path d="M50 140 L48 180" stroke="${ten}" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <path d="M70 140 L72 180" stroke="${ten}" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <!-- ayakkabı -->
+    <ellipse cx="48" cy="184" rx="9" ry="5" fill="#4a3722"/>
+    <ellipse cx="72" cy="184" rx="9" ry="5" fill="#4a3722"/>
+    <!-- giyilen eşyaların etiketleri: baş, gövde, bel, el, ayak, takı -->
+    <text x="60" y="8" text-anchor="middle" font-size="12">${etiket('baş')}</text>
+    <text x="96" y="60" font-size="12">${etiket('gövde')}</text>
+    <text x="24" y="110" font-size="12">${etiket('bel')}</text>
+    <text x="14" y="96" font-size="12">${etiket('el')}</text>
+    <text x="88" y="150" font-size="12">${etiket('ayak')}</text>
+    <text x="60" y="198" text-anchor="middle" font-size="12">${etiket('takı')}</text>
+  </svg>`;
+}
+
+function ilanVerenYazi(i) {
+  const tarih = i.created_at
+    ? new Date(i.created_at).toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' })
+    : '';
+  const zaman = i.created_at
+    ? new Date(i.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+    : '';
+  // veren_id boşsa ilanı beylik açmıştır
+  const beylikIlani = !i.veren;
+  const kim = beylikIlani
+    ? `<span class="beylikIlan">🏛️ Beylik</span>${i.acan ? `<br><span class="bos">açan: ${i.acan}</span>` : ''}`
+    : `${i.veren}`;
+  return `${kim}${tarih ? `<br><span class="bos">${tarih} · ${zaman}</span>` : ''}`;
+}
+
+function ilanUrunYazi(i) {
+  const isAd = { ekim: 'ekim', hasat: 'hasat', sut: 'süt sağma', kirpma: 'kırpma',
+                 kesim: 'kesim', yumurta: 'yumurta toplama', toplam: 'ağıl işi',
+                 nobet: 'gece nöbeti' };
+  const emoji = { bugday: '🌾', misir: '🌽', odun: '🪵', altin: '🟡',
+                  zumrut: '🟩', gumus: '⚪', tas: '🪨', sut: '🥛',
+                  yumurta: '🥚', yun: '🧶', et: '🥩', deri: '🟫',
+                  tavuk: '🐔', koyun: '🐑', inek: '🐄', dana: '🐂' };
+  const hedefId = i.hedef_urun || i.urun_id || '';
+  const ad = i.hedef_ad || i.urun_ad || '';
+  const simge = i.hedef_simge || i.urun_simge || emoji[hedefId] || '';
+  // Nobet ilani beylik ilanidir: urun ve araci yoktur.
+  // Bu yuzden yalnizca is adi yazilir: "gece nobeti".
+  if (i.is_turu === 'nobet')
+    return '🌙 ' + (isAd.nobet);
+
+  const temel = `${simge} ${ad}`.trim() || '—';
+  const tur = i.is_turu ? (isAd[i.is_turu] || i.is_turu) : '';
+  return tur ? `${temel} (${tur})` : temel;
+}
+
+// --- İŞ İLANLARI ------------------------------------------------------------
+async function ilanYukle() {
+  const v = await api('/ilanlar');
+  const { player: ben } = await api('/ben');
+  $('#ilanYer').textContent = v.yer ? v.yer.ad : '';
+  // Beylik ve oyuncu ilanları aynı listede, alt alta. Beylik ilanı işaretli.
+  const beylikIlani = v.ilanlar.filter(i => i.kaynak === 'beylik');
+  const oyuncuIlani = v.ilanlar.filter(i => i.kaynak !== 'beylik');
+  const satirYaz = (i, kendiBeyligimMi) => `<tr>
+      <td>${i.kaynak === 'beylik' ? '<span class="beylikIlan">🏛️ Beylik</span>' : ''}</td>
+      <td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
+      <td>${i.ucret} akçe</td>
+      <td>${i.dolu} / ${i.kontenjan}</td>
+      <td>${ilanVerenYazi(i)}</td>
+      <td>${kendiBeyligimMi ? `<button data-gir="${i.id}">İşe gir</button>` : ''}${ben.id === i.veren_id
+          ? ` <button data-kaldir="${i.id}" class="sil">İlanı kaldır</button>` : ''}</td></tr>`;
+
+  $('#ilanListe').innerHTML = (beylikIlani.length || oyuncuIlani.length)
+    ? '<h3>Beylik ilanları</h3>'
+      + (beylikIlani.length
+        ? '<table><tr><th></th><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>'
+          + beylikIlani.map(i => satirYaz(i, true)).join('') + '</table>'
+        : '<p class="bos">Beylik ilanı yok.</p>')
+      + '<h3>Oyuncu ilanları</h3>'
+      + (oyuncuIlani.length
+        ? '<table><tr><th></th><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>'
+          + oyuncuIlani.map(i => satirYaz(i, true)).join('') + '</table>'
+        : '<p class="bos">Oyuncu ilanı yok.</p>')
+    : '<p class="bos">Bu beyliğin açık ilanı yok.</p>';
+
+  // Kendi beyliğinin ilanları: bilgi olarak görünür, çalışmak için oraya gitmek gerekir
+  $('#uzakIlanlar').innerHTML = (v.uzaktaki && v.uzaktaki.length)
+    ? '<h3>Kendi beyliğinin ilanları (orada değilsin)</h3><p class="bos">Bu ilanlarda çalışmak için ' +
+      'kendi beyliğine seyahat etmelisin.</p><table><tr><th></th><th>İş</th><th>Ürün</th><th>Ücret</th><th>Kişi</th><th>Veren</th><th></th></tr>' +
+      v.uzaktaki.map(i => `<tr><td>${i.kaynak === 'beylik' ? '<span class="beylikIlan">🏛️ Beylik</span>' : ''}</td><td>${i.tip}</td><td>${ilanUrunYazi(i)}</td>
+        <td>${i.ucret} akçe</td><td>${i.dolu} / ${i.kontenjan}</td>
+        <td>${ilanVerenYazi(i)}</td>
+        <td>${ben.id === i.veren_id
+            ? `<button data-kaldir="${i.id}" class="sil">Kaldır</button>` : ''}</td></tr>`).join('') + '</table>'
+    : '';
+
+  $('#calismaListe').innerHTML = v.calismalar.length
+    ? '<h3>Çalışmaların</h3><table><tr><th>İş</th><th>Ürün</th><th>Bitiş</th><th></th></tr>' +
+      v.calismalar.map(c => {
+        const bitti = new Date(c.bitis) <= new Date();
+        return `<tr><td>${c.tip}</td><td>${c.urun_id}</td>
+          <td>${new Date(c.bitis).toLocaleString('tr-TR')}</td>
+          <td>${c.teslim ? 'Teslim edildi' : bitti ? `<button data-bitir="${c.id}">Bitir ve teslim et</button>` : 'Sürüyor'}</td></tr>`;
+      }).join('') + '</table>'
+    : '';
+
+  $$('[data-gir]').forEach(b => b.onclick = async () => {
+    try {
+      const ilan = (v.ilanlar || []).find(x => String(x.id) === b.dataset.gir) || {};
+      const tarlaAgilMi = ilan.tip === 'tarla' || ilan.tip === 'agil';
+      const yol = tarlaAgilMi ? '/isci/gir' : '/ilanlar/gir';
+      const out = await api(yol, { method: 'POST',
+        body: JSON.stringify({ ilanId: Number(b.dataset.gir) }) });
+      alert(`İşe girdin. Ödünç ${out.arac} envanterinde. Bitiş: ${new Date(out.bitis).toLocaleString('tr-TR')}`);
+      await ilanYukle(); await envanterYukle();
+    } catch (e) { $('#hataIlan').textContent = e.message; }
+  });
+  $$('[data-kaldir]').forEach(b => b.onclick = async () => {
+    if (!confirm('Bu ilanı kaldırmak istediğine emin misin?')) return;
+    try {
+      const out = await api('/ilanlar/kaldir', { method: 'POST',
+        body: JSON.stringify({ ilanId: Number(b.dataset.kaldir) }) });
+      $('#hataIlan').textContent = `İlan kaldırıldı.`
+        + (out.kaldirilan ? ` ${out.kaldirilan} çalışma kapatıldı.` : '');
+      await ilanYukle();
+    } catch (e) { $('#hataIlan').textContent = e.message; }
+  });
+  $$('[data-bitir]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/ilanlar/bitir', { method: 'POST',
+        body: JSON.stringify({ calismaId: Number(b.dataset.bitir) }) });
+      const yanYazi = (out.yan && out.yanAdet)
+        ? ` Ayrıca yan ürün olarak ${out.yanAdet} ${out.yanAd || out.yan} çıktı.` : '';
+      alert(`İş bitti. ${out.cikti} adet ürün ve ${out.arac} beyliğe teslim edildi. ${out.ucret} akçe ödendi.${yanYazi}`);
+      await ilanYukle(); await envanterYukle(); await karakterYukle();
+    } catch (e) { $('#hataIlan').textContent = e.message; }
+  });
+}
+
+// Beylik adına ilan açma: Beylik Merkezi'ndeki form (varsa)
+const merkezIlanForm = $('#merkezIlan');
+if (merkezIlanForm) merkezIlanForm.onsubmit = async (e) => {
+  e.preventDefault();
+  $('#hataMerkezIlan').textContent = '';
+  const f = Object.fromEntries(new FormData(e.target));
+  try {
+    const out = await api('/ilanlar/ac', { method: 'POST', body: JSON.stringify({
+      urunId: f.urunId, ucret: Number(f.ucret), kontenjan: Number(f.kontenjan) }) });
+    alert(`İlan açıldı: ${out.beylik} — ${out.urunId}, iş başı ${out.ucret} akçe, ${out.kontenjan} kişi.`);
+    await merkezYukle(); await ilanYukle();
+  } catch (err) { $('#hataMerkezIlan').textContent = err.message; }
+};
+
+// --- PAZAR ------------------------------------------------------------------
+async function pazarYukle() {
+  const v = await api('/pazar');
+  const { player } = await api('/ben');
+  $('#pazarYer').textContent = player.bulundugu || player.beylik;
+  // Satıcı bilgisi yok; aynı ürün + aynı fiyat tek satırda
+  $('#pazarListe').innerHTML = v.satirlar.length
+    ? '<table><tr><th>Ürün</th><th>Birim fiyat</th><th>Toplam</th><th>Al</th><th></th></tr>' +
+      v.satirlar.map(s => {
+        // Stok kadar seçenek: açılır sekmeden adet seçilir
+        const stok = Math.max(1, Number(s.toplam) || 1);
+        const secenek = Array.from({ length: stok }, (_, i) => i + 1)
+          .map(n => `<option value="${n}"${n === 1 ? ' selected' : ''}>${n}</option>`).join('');
+        return `<tr><td>${s.simge} ${s.ad}</td><td>${s.fiyat} akçe</td>
+        <td>${s.toplam}</td>
+        <td><select id="al-${s.item_id}-${s.fiyat}" class="adetKutu">${secenek}</select>
+            <button data-al="${s.item_id}" data-fiyat="${s.fiyat}" data-toplam="${s.toplam}">Al</button></td>
+        <td><span id="secim-${s.item_id}-${s.fiyat}" class="satir" hidden></span></td></tr>`;
+      }).join('') + '</table>'
+    : '<p class="bos">Pazarda ilan yok.</p>';
+
+  $('#pazarIlanlarim').innerHTML = v.ilanlarim.length
+    ? '<table><tr><th>Ürün</th><th>Birim fiyat</th><th>Satıştaki adet</th><th></th></tr>' +
+      v.ilanlarim.map(i => `<tr><td>${i.simge} ${i.ad}</td><td>${i.fiyat} akçe</td><td>${i.adet}</td>
+        <td><button data-geri="${i.id}">İptal et</button></td></tr>`).join('') + '</table>'
+    : '<p class="bos">Satışta ürünün yok.</p>';
+
+  // Taht sahibiyse alımda iki seçenek: kendin için / beylik için
+  const t = await api('/beylik2').catch(() => null);
+  const bv = await api('/merkez').catch(() => null);
+  // Beylik adına alımı bey ve defterdar yapar.
+  const beylikAlabilir = !!(t && t.yetkili)
+    || (bv && bv.gorev === 'defterdar');
+
+  const alYap = async (itemId, fiyat, adet, kaynak) => {
+    try {
+      const out = await api('/pazar/al', { method: 'POST', body: JSON.stringify({
+        itemId, fiyat, adet, kaynak }) });
+      alert(kaynak === 'beylik'
+        ? `${out.adet} adet beylik adına alındı, ${out.tutar} akçe beylik kasasından ödendi.`
+        : `${out.adet} adet alındı, ${out.tutar} akçe ödendi. Ürünler çadırına bırakıldı.`);
+      await pazarYukle(); await karakterYukle();
+    } catch (e) { alert(e.message); }
+  };
+
+  $$('[data-al]').forEach(b => b.onclick = async () => {
+    const adet = Number($(`#al-${b.dataset.al}-${b.dataset.fiyat}`).value);
+    const stok = Number(b.dataset.toplam);
+    if (!Number.isInteger(adet) || adet < 1) { alert('Geçersiz adet'); return; }
+    if (adet > stok) { alert(`Bu fiyattan sadece ${stok} adet var`); return; }
+    const itemId = b.dataset.al, fiyat = Number(b.dataset.fiyat);
+    if (!beylikAlabilir) return alYap(itemId, fiyat, adet, 'kendi');
+
+    // Bey ya da defterdar: hangi hesaptan alacağını seçer
+    const kutu = $(`#secim-${itemId}-${fiyat}`);
+    kutu.innerHTML = `<button data-kaynak="kendi">Kendim için</button>
+      <button data-kaynak="beylik">Beylik için</button>`;
+    kutu.hidden = false;
+    $$(`#secim-${itemId}-${fiyat} [data-kaynak]`).forEach(x => x.onclick = async () => {
+      kutu.hidden = true;
+      await alYap(itemId, fiyat, adet, x.dataset.kaynak);
+    });
+  });
+
+  // İptal: ürün envantere geri döner
+  $$('[data-geri]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/pazar/geri', { method: 'POST',
+        body: JSON.stringify({ ilanId: Number(b.dataset.geri) }) });
+      alert(`${out.iade} adet ürün envanterine geri döndü.`);
+      await pazarYukle(); await karakterYukle();
+    } catch (e) { alert(e.message); }
+  });
+}
+
+// Satış artık Karakter sekmesindeki envanter listesinden yapılır;
+// pazar sekmesindeki eski "Satışa koy" formu kaldırıldı.
+
+// Beylik adına satış: Beylik Merkezi'ndeki form (varsa)
+const merkezSatForm = $('#merkezBeylikSat');
+if (merkezSatForm) merkezSatForm.onsubmit = async (e) => {
+  e.preventDefault();
+  $('#hataMerkezSat').textContent = '';
+  const f = Object.fromEntries(new FormData(e.target));
+  try {
+    const out = await api('/pazar/beylik-sat', { method: 'POST', body: JSON.stringify({
+      itemId: f.itemId, fiyat: Number(f.fiyat), adet: Number(f.adet) }) });
+    $('#hataMerkezSat').textContent = `${f.adet} adet satışa kondu (ilan #${out.ilanId}).`;
+    await merkezYukle();
+  } catch (err) { $('#hataMerkezSat').textContent = err.message; }
+};
+
+// --- BEYLİKLER --------------------------------------------------------------
+// --- TARLA ------------------------------------------------------------------
+async function tarlaYukle() {
+  const v = await api('/tarim');
+  const asamaAd = { bos: 'Boş', ekili: 'Ekilmiş', olgun: 'Olgun', toplandi: 'Biçildi' };
+
+  $('#tarlaDurum').innerHTML = `<div class="kartlar">
+      <div class="kart"><span class="etiket">Tarlam</span><strong>${v.adet} / ${v.limit}</strong></div>
+      <div class="kart"><span class="etiket">Tarla fiyatı</span><strong>${v.fiyat} akçe</strong></div>
+      <div class="kart"><span class="etiket">Buğday</span><strong>${v.sureler.ekme + v.sureler.bugday + v.sureler.bicme} gün</strong></div>
+      <div class="kart"><span class="etiket">Mısır</span><strong>${v.sureler.ekme + v.sureler.misir + v.sureler.bicme} gün</strong></div>
+    </div>
+    ${v.adet < v.limit
+      ? '<button id="tarlaAl">Tarla al (beylikten)</button>'
+      : '<p class="bos">Tarla hakkın doldu.</p>'}
+
+    ${v.tarlalar.length ? '<h3>Tarlalarım</h3><table><tr><th>Tarla</th><th>Ürün</th><th>Aşama</th><th>Kalan</th><th>İşlem</th></tr>' +
+      v.tarlalar.map(t => {
+        const bitti = t.kalanGun === 0;
+        let islem = '';
+        if (t.asama === 'bos' || t.asama === 'toplandi') {
+          islem = `<select id="ek-${t.id}" class="adetKutu">
+              <option value="bugday">Buğday</option>
+              <option value="misir">Mısır</option></select>
+            <button data-ek="${t.id}">Ek</button>`;
+        } else if (bitti) {
+          islem = `<button data-bic="${t.id}">Biç / Topla</button>`;
+        } else {
+          islem = '<span class="bos">Bekliyor</span>';
+        }
+        // İşçi ilanı: ekim ve hasat için ayrı ayrı, en fazla 50 akçe
+        // İşlem kutusunda ne seçilirse o iş yapılır: ekim ya da hasat
+        // HASAT: ürün 6 günü doldurmadan hasat ilanı açılamaz.
+        const ekiliMi = t.asama === 'ekili' || t.asama === 'olgun';
+        const buyumeDe = t.asama === 'ekili' && Number(t.kalanGun || 0) > 0;
+        const olgunMu = t.asama === 'olgun' || (t.asama === 'ekili' && !buyumeDe);
+        const isSecenek = buyumeDe
+          ? '<option value="hasat" disabled>Hasat (büyüme aşamasında)</option>'
+          : (ekiliMi
+            ? '<option value="hasat">Hasat</option>'
+            : '<option value="ekim">Ekim</option><option value="hasat">Hasat</option>');
+        const ilanKutu = `<select id="ilantis-${t.id}" class="adetKutu">
+            ${isSecenek}
+          </select>
+          <input type="number" min="1" max="${v.isciUcretUst || 50}"
+            value="30" id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
+          <button data-tilan="${t.id}"${buyumeDe ? ' disabled' : ''}
+            title="${buyumeDe ? `Tarla büyüme aşamasında; ${t.kalanGun} iş günü sonra hasat ilanı açılabilir` : ''}">İşçi ilanı aç</button>`;
+        return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
+          <td>${t.bilgi ? t.bilgi.simge + ' ' + t.bilgi.ad : '—'}</td>
+          <td>${asamaAd[t.asama] || t.asama}${buyumeDe ? ' <span class="bos">(büyüyor)</span>' : ''}</td>
+          <td>${t.kalanGun} iş günü</td>
+          <td class="islemHucresi">${islem}${ilanKutu}</td></tr>`;
+      }).join('') + '</table>' : '<p class="bos">Henüz tarlan yok.</p>'}`;
+
+  const alBtn = $('#tarlaAl');
+  if (alBtn) alBtn.onclick = async () => {
+    try {
+      const out = await api('/tarim/al', { method: 'POST' });
+      alert(`Tarla alındı (#${out.tarlaId}). Ödenen: ${out.fiyat} akçe.`);
+      await tarlaYukle(); await karakterYukle();
+    } catch (e) { $('#hataTarla').textContent = e.message; }
+  };
+
+  $$('[data-ek]').forEach(b => b.onclick = async () => {
+    const id = Number(b.dataset.ek);
+    const urun = $(`#ek-${id}`).value;
+    try {
+      const out = await api('/tarim/ek', { method: 'POST',
+        body: JSON.stringify({ tarlaId: id, urun }) });
+      alert(`Ekim yapıldı. Olgunlaşma: ${new Date(out.olgun_beklenen).toLocaleString('tr-TR')}`);
+      await tarlaYukle(); await karakterYukle();
+    } catch (e) { $('#hataTarla').textContent = e.message; }
+  });
+
+  $$('[data-bic]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/tarim/topla', { method: 'POST',
+        body: JSON.stringify({ tarlaId: Number(b.dataset.bic) }) });
+      alert(`${out.miktar} adet ${out.urun} envanterine eklendi.`);
+      await tarlaYukle(); await karakterYukle();
+    } catch (e) { $('#hataTarla').textContent = e.message; }
+  });
+
+  // Tarla için işçi ilanı aç: ekim ya da hasat (en fazla 50 akçe)
+  $$('[data-tilan]').forEach(b => b.onclick = async () => {
+    const tarlaId = Number(b.dataset.tilan);
+    const ucret = Number($(`#ilanucret-${tarlaId}`).value);
+    const isTuru = $(`#ilantis-${tarlaId}`) ? $(`#ilantis-${tarlaId}`).value : 'ekim';
+    // Ürün, tarlada ekili olandan (ya da ekilecekse buğdaydan) alınır
+    const t = (v.tarlalar || []).find(x => x.id === tarlaId);
+    const hedefUrun = (t && t.urun) ? t.urun : 'bugday';
+    try {
+      const out = await api('/isci/ilan', { method: 'POST',
+        body: JSON.stringify({ tip: 'tarla', tarlaId, ucret, isTuru, hedefUrun }) });
+      alert(`İlan açıldı: tarla #${tarlaId}, ${isTuru} işi, ücret ${out.ucret} akçe. Tarla kilitlendi.`);
+      await tarlaYukle();
+    } catch (e) { $('#hataTarla').textContent = e.message; }
+  });
+}
+
+// --- AĞIL -------------------------------------------------------------------
+async function agilYukle() {
+  const v = await api('/agil');
+
+  if (!v.agilVar) {
+    const ucret = v.agilYenilemeHak ? v.agilYenilemeUcret : v.agilFiyat;
+    const baslik = v.agilYenilemeHak ? 'Yenileme ücreti' : 'Ağıl fiyatı';
+    const dugmeYazi = v.agilYenilemeHak
+      ? `Yerini yenile (${ucret} akçe)` : `Ağıl al (${ucret} akçe)`;
+    $('#agilDurum').innerHTML = `<div class="kartlar">
+        <div class="kart"><span class="etiket">${baslik}</span><strong>${ucret} akçe</strong></div>
+      </div>
+      ${v.agilYenilemeHak
+        ? '<p class="bos">Ağılını yıktın; yeniden kurmak için yalnızca yenileme ücreti ödenir.</p>'
+        : ''}
+      <p class="bos">Kurduğun yerin türünü ilk aldığın hayvan belirler:
+        tavuk alırsan <strong>kümes</strong>, koyun–inek–dana alırsan <strong>ağıl</strong> olur.
+        Kümesе yalnızca tavuk, ağıla yalnızca koyun–inek–dana alınır.</p>
+      <button id="agilAl">${dugmeYazi}</button>`;
+    $('#agilAl').onclick = async () => {
+      try {
+        const out = await api('/agil/al', { method: 'POST' });
+        alert(out.yenilendi
+          ? `Ağıl yenilendi. Ödenen: ${out.fiyat} akçe.`
+          : `Ağıl alındı. Ödenen: ${out.fiyat} akçe.`);
+        await agilYukle(); await karakterYukle();
+      } catch (e) { $('#hataAgil').textContent = e.message; }
+    };
+    return;
+  }
+
+  // Hayvan yoksa ağılı yıkma seçeneği çıkar; sonra yeni ağıl kurulabilir
+  const hayvanYok = Number(v.hayvanToplam || 0) === 0;
+  const yikBolum = (v.agilVar && hayvanYok)
+    ? `<div class="satir" style="margin-top:10px">
+         <button id="agilYik" class="sil">${v.tavukVar ? 'Kümesi yık' : 'Ağılı yık'}</button>
+         <span class="bos">${v.tavukVar ? 'Kümeste' : 'Ağılda'} hayvan yok. Yıkıp yenisini kurup istediğin hayvanı alabilirsin.</span>
+       </div>`
+    : '';
+
+  // Her hayvan için süreli iş düğmeleri (tavuk dahil kesilebilir)
+  const isTanimi = {
+    yumurta: { ad: 'Yumurta topla', dk: 10, arac: '—' },
+    sut:     { ad: 'Süt sağ',       dk: 30, arac: 'kova' },
+    kirpma:  { ad: 'Kırp',          dk: 30, arac: 'bıçak' },
+    kesim:   { ad: 'Kes',           dk: 30, arac: 'bıçak' }
+  };
+  const satirlar = v.hayvanlar.map(h => {
+    const isler = [];
+    if (h.adet > 0) {
+      if (h.tur === 'tavuk') isler.push('yumurta');
+      if (h.tur === 'koyun' || h.tur === 'inek') isler.push('sut');
+      if (h.tur === 'koyun') isler.push('kirpma');
+      isler.push('kesim');            // tavuk dahil her hayvan kesilebilir
+    }
+    // Bekleme kuralı kaldırıldı: hayvan varsa iş hemen yapılabilir.
+    // Gün yalnızca verim çarpanını belirler.
+    const hazir = h.adet > 0;
+    const gunYazi = h.gunMetni || (h.gun !== undefined ? `${h.gun}/${h.ust || 6} gün` : '');
+    const carpan = Number(h.carpan) || 1;
+    const carpanYazi = carpan !== 1 ? ` · verim ×${carpan.toFixed(2)}` : '';
+    const dugmeler = isler.map(tip => {
+      const t2 = isTanimi[tip];
+      return `<button data-is="${tip}" data-tur="${h.tur}"${hazir ? '' : ' disabled'}>${t2.ad} (${t2.dk} dk)</button>`;
+    }).join('');
+    // İlan kutusu: bu hayvana uygun işler ve ücret (en fazla 50 akçe)
+    const ilanIsler = isler.filter(t => t !== 'kirpma' || h.tur === 'koyun');
+    // İlan kutusu: hayvan varsa görünür.
+    const ilanKutu = h.adet > 0
+      ? `<select id="agilIs-${h.tur}" class="adetKutu">
+           ${ilanIsler.map(tip => `<option value="${tip}">${isTanimi[tip].ad}</option>`).join('')}
+         </select>
+         <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
+           id="agilUcret-${h.tur}" class="adetKutu" style="width:56px">
+         <button data-agililan="${h.tur}"${hazir ? '' : ' disabled'}>İş ilanı ver</button>`
+      : '';
+    return `<tr>
+      <td>${h.simge} ${h.ad}</td><td>${h.adet} / ${h.kapasite}</td>
+      <td>${gunYazi ? `${gunYazi}${carpanYazi}` : '—'}</td>
+      <td>${v.fiyatlar[h.tur]} akçe</td>
+      <td class="islemHucresi">
+        <button data-hayvan="${h.tur}">Satın al</button>
+        ${dugmeler}
+        ${ilanKutu}
+      </td></tr>`;
+  }).join('');
+
+  const bekleyen = v.bekleyen;
+  if (bekleyen) geriSayimBaslat([['agilGeri', bekleyen.bitis]]);
+  $('#agilDurum').innerHTML = `<div class="kartlar">
+      <div class="kart"><span class="etiket">${v.yerAd === 'Kümes' ? 'Kümes' : 'Ağıl'}</span><strong>Açık</strong></div>
+      <div class="kart"><span class="etiket">Beylik</span><strong>${v.beylik}</strong></div>
+      <div class="kart"><span class="etiket">Güç ölçeği</span><strong>×${v.olcek}</strong></div>
+    </div>
+    ${bekleyen ? `<p>Devam eden iş: <strong>${isAdi(bekleyen.tip)}</strong>
+       <span class="bos">· kalan <span id="agilGeri">${kalanSure(bekleyen.bitis)}</span></span></p>
+       <p class="bos">Süre dolunca ürün kendiliğinden envanterine eklenir.</p>`
+      : '<p class="bos">Bekleyen ağıl işi yok.</p>'}
+    ${satirlar
+      ? `<table><tr><th>Hayvan</th><th>Mevcut / Kapasite</th><th>Gün</th><th>Fiyat</th><th>İşlem</th></tr>${satirlar}</table>`
+      : `<p class="bos">${v.yerAd === 'Kümes' ? 'Kümeste' : 'Ağılda'} hayvan yok. Aşağıdan yıkıp yenisini kurabilirsin.</p>`}
+    ${yikBolum}
+    <p class="bos">Bekleme kuralı yok: hayvan aldığın anda kırpma, toplama, kesme ve sağma yapılır.
+      Gün yalnızca verimi belirler — bekledikçe artar: 1. gün ×1.00, her gün +0.35,
+      ${v.gunUst || 6}. gün ×${v.gunCarpanlari ? Number(v.gunCarpanlari[v.gunUst || 6]).toFixed(2) : '2.75'}.</p>
+    <p class="bos">Süreler: yumurta 10 dk, süt–kırpma–kesim 30 dk. Çıkan miktar Güç ile ölçeklenir.
+      Yün: 2 günde 5, 1 günde 2. Bu ağılda yalnızca tek çeşit hayvan beslenir: <strong>${v.hayvanTuruAd || 'henüz belirlenmedi'}</strong>.</p>
+    `;
+
+  // ÖNEMLİ: düğmeler çizimden SONRA bağlanır. innerHTML sonradan
+  // yazılırsa düğme nesneleri yenilenir ve tıklamalar kaybolur.
+  // Hayvana göre iş ilanı ver (satır içinden)
+  $$('[data-agililan]').forEach(b => b.onclick = async () => {
+    const tur = b.dataset.agililan;
+    const ucret = Number($(`#agilUcret-${tur}`).value);
+    const isTuru = $(`#agilIs-${tur}`) ? $(`#agilIs-${tur}`).value : 'kesim';
+    try {
+      const out = await api('/isci/ilan', { method: 'POST',
+        body: JSON.stringify({ tip: 'agil', agilId: v.agil.id, ucret, isTuru, hedefUrun: tur }) });
+      alert(`İlan açıldı: ${tur} — ${isTuru}, ücret ${out.ucret} akçe. Ağıl kilitlendi.`);
+      await agilYukle();
+    } catch (e) { $('#hataAgil').textContent = e.message; }
+  });
+
+  const agilIlanAc = $('#agilIlanAc');
+  if (agilIlanAc) agilIlanAc.onclick = async () => {
+    const ucret = Number($('#agilIlanUcret').value);
+    const isTuru = $('#agilIlanIs') ? $('#agilIlanIs').value : 'toplam';
+    const kutu = $('#agilIlanIs');
+    // Seçilen işe göre hedef ürün belirlenir; malzeme yoksa uyarı verilir
+    try {
+      const out = await api('/isci/ilan', { method: 'POST',
+        body: JSON.stringify({ tip: 'agil', agilId: v.agil.id, ucret, isTuru,
+                               hedefUrun: v.hayvanTuru }) });
+      alert(`İlan açıldı: ağıl, ücret ${out.ucret} akçe. Ağıl kilitlendi.`);
+      await agilYukle();
+    } catch (e) { $('#hataAgil').textContent = e.message; }
+  };
+
+  // Ağılı yık: yalnızca hayvan yokken çıkan düğme
+  const yikBtn = $('#agilYik');
+  if (yikBtn) yikBtn.onclick = async () => {
+    if (!confirm('Ağılı yıkmak istediğine emin misin? Ağıl silinir; yenisini kurman gerekir.')) return;
+    try {
+      await api('/agil/yik', { method: 'POST' });
+      $('#hataAgil').textContent = 'Ağıl yıkıldı. Yeni ağıl kurup istediğin hayvanı alabilirsin.';
+      await agilYukle(); await karakterYukle();
+    } catch (e) { $('#hataAgil').textContent = e.message; }
+  };
+
+
+  $$('[data-is]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/agil/is', { method: 'POST',
+        body: JSON.stringify({ tip: b.dataset.is, tur: b.dataset.tur }) });
+      alert(`İş başladı: ${out.tip} (${out.tur}), ${out.dk} dakika sürecek.`);
+      await agilYukle();
+    } catch (e) { $('#hataAgil').textContent = e.message; }
+  });
+
+  $$('[data-hayvan]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/agil/hayvan', { method: 'POST',
+        body: JSON.stringify({ tur: b.dataset.hayvan }) });
+      alert(`${out.tur} alındı (${out.adet}/${out.kapasite}). Ödenen: ${out.fiyat} akçe.`);
+      await agilYukle(); await karakterYukle();
+    } catch (e) { $('#hataAgil').textContent = e.message; }
+  });
+
+}
+
+// --- BEYLİK MERKEZİ ---------------------------------------------------------
+async function merkezYukle() {
+  let v;
+  try {
+    v = await api('/merkez');
+  } catch (e) {
+    // Merkez verisi gelmezse sayfa bos kalmasin; sebebi goster
+    const y = $('#hataMerkez');
+    if (y) y.textContent = 'Beylik Merkezi açılamadı: ' + e.message;
+    console.error('merkez yükleme hatası:', e);
+    return;
+  }
+  const t = await api('/beylik2').catch(() => null);
+  const yetkili = !!(v.yetkili || (t && t.yetkili));
+  const adKutu = $('#merkezAd');
+  if (adKutu) adKutu.textContent = v.beylik.ad;
+
+  // Sur: Beylik Merkezi'nde herkes YALNIZCA sahip olup olmadığını görür.
+  // Savunma değeri, taş maliyeti gibi ayrıntılar burada yazılmaz —
+  // ayrıntı kartı yalnızca beylerbeyinin kutusunda (#merkezNobetci).
+  const surKutu = $('#merkezSur');
+  if (surKutu) {
+    const surDeger = Number((v.beylik && v.beylik.sur) || (t && t.beylik && t.beylik.sur) || 0);
+    surKutu.innerHTML = surDeger > 0
+      ? `<div class="kartlar"><div class="kart"><span class="etiket">Sur</span>`
+        + `<strong>Surumuz var</strong></div></div>`
+      : `<div class="kartlar"><div class="kart"><span class="etiket">Sur</span>`
+        + `<strong>Surumuz yok</strong></div></div>`;
+  }
+
+  // Nöbetçi kutusu: yalnızca beylerbeyi görür. Diğer görevler ve görevsizler görmez.
+  const nk = $('#merkezNobetci');
+  if (nk) {
+    const gorevim = v.gorev || (t && t.gorev) || '';
+    // Nöbetçi bilgisi beylerbeyine görünür (sancakbeyi kaldırıldı).
+    if (gorevim === 'beylerbeyi') {
+      const nobetciSayi = Number(v.nobetci || (t && t.nobetci) || 0);
+      const nS = Number(v.nobetciSavunma || (t && t.nobetciSavunma) || 5);
+      const nA = Number(v.nobetciSaldiri || (t && t.nobetciSaldiri) || 5);
+      const surDeger = Number((v.beylik && v.beylik.sur)
+        || (t && t.beylik && t.beylik.sur) || 0);
+      // Haydutluk savunması: YALNIZCA nöbetçiler (her biri +5)
+      const haydutSavunma = nobetciSayi * nS;
+      // Kuşatma savunması: nöbetçiler + sur
+      const kusatmaSavunma = haydutSavunma + surDeger;
+      nk.hidden = false;
+      nk.innerHTML = `<div class="kartlar">`
+        + `<div class="kart"><span class="etiket">Nöbetçi</span>`
+        + `<strong>${nobetciSayi} asker</strong></div>`
+        + `<div class="kart"><span class="etiket">Sur</span>`
+        + `<strong>${surDeger > 0 ? 'Var · +' + surDeger + ' savunma' : 'Yok'}</strong></div>`
+        + `</div>`
+        + `<p class="bos"><strong>Haydutluk savunması: +${haydutSavunma}</strong> `
+        + `<span class="bos">(${nobetciSayi} nöbetçi × ${nS})</span></p>`
+        + `<p class="bos"><strong>Kuşatma savunması: +${kusatmaSavunma}</strong> `
+        + `<span class="bos">(nöbetçi +${haydutSavunma}`
+        + `${surDeger > 0 ? ` + sur +${surDeger}` : ' + sur yok'})</span></p>`
+        + `<p class="bos">Haydutlukta yalnızca nöbetçiler korur; sur kuşatmada işe yarar. `
+        + `Her nöbetçi +${nS} savunma +${nA} saldırı verir; süresi dolan sayılmaz. `
+        + `Nöbetçi ilanı için Divan > Nöbetçi İlanı.</p>`;
+    } else {
+      nk.hidden = true;
+      nk.innerHTML = '';
+    }
+  }
+
+  // Satın al: sade tablo. Ürün, fiyat ve tek "Al" düğmesi.
+  if (!$('#merkezSatin')) return;
+  $('#merkezSatin').innerHTML = `<table>
+      <tr><th>Ürün</th><th>Fiyat</th><th></th></tr>
+      <tr><td>🌾 Tarla</td><td>${v.fiyatlar.tarla_fiyat} akçe</td>
+        <td><button id="mTarla">Al</button></td></tr>
+      <tr><td>🏠 Ağıl</td><td>${v.fiyatlar.agil_fiyat} akçe</td>
+        <td><button id="mAgil">Al</button></td></tr>
+      <tr><td>🐓 Kümes</td><td>${v.fiyatlar.kumes_fiyat} akçe</td>
+        <td><button id="mKumes">Al</button></td></tr>
+      <tr><td>🐔 Tavuk</td><td>${v.fiyatlar.tavuk} akçe</td>
+        <td><button data-mhayvan="tavuk"${v.adet.tavuk < 1 ? ' disabled' : ''}>Al</button></td></tr>
+      <tr><td>🐑 Koyun</td><td>${v.fiyatlar.koyun} akçe</td>
+        <td><button data-mhayvan="koyun"${v.adet.koyun < 1 ? ' disabled' : ''}>Al</button></td></tr>
+      <tr><td>🐄 İnek</td><td>${v.fiyatlar.inek} akçe</td>
+        <td><button data-mhayvan="inek"${v.adet.inek < 1 ? ' disabled' : ''}>Al</button></td></tr>
+      <tr><td>🐂 Dana</td><td>${v.fiyatlar.dana} akçe</td>
+        <td><button data-mhayvan="dana"${v.adet.dana < 1 ? ' disabled' : ''}>Al</button></td></tr>
+    </table>
+    <p class="bos">Hakkın: ${v.benim.tarla} / ${v.limit.tarla} tarla ·
+      ${v.benim.agil} / ${v.limit.agil} ağıl</p>`;
+
+  $('#mTarla').onclick = async () => {
+    try { const o = await api('/tarim/al', { method: 'POST' });
+      alert(`Tarla alındı (#${o.tarlaId}). Ödenen: ${o.fiyat} akçe.`);
+      await merkezYukle(); await karakterYukle();
+    } catch (e) { $('#hataSatin').textContent = e.message; }
+  };
+  $('#mAgil').onclick = async () => {
+    try { const o = await api('/agil/al', { method: 'POST',
+        body: JSON.stringify({ tur: 'agil' }) });
+      alert(`Ağıl alındı. Ödenen: ${o.fiyat} akçe.`);
+      await merkezYukle(); await karakterYukle();
+    } catch (e) { $('#hataSatin').textContent = e.message; }
+  };
+  const mkBtn = $('#mKumes');
+  if (mkBtn) mkBtn.onclick = async () => {
+    try { const o = await api('/agil/al', { method: 'POST',
+        body: JSON.stringify({ tur: 'kumes' }) });
+      alert(`Kümes alındı. Ödenen: ${o.fiyat} akçe. Kümese yalnızca tavuk alınır.`);
+      await merkezYukle(); await karakterYukle();
+    } catch (e) { $('#hataSatin').textContent = e.message; }
+  };
+  $$('[data-mhayvan]').forEach(b => b.onclick = async () => {
+    try { const o = await api('/agil/hayvan', { method: 'POST',
+        body: JSON.stringify({ tur: b.dataset.mhayvan }) });
+      alert(`${o.tur} alındı (${o.adet}/${o.kapasite}). Ödenen: ${o.fiyat} akçe.`);
+      await merkezYukle(); await karakterYukle();
+    } catch (e) { $('#hataSatin').textContent = e.message; }
+  });
+
+  // Divan içeriği: yetkiliye açık, yetkisize uyarı
+  divanGorunumKur(v);
+
+  // Yönetim bölümü: bey yalnızca onay/red verir.
+  // Fiyat, kapasite, vergi ve durum değişiklikleri divan önerisidir.
+  const panel = $('#tahtPanel');
+  const beyMi = v.gorev === 'bey';
+  if (!beyMi) {
+    // Bey degil: yonetim paneli kapali, sayfanin kalani yuklenmeye devam eder.
+    panel.hidden = true;
+    $('#beylikYonetim').innerHTML = '';
+  } else {
+    panel.hidden = false;
+  }
+
+  // Bey değil: yönetim verisi yüklenmez; #tahtaDugme gibi öğeler yok.
+  if (!beyMi) return;
+  $('#merkezFiyat').innerHTML = '<p class="bos">Fiyatlar divanın (defterdar) önerisiyle '
+    + 'değişir. Öneriler aşağıdaki onay listesine düşer; bey burada yalnızca onaylar ya da reddeder.</p>';
+
+  // Beylik envanteri ve satış
+  $('#merkezSatUrun').innerHTML = v.beylikEnvanter.length
+    ? v.beylikEnvanter.map(a => `<option value="${a.item_id}">${a.ad} (${a.qty})</option>`).join('')
+    : '<option value="">envanter boş</option>';
+  $('#merkezEnvanter').innerHTML = v.beylikEnvanter.length
+    ? '<table><tr><th>Ürün</th><th>Adet</th></tr>' +
+      v.beylikEnvanter.map(a => `<tr><td>${a.ad}</td><td>${a.qty}</td></tr>`).join('') + '</table>'
+    : '<p class="bos">Beylik deposu boş.</p>';
+
+  // Beylik adına ilan aç: yalnızca beyliğin sahip olduğu madenler
+  const maden = v.madenler || [];
+  $('#merkezIlanUrun').innerHTML = maden.length
+    ? maden.map(m => `<option value="${m.kod}">${m.simge} ${m.ad}</option>`).join('')
+    : '<option value="">beyliğin madeni yok</option>';
+  $('#merkezIlan').querySelector('button').disabled = !maden.length;
+  await beylikYukle();
+  await onayYukle();
+}
+
+// --- ONAY BEKLEYEN İŞLEMLER -------------------------------------------------
+async function onayYukle() {
+  const v = await api('/onay');
+  const kutu = $('#onayKutu');
+  if (!kutu) return;
+
+  // Kimse baskasinin onerisini gormez: bey kendine gelenleri,
+  // gorevli yalnizca kendi actiklarini gorur.
+  const baslik = v.gorev === 'bey'
+    ? 'Bey: divanın sana gönderdiği öneriler'
+    : (v.gorevAd ? `Görevin: ${v.gorevAd} · kendi önerilerin` : 'Divanda görevin yok');
+  kutu.innerHTML = `<p class="bos">${baslik}</p>` + (v.bekleyen.length
+    ? '<table><tr><th>İşlem</th><th>İsteyen</th><th>Öneri</th><th>Yazışma</th><th></th></tr>' +
+      v.bekleyen.map(o => `<tr>
+        <td>${o.islemAd}</td><td>${o.isteyen_ad}</td>
+        <td class="bos">${onayOzet(o.veri)}</td>
+        <td>${yazismaKutu(o)}</td>
+        <td>${v.gorev === 'bey'
+          ? `<input id="bnot-${o.id}" placeholder="Sebep / not" style="width:130px">
+             <button data-onayla="${o.id}">Onayla</button>
+             <button data-reddet="${o.id}" class="sil">Reddet</button>`
+          : `<button data-notgonder="${o.id}">Not gönder</button>
+             <span class="bos">beyin kararı bekleniyor</span>`}</td></tr>`).join('')
+      + '</table>'
+    : '<p class="bos">Onay bekleyen işlem yok.</p>');
+
+  // Görevli: öneriye ek not yazar
+  $$('[data-notgonder]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.notgonder;
+    const alan = $(`#bnot-${id}`);
+    try {
+      await api('/onay/mesaj', { method: 'POST',
+        body: JSON.stringify({ onayId: Number(id), not: alan.value }) });
+      $('#hataOnay').textContent = 'Not beye gönderildi.';
+      await onayYukle();
+    } catch (e) { $('#hataOnay').textContent = e.message; }
+  });
+
+  $$('[data-onayla]').forEach(b => b.onclick = async () => {
+    try {
+      const not = $('#bnot-' + b.dataset.onayla);
+      const out = await api('/onay/karar', { method: 'POST',
+        body: JSON.stringify({ onayId: Number(b.dataset.onayla), kabul: true,
+          not: not ? not.value : '' }) });
+      const hy = $('#hataOnay');
+      if (hy) hy.textContent = `Onaylandı: ${out.ozet}`;
+      // Yenileme hatalari onay sonucunu gizlemesin.
+      await merkezYukle().catch(() => {});
+      await karakterYukle().catch(() => {});
+      await onayYukle().catch(() => {});
+    } catch (e) {
+      const hy = $('#hataOnay');
+      if (hy) hy.textContent = e.message;
+    }
+  });
+  $$('[data-reddet]').forEach(b => b.onclick = async () => {
+    try {
+      const not = $('#bnot-' + b.dataset.reddet);
+      await api('/onay/karar', { method: 'POST',
+        body: JSON.stringify({ onayId: Number(b.dataset.reddet), kabul: false,
+          not: not ? not.value : '' }) });
+      const hy = $('#hataOnay');
+      if (hy) hy.textContent = 'Öneri reddedildi.';
+      await merkezYukle().catch(() => {});
+      await onayYukle().catch(() => {});
+    } catch (e) {
+      const hy = $('#hataOnay');
+      if (hy) hy.textContent = e.message;
+    }
+  });
+}
+
+// Divan görünümü: kapı yok.
+// Yetkili olan içeriği doğrudan görür, yetkisiz asker uyarısı alır.
+// Divan Merkezi kapısı: yetkiliyi AYRI sayfaya götürür.
+// Görevli kendi görev sayfasına, bey yönetim sayfasına.
+function divanGorunumKur(v) {
+  window.divanVeri = v;
+
+  const kapi = $('#divanKapisi');
+  const uyari = $('#askerUyari');
+
+  // Kadi Makami: herkese acik. Uyari gostermez, dogrudan acar.
+  const kadiKapi = $('#kadiKapisi');
+  if (kadiKapi) kadiKapi.onclick = () => kadiSayfaAc();
+
+  if (!kapi) return;
+
+  kapi.onclick = () => {
+    const gorev = v && v.gorev;
+
+    // KADI DİVANA GİREMEZ: hukuk işleri ayrı yürür.
+    if (gorev === 'kadi') {
+      if (uyari) {
+        uyari.hidden = false;
+        uyari.textContent = '⚔️ Kadı efendi divana giremezsiniz. Askerler yolu kesti.';
+      }
+      return;
+    }
+
+    const yetkiliMi = !!gorev;
+
+    if (uyari) {
+      uyari.hidden = yetkiliMi;
+      if (!yetkiliMi)
+        uyari.textContent = '⚔️ Askerler seni merkezden zorla çıkardı. '
+          + 'Buraya yalnızca divan görevlileri ve taht sahibi girebilir.';
+    }
+
+    if (!yetkiliMi) return;
+
+    divanSayfaAc(v);
+  };
+}
+
+// Divan sayfasını açar ve oyuncunun görevine göre içeriği kurar.
+async function divanSayfaAc(v) {
+  v = v || window.divanVeri || {};
+  $$('.sayfa').forEach(s => s.hidden = true);
+  $('#sayfaDivan').hidden = false;
+
+  $('#divanAd').textContent = v.beylik ? v.beylik.ad : '';
+  $('#divanKimlik').textContent = v.gorevAd
+    ? `Görevin: ${v.gorevAd}. Yetkili olduğun işlemler aşağıda.`
+    : '';
+
+  // Bey: yönetim ve divan atama. Görevli: yalnızca kendi işlemleri.
+  const beyMi = v.gorev === 'bey';
+  $('#tahtPanel').hidden = !beyMi;
+  $('#divanListeKutu').hidden = !beyMi;
+  if (beyMi) {
+    divanYonetimKur();
+    divanListeKur(v);
+  }
+
+  gorevPanelKur(v);
+  await onayYukle();
+  await davaYukle();
+}
+
+// Kadı Makamı: ayrı sayfa. Herkes girebilir; davalar ve cezalar açıktır.
+async function kadiSayfaAc() {
+  $$('.sayfa').forEach(s => s.hidden = true);
+  const kutu = $('#sayfaKadi');
+  if (kutu) kutu.hidden = false;
+  await davaYukle();
+}
+
+// --- KADILIK ----------------------------------------------------------------
+// Davalar ve sonuclari HERKESE acik. Karar verme yalnizca kadiya.
+// Hediye penceresi: admin oyuncuyu, ürünü ve adedi buradan seçer.
+// Ürün listesi katalogdan gelir; "tüm ürünler" seçilirse her üründen verilir.
+async function hediyePenceresi(v) {
+  // Ürün listesi panel verisinde yoksa sunucudan tazelenir.
+  // Böylece liste her durumda dolar.
+  if (!v.urunler || !v.urunler.length) {
+    const k = await api('/admin/katalog').catch(() => null);
+    if (k && k.urunler && k.urunler.length) v.urunler = k.urunler;
+  }
+  return new Promise((cozum) => {
+    const eski = document.querySelector('.hediyePencere');
+    if (eski) eski.remove();
+    const oyuncular = v.oyuncular || [];
+    const urunler = v.urunler || [];
+    const kutu = document.createElement('div');
+    kutu.className = 'hediyePencere';
+    kutu.innerHTML = `<div class="hediyeIcerik">
+      <b>Hediye gönder</b>
+      <label>Oyuncu
+        <select id="hdOyuncu">
+          ${oyuncular.map(o => `<option value="${o.id}">${o.username}</option>`).join('')
+            || '<option value="">oyuncu yok</option>'}
+        </select>
+      </label>
+      <label>Ürün
+        <select id="hdUrun">
+          <option value="">— tüm ürünler —</option>
+          ${urunler.length
+            ? urunler.map(u => `<option value="${u.id}">${u.simge || ''} ${u.ad}</option>`).join('')
+            : '<option value="">ürün listesi boş</option>'}
+        </select>
+      </label>
+      <label>Adet
+        <input id="hdAdet" type="number" min="1" max="9999" value="1">
+      </label>
+      <p class="bos">Ürün seçmezsen katalogdaki her üründen bu adet kadar gönderilir.</p>
+      <div class="hediyeDugmeler">
+        <button id="hdGonder">Gönder</button>
+        <button id="hdVazgec" class="sil">Vazgeç</button>
+      </div>
+    </div>`;
+    document.body.appendChild(kutu);
+
+    const kapat = (deger) => { kutu.remove(); cozum(deger); };
+    kutu.querySelector('#hdVazgec').onclick = () => kapat(null);
+    kutu.querySelector('#hdGonder').onclick = () => {
+      kapat({
+        hedef: Number(kutu.querySelector('#hdOyuncu').value),
+        urunId: kutu.querySelector('#hdUrun').value || null,
+        adet: Number(kutu.querySelector('#hdAdet').value) || 1
+      });
+    };
+  });
+}
+
+// Kişi menüsü: sohbette bir kullanıcı adına tıklayınca açılır.
+// Seçenekler: arkadaş ekle, kadıya şikâyet et.
+function kisiMenusu(hedefId, ad, mesajId) {
+  return new Promise((cozum) => {
+    const eski = document.querySelector('.kisiPencere');
+    if (eski) eski.remove();
+    const kutu = document.createElement('div');
+    kutu.className = 'kisiPencere';
+    kutu.innerHTML = `<div class="kisiIcerik">
+      <b>${ad}</b>
+      <div class="kisiDugmeler">
+        <button id="kiArkadas">Arkadaş ekle</button>
+        <button id="kiSikayet">Kadıya şikâyet et</button>
+        <button id="kiKapat" class="sil">Kapat</button>
+      </div>
+      <p class="hata" id="kiHata"></p>
+    </div>`;
+    document.body.appendChild(kutu);
+
+    const kapat = () => { kutu.remove(); cozum(); };
+    kutu.querySelector('#kiKapat').onclick = kapat;
+
+    kutu.querySelector('#kiArkadas').onclick = async () => {
+      try {
+        const o = await api('/arkadas/ekle', { method: 'POST',
+          body: JSON.stringify({ hedefId }) });
+        kutu.querySelector('#kiHata').textContent = `${o.eklenen} arkadaş listene eklendi.`;
+      } catch (e) { kutu.querySelector('#kiHata').textContent = e.message; }
+    };
+
+    kutu.querySelector('#kiSikayet').onclick = async () => {
+      kapat();
+      const secilen = await sikayetPenceresi(ad);
+      if (!secilen) return;
+      try {
+        const o = await api('/dava/mesaj', { method: 'POST',
+          body: JSON.stringify({ mesajId, konu: secilen.konu, aciklama: secilen.aciklama }) });
+        const hy = $('#hataHan');
+        if (hy) hy.textContent = `Şikâyet kadıya iletildi: ${o.sanik} · ${o.konu}`;
+      } catch (e) {
+        const hy = $('#hataHan');
+        if (hy) hy.textContent = e.message;
+      }
+    };
+  });
+}
+
+// Şikâyet penceresi: neden seçeneklerden seçilir, açıklama isteğe bağlı.
+// Şikâyet edilen mesaj yalnızca kadıya gider.
+const SIKAYET_NEDENLERI = [
+  'Hakaret', 'Küfür', 'Tehdit', 'Spam / reklam', 'Oyun bozma', 'Diğer'
+];
+
+function sikayetPenceresi(yazan) {
+  return new Promise((cozum) => {
+    const eski = document.querySelector('.sikayetPencere');
+    if (eski) eski.remove();
+    const kutu = document.createElement('div');
+    kutu.className = 'sikayetPencere';
+    kutu.innerHTML = `<div class="sikayetIcerik">
+      <b>${yazan} adlı oyuncuyu şikâyet et</b>
+      <label>Neden
+        <select id="skNeden">
+          ${SIKAYET_NEDENLERI.map(n => `<option value="${n}">${n}</option>`).join('')}
+        </select>
+      </label>
+      <label>Açıklama (isteğe bağlı)
+        <input id="skAciklama" maxlength="300" placeholder="Kısaca yaz">
+      </label>
+      <p class="bos">Şikâyet, mesajın içeriğiyle birlikte YALNIZCA kadıya iletilir.</p>
+      <div class="sikayetDugmeler">
+        <button id="skGonder">Şikâyeti gönder</button>
+        <button id="skVazgec" class="sil">Vazgeç</button>
+      </div>
+    </div>`;
+    document.body.appendChild(kutu);
+    const kapat = (deger) => {
+      kutu.remove();
+      cozum(deger);
+    };
+    kutu.querySelector('#skVazgec').onclick = () => kapat(null);
+    kutu.querySelector('#skGonder').onclick = () => {
+      const neden = kutu.querySelector('#skNeden').value;
+      const aciklama = kutu.querySelector('#skAciklama').value || '';
+      kapat({ konu: neden, aciklama });
+    };
+  });
+}
+
+// --- HAN SOHBETİ -------------------------------------------------------------
+// Han, bulunduğun beyliğin sohbet yeridir. Herkes yazar.
+// Her mesajın yanında "Kadıya şikâyet et" düğmesi çıkar (kendi mesajların hariç).
+let hanZaman = null;   // sohbet tazeleme zamanlayıcısı
+
+async function hanYukle() {
+  const kutu = $('#hanSohbet');
+  if (!kutu) return;
+  let v;
+  try {
+    v = await api('/han');
+  } catch (e) {
+    const hy = $('#hataHan');
+    if (hy) hy.textContent = 'Han açılamadı: ' + e.message;
+    return;
+  }
+  const hb = $('#hanBeylik');
+  if (hb) hb.textContent = v.beylik || '';
+
+  // Sohbet: kaydırılabilir kutu içinde satır satır mesajlar.
+  // Şikâyet düğmesi mesajın ALTINDA, ayrı küçük bir bağlantıdır;
+  // sohbet metnine bitişik durmaz.
+  // Kullanıcı adı tıklanabilir: arkadaş ekle / şikâyet et seçenekleri açılır.
+  kutu.innerHTML = (v.mesajlar || []).length
+    ? v.mesajlar.map(m => `<div class="sohbetSatir">`
+        + `<div><button class="kisiAd" data-kisi="${m.player_id}"`
+        + ` data-kisiad="${m.username}" data-mesaj="${m.id}">`
+        + `${m.username}</button>: `
+        + `${String(m.mesaj).replace(/</g, '&lt;')}</div>`
+        + `</div>`).join('')
+    : '<p class="bos">Hande henüz mesaj yok. İlk yazan sen ol.</p>';
+  kutu.scrollTop = kutu.scrollHeight;
+
+  // Kişi adına tıkla: arkadaş ekle / şikâyet et
+  $$('[data-kisi]').forEach(b => b.onclick = async () => {
+    kisiMenusu(b.dataset.kisi, b.dataset.kisiad, Number(b.dataset.mesaj));
+  });
+
+  // Sohbet kendiliğinden tazelenir: sayfayı yenilemeye gerek yok.
+  // Sekme kapalıysa sayfa gizli olduğu için zamanlayıcı durur.
+  if (!hanZaman) hanZaman = setInterval(() => {
+    const kutu2 = $('#sayfaHan');
+    if (kutu2 && !kutu2.hidden) hanYukle().catch(() => {});
+  }, 5000);
+
+  const gonder = $('#hanGonder');
+  if (gonder) gonder.onclick = async () => {
+    const alan = $('#hanMesaj');
+    const metin = alan ? alan.value : '';
+    if (!metin.trim()) return;
+    try {
+      await api('/han/yaz', { method: 'POST', body: JSON.stringify({ metin }) });
+      if (alan) alan.value = '';
+      await hanYukle();
+    } catch (e) {
+      const hy = $('#hataHan');
+      if (hy) hy.textContent = e.message;
+    }
+  };
+
+  // Enter ile gönder
+  const ha = $('#hanMesaj');
+  if (ha) ha.onkeydown = (ev) => {
+    if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); $('#hanGonder').click(); }
+  };
+}
+
+async function davaYukle() {
+  const kutu = $('#davaListe');
+  if (!kutu) return;
+  try {
+    const v = await api('/dava');
+
+    const kb = $('#kadiBeylik');
+    if (kb && v.beylik) kb.textContent = v.beylik.ad || '';
+
+    // Zindanda olanlar: ceza suresi devam edenler
+    const zk = $('#zindanListe');
+    if (zk) {
+      const mahpuslar = (v.davalar || []).filter(d =>
+        d.ceza_tur === 'zindan' && d.ceza_bitis
+        && new Date(d.ceza_bitis) > new Date());
+      zk.innerHTML = mahpuslar.length
+        ? '<table><tr><th>Mahpus</th><th>Sebep</th><th>Çıkış</th></tr>'
+          + mahpuslar.map(d => `<tr><td>${d.sanik_ad}</td><td>${d.konu}</td>
+              <td class="bos">${new Date(d.ceza_bitis).toLocaleString('tr-TR')}</td></tr>`).join('')
+          + '</table>'
+        : '<p class="bos">Zindanda kimse yok.</p>';
+    }
+
+    kutu.innerHTML = (v.davalar || []).length
+      ? '<table><tr><th>Konu</th><th>Şikâyetçi</th><th>Sanık</th>'
+        + '<th>Durum</th><th>Karar</th><th></th></tr>'
+        + v.davalar.map(d => {
+            const durum = d.durum === 'bekliyor' ? 'bekliyor'
+              : (d.durum === 'karar' ? 'karara bağlandı' : 'kapandı');
+            const ceza = d.ceza_tur === 'zindan'
+              ? `${Number(d.ceza_deger)} gün zindan`
+              : d.ceza_tur === 'akce' ? `${Number(d.ceza_deger)} akçe ceza`
+              : d.ceza_tur === 'beraat' ? 'beraat' : '';
+            const karar = [ceza, d.karar].filter(Boolean).join(' · ') || '—';
+            const kadıKolu = d.kararVerebilir
+              ? `<select id="cz-${d.id}">
+                   <option value="beraat">Beraat</option>
+                   <option value="zindan">Zindan (gün)</option>
+                   <option value="akce">Akçe ceza</option>
+                 </select>
+                 <input id="cd-${d.id}" type="number" min="1" value="1" class="adetKutu">
+                 <input id="cm-${d.id}" maxlength="500" placeholder="Karar metni" style="width:150px">
+                 <button data-karar="${d.id}">Karar ver</button>`
+              : '<span class="bos">—</span>';
+            // Şikâyet edilen mesajın içeriği YALNIZCA kadıya gösterilir.
+            const aciklamaKismi = String(d.aciklama || '').trim();
+            const mesajKismi = d.sikayetMesaji
+              ? 'Şikâyet edilen mesaj: ' + String(d.sikayetMesaji).replace(/</g, '&lt;')
+              : '';
+            const detay = [
+              aciklamaKismi ? `<div>${aciklamaKismi.replace(/</g, '&lt;')}</div>` : '',
+              mesajKismi ? `<div class="bos">${mesajKismi}</div>` : ''
+            ].filter(Boolean).join('');
+            return `<tr>
+              <td>${d.konu}${detay ? '<br><span class="bos">' + detay + '</span>' : ''}</td>
+              <td>${d.sikayetci_ad}</td><td>${d.sanik_ad}</td>
+              <td>${durum}</td><td class="bos">${karar}</td>
+              <td>${kadıKolu}</td></tr>`;
+          }).join('') + '</table>'
+      : '<p class="bos">Henüz dava yok.</p>';
+
+    // Şikâyet artık Han sekmesindeki sohbet üzerinden açılır.
+
+    // Kadı kararı: ANINDA uygulanır.
+    // Sayfa yenilenmez; satır yerinde güncellenir ve düğme kalkar.
+    $$('[data-karar]').forEach(b => b.onclick = async () => {
+      const id = b.dataset.karar;
+      const hata = $('#hataDava');
+      const satir = b.closest('tr');
+      b.disabled = true;
+      try {
+        const tur = $(`#cz-${id}`).value;
+        const deger = Number($(`#cd-${id}`).value);
+        const karar = $(`#cm-${id}`).value;
+        const o = await api('/dava/karar', { method: 'POST', body: JSON.stringify({
+          davaId: Number(id), cezaTur: tur, cezaDeger: deger, karar }) });
+        if (hata) hata.textContent = `Karar uygulandı: ${o.ozet}`;
+        // Satırı yerinde güncelle: durum, karar ve işlem sütunları
+        if (satir) {
+          const ceza = tur === 'zindan' ? `${deger} gün zindan`
+            : tur === 'akce' ? `${deger} akçe ceza` : 'beraat';
+          const hucre = satir.querySelectorAll('td');
+          if (hucre[3]) hucre[3].textContent = 'karara bağlandı';
+          if (hucre[4]) hucre[4].textContent = [ceza, karar].filter(Boolean).join(' · ');
+          if (hucre[5]) hucre[5].innerHTML = '<span class="bos">—</span>';
+        } else {
+          await davaYukle();
+        }
+      } catch (e) {
+        if (hata) hata.textContent = e.message;
+        b.disabled = false;
+      }
+    });
+  } catch (e) {
+    kutu.innerHTML = '<p class="bos">Dava listesi alınamadı.</p>';
+  }
+}
+
+function gorevPanelKur(v) {
+  const panel = $('#gorevPanel');
+  const yok = $('#gorevYok');
+  if (!panel) return;
+
+  const islemAd = v.islemAd || {};
+  const yetkiler = v.yetkiler || [];
+
+  // Görevi yok: kapıda uyarı verilir, içerik hiç açılmaz
+  if (!v.gorev) {
+    panel.hidden = true;
+    return;
+  }
+  if (yok) yok.hidden = true;
+
+  // Bey hicbir gorev formu gormez: yalnizca onay/red ve not yazar.
+  if (v.gorev === 'bey') {
+    panel.hidden = true;
+    return;
+  }
+
+  panel.hidden = false;
+  $('#gorevAd').textContent = v.gorevAd || v.gorev;
+  $('#gorevAciklama').textContent = yetkiler.length
+    ? 'Yetkili olduğun işlemler aşağıda. Yaptığın her işlem beyin onayına düşer.'
+    : 'Bu görevin doğrudan işlem yetkisi yok.';
+
+  const alanlar = {
+    vergi: () => '<b>Vergi oranı:</b> <input id="gv-oran" type="number" min="0" max="100" value="10" style="width:70px"> %',
+    fiyat: () => '<b>Fiyat:</b> <select id="gv-alan">'
+      + '<option value="tarla_fiyat">Tarla</option><option value="agil_fiyat">Ağıl</option>'
+      + '<option value="tavuk">Tavuk</option><option value="koyun">Koyun</option>'
+      + '<option value="inek">İnek</option><option value="dana">Dana</option></select>'
+      + ' <input id="gv-deger" type="number" min="1" value="100" style="width:80px"> akçe',
+    savas: () => '<b>Savaş:</b> <select id="gv-tur"><option value="toplama">Asker toplama çağrısı</option>'
+      + '<option value="baslat">Savaş ilan et</option><option value="bitir">Savaşı bitir</option></select>'
+      + ' <input id="gv-adet" type="number" min="1" value="10" style="width:70px" placeholder="Asker">'
+      + '<br><b>Hedef beylik:</b> <select id="gv-hedef"><option value="">— hedef yok —</option>'
+      + ((v.digerBeylikler || []).map(x =>
+          `<option value="${x.id}">${x.ad}</option>`).join(''))
+      + '</select> <span class="bos">Savaş ilanı ve bitirme hedef beylik ister; bir beyliğe aynı anda iki savaş açılamaz.</span>',
+    nobet: () => '<b>Nöbetçi ilanı:</b> <input id="gv-kisi" type="number" min="3" max="5" value="3" style="width:70px"> kişi',
+    sur: () => '<b>Sur inşası:</b> 500 taş harcanır, şehir savunmasına <b>+100</b> eklenir.'
+      + ' <span class="bos">Taş beylik deposundan düşer; sur bir kez inşa edilir.</span>',
+    hukuk: () => '<b>Şikayet konusu:</b> <input id="gv-konu" maxlength="120" style="width:170px">'
+      + ' <b>Karar:</b> <input id="gv-karar" maxlength="300" style="width:200px">',
+    ilan: () => '<b>Maden:</b> <select id="gv-urun">'
+      + ((v.madenler || []).map(m => `<option value="${m.kod}">${m.simge} ${m.ad}</option>`).join('')
+         || '<option value="">beyliğin madeni yok</option>')
+      + '</select> <input id="gv-ucret" type="number" min="0" value="100" style="width:80px" placeholder="Ücret">'
+      + ' <input id="gv-kontenjan" type="number" min="1" value="1" style="width:60px" placeholder="Kişi">',
+    envanter: () => '<b>Ürün:</b> <select id="gv-item">'
+      + ((v.beylikEnvanter || []).map(a =>
+          `<option value="${a.item_id}">${a.simge || ''} ${a.ad} (${a.qty})</option>`).join('')
+         || '<option value="">beylik deposu boş</option>')
+      + '</select> <input id="gv-sadet" type="number" min="1" value="1" style="width:60px" placeholder="Adet">'
+      + ' <input id="gv-sfiyat" type="number" min="1" value="10" style="width:70px" placeholder="Fiyat"> akçe'
+  };
+
+  $('#gorevIslemler').innerHTML = yetkiler.length
+    ? yetkiler.map(islem => `<div class="satir" data-islem="${islem}">
+        <b>${islemAd[islem] || islem}</b>
+        ${(alanlar[islem] || (() => ''))()}
+        <input id="gv-not-${islem}" placeholder="Beye not (sebep)" style="width:180px">
+        <button data-gorev-gonder="${islem}">${islem === 'pazaral' ? 'Al (onaysız)' : 'Beye sun'}</button>
+      </div>`).join('')
+    : '<p class="bos">Yetkili işlem yok.</p>';
+
+  $$('[data-gorev-gonder]').forEach(b => b.onclick = async () => {
+    const islem = b.dataset.gorevGonder;
+    const deger = (id) => { const e = $(`#${id}`); return e ? e.value : undefined; };
+    let veri = {};
+    if (islem === 'vergi') veri = { oran: Number(deger('gv-oran')) };
+    if (islem === 'fiyat') veri = { alan: deger('gv-alan'), deger: Number(deger('gv-deger')) };
+    if (islem === 'savas') veri = { tur: deger('gv-tur'), adet: Number(deger('gv-adet')),
+      hedefId: deger('gv-hedef') ? Number(deger('gv-hedef')) : null };
+    if (islem === 'nobet') veri = { kisi: Number(deger('gv-kisi')) };
+    if (islem === 'sur') veri = {};
+    if (islem === 'hukuk') veri = { konu: deger('gv-konu'), karar: deger('gv-karar') };
+    if (islem === 'ilan') veri = { urunId: deger('gv-urun'), ucret: Number(deger('gv-ucret')),
+      kontenjan: Number(deger('gv-kontenjan')) };
+    if (islem === 'envanter') veri = { itemId: deger('gv-item'),
+      adet: Number(deger('gv-sadet')), fiyat: Number(deger('gv-sfiyat')) };
+    veri.not = deger('gv-not-' + islem) || '';
+    try {
+      const out = await api('/onay/istek', { method: 'POST',
+        body: JSON.stringify({ islem, veri }) });
+      // Onaysız işlemler anında uygulanır: sonucu doğrudan yaz.
+      const kutu = $('#hataGorevIslem');
+      if (out && out.dogrudan) {
+        kutu.textContent = 'Uygulandı: ' + out.ozet;
+        await merkezYukle().catch(() => {});
+        await karakterYukle().catch(() => {});
+      } else {
+        $('#hataGorev').textContent = 'Öneri beyin onayına gönderildi.';
+      }
+      await onayYukle();
+    } catch (e) { $('#hataGorevIslem').textContent = e.message; }
+  });
+}
+
+// Beyin divan yonetimi: gorev atama ve kaldirma.
+// Gorevli olmayan oyuncularin karsisina bu bolum cikmaz.
+async function divanYonetimKur() {
+  const kutu = $('#divanYonetim');
+  if (!kutu) return;
+  kutu.hidden = false;
+  try {
+    const v = await api('/divan');
+    const gorevler = v.gorevler || {};
+    kutu.innerHTML = '<h4>Divan görevleri</h4>'
+      + (v.divan.length
+        ? '<table><tr><th>Görev</th><th>Oyuncu</th><th></th></tr>'
+          + v.divan.map(d => `<tr><td>${gorevler[d.gorev] || d.gorev}</td><td>${d.username}</td>
+              <td><button data-gorevkaldir="${d.id}" class="sil">Görevi al</button></td></tr>`).join('')
+          + '</table>'
+        : '<p class="bos">Divanda görevli yok.</p>')
+      + '<h4>Görev ver</h4>'
+      + '<div class="satir"><select id="dvOyuncu">'
+      + v.adaylar.map(a => `<option value="${a.id}">${a.username}</option>`).join('')
+      + '</select><select id="dvGorev">'
+      + Object.keys(gorevler).map(g => `<option value="${g}">${gorevler[g]}</option>`).join('')
+      + '</select><button id="dvVer">Görevi ver</button></div>';
+
+    $('#dvVer').onclick = async () => {
+      try {
+        await api('/divan/gorev', { method: 'POST', body: JSON.stringify({
+          hedef: Number($('#dvOyuncu').value), gorev: $('#dvGorev').value }) });
+        $('#hataGorev').textContent = 'Görev verildi.';
+        await divanYonetimKur();
+      } catch (e) { $('#hataGorev').textContent = e.message; }
+    };
+    $$('[data-gorevkaldir]').forEach(b => b.onclick = async () => {
+      try {
+        await api('/divan/gorev', { method: 'POST', body: JSON.stringify({
+          hedef: Number(b.dataset.gorevkaldir), gorev: '' }) });
+        $('#hataGorev').textContent = 'Görev kaldırıldı.';
+        await divanYonetimKur();
+      } catch (e) { $('#hataGorev').textContent = e.message; }
+    });
+  } catch (e) {
+    kutu.innerHTML = '<p class="hata">' + e.message + '</p>';
+  }
+}
+
+// Divan listesi: kim hangi gorevde (yalnizca bey gorur)
+async function divanListeKur(v) {
+  const kutu = $('#divanListe');
+  if (!kutu) return;
+  try {
+    const d = await api('/divan');
+    const ad = d.gorevler || {};
+    kutu.innerHTML = (d.divan && d.divan.length)
+      ? '<table><tr><th>Görev</th><th>Oyuncu</th></tr>'
+        + d.divan.map(x =>
+            `<tr><td>${ad[x.gorev] || x.gorev}</td><td>${x.username}</td></tr>`).join('')
+        + '</table>'
+      : '<p class="bos">Divanda görevli yok. Aşağıdaki formdan görev verebilirsin.</p>';
+  } catch (e) {
+    kutu.innerHTML = '<p class="bos">Divan listesi alınamadı.</p>';
+  }
+
+  // Son 50 divan işlemi: YALNIZCA bey görür.
+  const ik = $('#divanIslemler');
+  if (ik) {
+    const bv2 = await api('/beylik2').catch(() => null);
+    const benBey = !!(bv2 && bv2.tahtta);
+    if (!benBey) {
+      ik.hidden = true;
+      ik.innerHTML = '';
+    } else {
+      ik.hidden = false;
+      const islemler = (bv2.divanIslemler || []);
+      ik.innerHTML = islemler.length
+        ? islemler.map(x => {
+            const a = x.ayrinti || {};
+            const durum = a.durum === 'onaylandi' ? '✅ onaylandı'
+              : a.durum === 'reddedildi' ? '❌ reddedildi' : '⏳ bekliyor';
+            const kod = String(x.islem || '').replace('divan:', '');
+            const ad = (window.ISLEM_AD || {})[kod] || kod;
+            return `<div class="sohbetSatir"><b>${ad}</b> · ${durum}`
+              + `<br><span class="bos">${x.isyen_ad || '—'} · `
+              + `${new Date(x.at).toLocaleString('tr-TR')}`
+              + `${a.ozet ? ' · ' + a.ozet : ''}</span></div>`;
+          }).join('')
+        : '<p class="bos">Henüz divan işlemi yok.</p>';
+    }
+
+    // Beylik deposu: bey görür
+    const sk = $('#beylikStok');
+    if (sk) {
+      const stok = (bv2 && bv2.beylikStok) || [];
+      sk.innerHTML = stok.length
+        ? '<table><tr><th>Ürün</th><th>Adet</th></tr>'
+          + stok.map(x => `<tr><td>${x.simge || ''} ${x.ad || x.item_id}</td>`
+            + `<td>${x.qty}</td></tr>`).join('') + '</table>'
+        : '<p class="bos">Beylik deposu boş ya da görme yetkin yok.</p>';
+    }
+  }
+}
+
+// Yolculuk denetimi: sayfa acikken duzenli araliklarla sunucuya sorar.
+// Varisi sunucu yapar; bu dongu ekrani haberdar eder.
+// Varistan sonra konum, harita ve panel kendiliginden tazelenir.
+let konumZaman = null;
+let sonKonum = null;
+
+function konumDenetimiBaslat() {
+  if (konumZaman) return;
+  konumZaman = setInterval(async () => {
+    try {
+      if (!jeton()) return;
+      // Konumu dogrudan karakter verisinden oku: yolda olma sartina bagli degil.
+      const v = await api('/karakter');
+      const simdi = v && v.karakter ? (v.karakter.bulundugu || v.karakter.beylik) : null;
+      const mesgul = v && v.karakter ? v.karakter.mesgul : null;
+
+      // Konum degistiyse ekran tazelenir
+      if (sonKonum !== null && simdi && simdi !== sonKonum) {
+        await karakterYukle().catch(() => {});
+        await haritaYukle().catch(() => {});
+        bildirimYukle().catch(() => {});
+      }
+
+      // Mesgul degilse ve seyahat paneli aciksa kapat; kilit kalksin
+      if (!mesgul) {
+        const panel = $('#yolPanel');
+        if (panel && !panel.hidden) panel.hidden = true;
+        if (yolKilidi) {
+          yolKilidi = false;
+          const aktif = document.querySelector('#sekmeler button.aktif');
+          if (aktif) sayfaAc(aktif.dataset.sayfa);
+        }
+        if (yolZaman) { clearInterval(yolZaman); yolZaman = null; }
+      }
+
+      if (simdi) sonKonum = simdi;
+    } catch (e) { /* sessiz: denetim hata verse de oyun akmali */ }
+  }, 3000);
+}
+
+// --- SEYAHAT SAYFASI --------------------------------------------------------
+// Yolda olan oyuncu bu sayfada bekler: yoldaşlar, sohbet ve haydutluk.
+let yolZaman = null;
+
+// Yolculuk panelini haritanin altina kurar.
+// Yalnizca seyahat surerken gorunur; yolculuk bitince kapanir.
+async function yolPaneliKur() {
+  const panel = $('#yolPanel');
+  if (!panel) return;
+  try {
+    const v = await api('/yol/sohbet');
+    if (!v || !v.yolda) {
+      panel.hidden = true;
+      yolKilidi = false;
+      if (yolZaman) { clearInterval(yolZaman); yolZaman = null; }
+      return;
+    }
+    panel.hidden = false;
+    yolKilidi = true;
+    await yolYukle();
+  } catch (e) {
+    panel.hidden = true;
+    const y = $('#hataYol');
+    if (y) y.textContent = e.message;
+  }
+}
+
+async function yolYukle() {
+  const kutu = $('#yolSohbet');
+  if (!kutu) return;
+  const panel = $('#yolPanel');
+  if (panel) panel.hidden = false;
+  try {
+    const v = await api('/yol/sohbet');
+
+    // Yolda değilse sayfa boş kalmasın; bilgi ver ve haritaya dön
+    if (!v.yolda) {
+      $('#yolBaslik').textContent = '';
+      $('#yolBilgi').textContent = 'Yolda değilsin. Haritadan bir beyliğe seyahat başlat.';
+      $('#yolSohbet').innerHTML = '';
+      $('#yolYoldakiler').innerHTML = '';
+      $('#yolHaydut').innerHTML = '';
+      if (yolZaman) { clearInterval(yolZaman); yolZaman = null; }
+      yolKilidi = false;   // yolda değil: sekmeler serbest
+      if (panel) panel.hidden = true;
+      return;
+    }
+
+    $('#yolBaslik').textContent = `${v.cikis} → ${v.hedef}`;
+    $('#yolBilgi').textContent = `Yoldasın. Varış: `
+      + new Date(v.bitis).toLocaleString('tr-TR')
+      + ' · Yolculuk bitince kendiliğinden varırsın.';
+
+    // Yoldaşlar
+    $('#yolYoldakiler').innerHTML = (v.yoldakiler || []).length
+      ? '<table><tr><th>Yolcu</th><th>Güzergâh</th></tr>'
+        + v.yoldakiler.map(y => `<tr><td>${y.username}</td>
+            <td class="bos">${v.cikis} → ${y.hedef_ad}</td></tr>`).join('')
+        + '</table>'
+      : '<p class="bos">Şu an yolda başka yolcu yok.</p>';
+
+    // Sohbet
+    kutu.innerHTML = (v.mesajlar || []).length
+      ? v.mesajlar.map(m => `<div><b>${m.username}:</b> ${m.mesaj}</div>`).join('')
+      : '<p class="bos">Henüz mesaj yok. İlk mesajı sen yaz.</p>';
+    kutu.scrollTop = kutu.scrollHeight;
+
+    // Haydutluk: hedefi sistem seçer.
+    // Aynı güzergâhta yolda olan başka bir oyuncuya rastgele saldırılır.
+    const yoldaVar = (v.yoldakiler || []).filter(y => y.username !== v.ben).length > 0;
+
+    $('#yolHaydut').innerHTML = `<div class="satir">
+        <button id="haydutSal"${yoldaVar ? '' : ' disabled'}>Haydutluk yap</button>
+        <span class="bos">${yoldaVar
+          ? 'Hedefi sistem seçer: aynı yoldaki bir yolcuya saldırırsın.'
+          : 'Aynı yolda başka yolcu yok — saldıracak kimse yok.'}</span>
+      </div>`;
+
+    const salBtn = $('#haydutSal');
+    if (salBtn) salBtn.onclick = async () => {
+      try {
+        const o = await api('/yol/haydut', { method: 'POST',
+          body: JSON.stringify({}) });
+        // Yalnizca islemin yapildigi bilgisi verilir.
+        // Kazanip kaybetmedigin ve ayrintilar seyahat bitince bildirilir.
+        $('#hataHaydut').textContent = 'Haydutluk gerçekleştirildi.';
+        await yolYukle();
+      } catch (e) { $('#hataHaydut').textContent = e.message; }
+    };
+
+    // Yolda: diğer sekmeler kilitli
+    yolKilidi = true;
+
+    // Sohbeti 5 saniyede bir tazele
+    if (!yolZaman) yolZaman = setInterval(() => yolYukle().catch(() => {}), 5000);
+  } catch (e) {
+    $('#hataYol').textContent = e.message;
+  }
+}
+
+// Sohbet: mesaj gönder
+const yolGonder = $('#yolGonder');
+if (yolGonder) yolGonder.onclick = async () => {
+  const alan = $('#yolMesaj');
+  try {
+    await api('/yol/sohbet/yaz', { method: 'POST',
+      body: JSON.stringify({ mesaj: alan.value }) });
+    alan.value = '';
+    await yolYukle();
+  } catch (e) { $('#hataYol').textContent = e.message; }
+};
+
+// Yazışma kutusu: öneri altındaki notlar sohbet gibi görünür
+function yazismaKutu(o) {
+  const liste = (o.yazisma || []);
+  if (!liste.length) return '<span class="bos">not yok</span>';
+  return '<div style="max-height:90px;overflow:auto;font-size:0.85em">' +
+    liste.map(m => `<div><b>${m.taraf === 'bey' ? 'Bey' : m.username}:</b> ${m.mesaj}</div>`).join('') +
+    '</div>';
+}
+
+// Öneri metni: hangi işlemde ne değişecek
+// Öneri metni: ham JSON değil, okunur Türkçe yazı.
+function onayOzet(veri) {
+  if (!veri) return '—';
+  const v = veri;
+
+  const fiyatAd = { tarla_fiyat: 'Tarla', agil_fiyat: 'Ağıl', tavuk: 'Tavuk',
+    koyun: 'Koyun', inek: 'İnek', dana: 'Dana' };
+  const durumAd = { kutluk: 'Kıtlık', hastalik: 'Hastalık', savas: 'Savaş' };
+  const savasAd = { toplama: 'Asker toplama çağrısı', baslat: 'Savaş ilanı',
+    bitir: 'Savaşı bitirme' };
+  const urunAd = { bugday: 'Buğday', misir: 'Mısır', odun: 'Odun',
+    altin: 'Altın', gumus: 'Gümüş', zumrut: 'Zümrüt', tas: 'Taş', demir: 'Demir' };
+
+  // Sur inşası: {} -> "500 taş → savunma +100"
+  if (v.sur !== undefined || (Object.keys(v).length === 1 && v.not !== undefined))
+    return 'Sur inşası · 500 taş → savunma +100';
+
+  // Nöbetçi ilanı: {kisi: 3} -> "3 koruma"
+  if (v.kisi !== undefined) return `${v.kisi} koruma`;
+
+  if (v.oran !== undefined) return `Vergi oranı %${v.oran}`;
+
+  if (v.alan !== undefined && v.deger !== undefined) {
+    const ad = fiyatAd[v.alan] || durumAd[v.alan] || v.alan;
+    if (v.alan === 'kutluk' || v.alan === 'hastalik' || v.alan === 'savas')
+      return `${ad}: ${v.deger ? 'açılsın' : 'kapansın'}`;
+    return `${ad} fiyatı ${v.deger} akçe`;
+  }
+
+  if (v.tur !== undefined)
+    return `${savasAd[v.tur] || v.tur}${v.adet ? ' · ' + v.adet + ' asker' : ''}`;
+
+  if (v.konu !== undefined || v.karar !== undefined)
+    return `Şikayet: ${v.konu || '—'}${v.karar ? ' → ' + v.karar : ''}`;
+
+  if (v.urunId !== undefined)
+    return `${urunAd[v.urunId] || v.urunId} ilanı · ${v.ucret} akçe · ${v.kontenjan} kişi`;
+
+  if (v.itemId !== undefined)
+    return `${v.adet} adet ${urunAd[v.itemId] || v.itemId} · ${v.fiyat} akçe (beylik envanteri)`;
+
+  // Bilinmeyen bicim: ham JSON yerine anahtar listesi
+  const anahtarlar = Object.keys(v).filter(k => k !== 'not');
+  return anahtarlar.length ? anahtarlar.map(k => `${k}: ${v[k]}`).join(' · ') : '—';
+}
+
+// --- SEÇİM ------------------------------------------------------------------
+async function secimYukle() {
+  // Seçim ve gruplar bölümü Divan Merkezi'nden kaldırıldı.
+  // Kutular artık yok; bu fonksiyon yalnızca uyumluluk için duruyor.
+  const kutu = $('#secimOzet');
+  if (!kutu) return;
+}
+
+
+// --- ADMIN PANELİ -----------------------------------------------------------
+// Görev adları: panelin her bölümü aynı sözlüğü kullanır.
+// Tanım, kullanıldığı satırların ÜSTÜNDE olmalı; yoksa
+// "Cannot access before initialization" hatası çıkar.
+const gAd = { bey: 'Bey', kadi: 'Kadı',
+  beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar' };
+
+async function surelerYukle() {
+  const kutu = document.getElementById('adminSureler');
+  if (!kutu) return;
+  try {
+    const v = await api('/sureler');
+    const gruplar = {};
+    for (const s of ((v && v.sureler) || [])) (gruplar[s.grup] = gruplar[s.grup] || []).push(s);
+    kutu.innerHTML = Object.entries(gruplar).map(([g, xs]) => '<h4>' + g + '</h4>' +
+      xs.map(s => '<div class="sureSatir"><span class="sureAd">' + s.ad + '</span>' +
+        '<input type="number" min="0" value="' + s.deger + '" class="adetKutu sureKutu" data-key="' + s.key + '">' +
+        '<span class="sureBirim">dk</span></div>').join('')).join('');
+  } catch (e) { kutu.innerHTML = '<p class="hata">Süreler alınamadı</p>'; }
+}
+
+async function kayitlarYukle() {
+  const kutu = document.getElementById('adminKayitlar');
+  if (!kutu) return;
+  try {
+    const v = await api('/kayitlar');
+    kutu.innerHTML = ((v && v.turler) || []).map(t =>
+      '<div class="kayitSatir"><span class="kayitAd">' + t.ad +
+      ' <b class="kayitSayi">' + t.adet + '</b></span>' +
+      '<button class="sil" data-temizle="' + t.key + '">Sil</button></div>').join('');
+    document.querySelectorAll('#adminKayitlar [data-temizle]').forEach(b => {
+      b.onclick = async () => {
+        const hata = document.getElementById('hataKayitlar');
+        const satir = b.closest('.kayitSatir');
+        const ad = satir ? satir.querySelector('.kayitAd').textContent.trim() : b.dataset.temizle;
+        if (!confirm(ad + ' kayıtları silinsin mi? Geri alınamaz.')) return;
+        try {
+          const out = await api('/kayitlar/temizle', { method: 'POST',
+            body: JSON.stringify({ tur: b.dataset.temizle, yontem: 'sil' }) });
+          if (hata) hata.textContent = out.tur + ': ' + out.etkilenen + ' kayıt silindi.';
+          await kayitlarYukle();
+        } catch (e) { if (hata) hata.textContent = 'Silinemedi: ' + e.message; }
+      };
+    });
+  } catch (e) { kutu.innerHTML = '<p class="hata">Kayıtlar alınamadı</p>'; }
+}
+
+async function adminYukle() {
+  let v;
+  try {
+    v = await api('/admin');
+  } catch (e) {
+    // Istek duserse sekme bombos kalmasin; sebebi ekrana yaz
+    const kutu = $('#adminOzet');
+    if (kutu) kutu.innerHTML = '<p class="hata">Panel acilamadi: ' + e.message + '</p>';
+    const y = $('#hataAyar');
+    if (y) y.textContent = e.message;
+    console.error('admin yukleme hatasi:', e);
+    return;
+  }
+  const alanAd = {
+    baslangic_akce: 'Başlangıç akçesi', baslangic_ekmek: 'Başlangıç ekmek',
+    envanter_limit: 'Envanter sınırı', cadir_depo_kapasite: 'Çadır deposu kapasitesi',
+    tarla_limit: 'Tarla sınırı', agil_limit: 'Ağıl sınırı',
+    is_gunu_saat: 'Saat başına iş günü', secim_sure_saat: 'Adaylık süresi (saat)',
+    secim_katilim_akce: 'Seçim katılım ücreti', secim_ozellik_sinir: 'Aday özellik şartı',
+    pazar_ortak: 'Pazar ortak mı',
+    // Hayvan verimi
+    hayvan_olgun_gun: 'Ürün için en az gün', hayvan_gun_1: '1. gün verim çarpanı',
+    hayvan_gun_2: '2. gün verim çarpanı', hayvan_gun_3: '3. gün verim çarpanı',
+    hayvan_gun_4: '4. gün verim çarpanı', hayvan_gun_5: '5. gün verim çarpanı',
+    hayvan_gun_6: '6. gün verim çarpanı',
+    tavuk_olgun_gun: 'Tavuk en fazla gün', koyun_olgun_gun: 'Koyun en fazla gün',
+    inek_olgun_gun: 'İnek en fazla gün', dana_olgun_gun: 'Dana en fazla gün',
+    yumurta_tavuk_miktar: 'Tavuk yumurta miktarı', sut_koyun_miktar: 'Koyun süt miktarı',
+    sut_inek_miktar: 'İnek süt miktarı', yun_1gun: 'Yün (1 gün)', yun_2gun: 'Yün (2 gün)',
+    koyun_kesim_deri: 'Koyun kesim derisi', inek_kesim_et: 'İnek kesim eti',
+    inek_kesim_deri: 'İnek kesim derisi', dana_kesim_et: 'Dana kesim eti',
+    dana_kesim_deri: 'Dana kesim derisi', tavuk_but_kg: 'Tavuk but adedi'
+  };
+  const ayarYazi = (x) => (typeof x === 'object' && x !== null)
+    ? JSON.stringify(x) : String(x);
+
+  $('#adminOzet').innerHTML = `<p class="bos">Ayarlar: ${v.ayarlar.length} ·
+    Oyuncular: ${v.oyuncular.length} · Beylikler: ${v.beylikler.length}</p>`;
+
+  // --- KATALOG VE HEDIYE -----------------------------------------------------
+  const kat = $('#adminKatalogOzet');
+  if (kat) kat.textContent = `Katalogda ${v.katalogSayi || 0} ürün var.`;
+
+  // Hedef oyuncu listesi (envanter işlemleri için)
+  const hedefKutu = $('#adminHedefOyuncu');
+  if (hedefKutu) {
+    const secili = hedefKutu.value;
+    hedefKutu.innerHTML = (v.oyuncular || [])
+      .map(o => `<option value="${o.id}">${o.username}</option>`).join('');
+    if (secili) hedefKutu.value = secili;
+  }
+
+  // Ürün kataloğu ve oyuncu envanterleri
+  const kl = $('#adminKatalog');
+  if (kl) {
+    kl.innerHTML = (v.envanterSayi || []).length
+      ? '<table><tr><th>Oyuncu</th><th>Çeşit</th><th>Toplam adet</th><th>Envanterdeki ürünler</th></tr>'
+        + (v.envanterSayi || []).map(e => `<tr><td>${e.username}</td>
+            <td>${e.cesit}</td><td>${Number(e.toplam)}</td>
+            <td class="bos" id="env-${e.id}">—</td></tr>`).join('')
+        + '</table>'
+      : '<p class="bos">Oyuncu envanteri bulunamadı.</p>';
+  }
+
+  // Hediye: hedef oyuncu, ürün ve adet kendi penceresinde seçilir.
+  const hb = $('#adminHediye');
+  if (hb) hb.onclick = async () => {
+    const secilen = await hediyePenceresi(v);
+    if (!secilen) return;
+    const hata = $('#hataHediye');
+    try {
+      const o = await api('/admin/hediye', { method: 'POST',
+        body: JSON.stringify({ hedef: secilen.hedef, urunId: secilen.urunId,
+          adet: secilen.adet }) });
+      hata.textContent = o.urun
+        ? `${o.oyuncu} oyuncusuna ${o.adet} adet ${o.urun} gönderildi.`
+        : `${o.oyuncu} oyuncusuna ${o.verilen} üründen ${o.adet} adet gönderildi.`;
+      await adminYukle();
+    } catch (e) { hata.textContent = e.message; }
+  };
+
+  const sf = $('#adminEnvanterSifirla');
+  if (sf) sf.onclick = async () => {
+    const hata = $('#hataHediye');
+    const hedef = Number($('#adminHedefOyuncu') ? $('#adminHedefOyuncu').value : 0);
+    if (!hedef) { hata.textContent = 'Önce bir oyuncu seç.'; return; }
+    if (!confirm('Seçili oyuncunun envanteri tamamen boşaltılacak. Emin misin?')) return;
+    try {
+      const o = await api('/admin/envanter-sifirla', { method: 'POST',
+        body: JSON.stringify({ hedef }) });
+      hata.textContent = `${o.silinen} ürün kaydı silindi.`;
+      await adminYukle();
+    } catch (e) { hata.textContent = e.message; }
+  };
+
+  // Duyuru: beylik listesi
+  $('#duyuruBeylik').innerHTML = '<option value="">Herkese</option>' +
+    v.beylikler.map(b => `<option value="${b.id}">${b.ad}</option>`).join('');
+
+  // Oyun ayarları
+  $('#adminAyarlar').innerHTML = '<table><tr><th>Ayar</th><th>Değer</th><th>Ne işe yarar</th><th></th></tr>' +
+    v.ayarlar.map(a => `<tr>
+      <td>${alanAd[a.key] || a.key}<br><span class="bos">${a.key}</span></td>
+      <td><input id="ayar-${a.key}" value="${ayarYazi(a.value)}" style="width:110px"></td>
+      <td class="bos">${a.note || ''}</td>
+      <td><button data-ayar="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>';
+
+  $$('[data-ayar]').forEach(b => b.onclick = async () => {
+    try {
+      const deger = $(`#ayar-${b.dataset.ayar}`).value;
+      await api('/admin/ayar', { method: 'POST',
+        body: JSON.stringify({ key: b.dataset.ayar, deger }) });
+      $('#hataAyar').textContent = `${b.dataset.ayar} kaydedildi.`;
+      await adminYukle();
+    } catch (e) { $('#hataAyar').textContent = e.message; }
+  });
+
+  // Oyuncular
+  const gorevSecenek = (secili) => ['', 'bey', 'kadi', 'beylerbeyi', 'defterdar']
+    .map(g => `<option value="${g}"${(secili || '') === g ? ' selected' : ''}>${
+      g === '' ? '— görev yok —' : (gAd[g] || g)}</option>`).join('');
+
+  surelerYukle();
+  kayitlarYukle();
+  $('#adminOyuncular').innerHTML = '<table><tr><th>Oyuncu</th><th>Beylik</th><th>Görev</th><th>Akçe</th>' +
+    '<th>Güç</th><th>Zeka</th><th>Karizma</th><th>Meslek</th><th>Admin</th><th></th></tr>' +
+    v.oyuncular.map(o => `<tr>
+      <td>${o.username}${o.busy_reason ? `<br><span class="bos">⚙ ${o.busy_reason}</span>` : ''}</td>
+      <td><select id="ob-${o.id}">${v.beylikler.map(b =>
+        `<option value="${b.id}"${b.id === o.beylik_id ? ' selected' : ''}>${b.ad}</option>`).join('')}</select></td>
+      <td><select id="ogo-${o.id}">${gorevSecenek(o.gorev)}</select></td>
+      <td><input id="oa-${o.id}" value="${o.akce}" style="width:80px"></td>
+      <td><input id="og-${o.id}" value="${o.guc}" style="width:60px"></td>
+      <td><input id="oz-${o.id}" value="${o.zeka}" style="width:60px"></td>
+      <td><input id="ok-${o.id}" value="${o.karizma}" style="width:60px"></td>
+      <td><input id="om-${o.id}" value="${o.meslek || ''}" style="width:90px"></td>
+      <td><input type="checkbox" id="od-${o.id}"${o.admin ? ' checked' : ''}></td>
+      <td><button data-oyuncu="${o.id}">Kaydet</button></td></tr>`).join('') + '</table>';
+
+  $$('[data-oyuncu]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.oyuncu;
+    try {
+      await api('/admin/oyuncu', { method: 'POST', body: JSON.stringify({
+        hedef: Number(id), alanlar: {
+          akce: $(`#oa-${id}`).value, guc: $(`#og-${id}`).value,
+          zeka: $(`#oz-${id}`).value, karizma: $(`#ok-${id}`).value,
+          meslek: $(`#om-${id}`).value, beylik_id: $(`#ob-${id}`).value,
+          gorev: $(`#ogo-${id}`) ? $(`#ogo-${id}`).value : undefined,
+          admin: $(`#od-${id}`).checked } }) });
+      $('#hataOyuncu').textContent = 'Oyuncu güncellendi.';
+      await adminYukle();
+    } catch (e) { $('#hataOyuncu').textContent = e.message; }
+  });
+
+  // Beylikler
+  $('#adminBeylikler').innerHTML = '<table><tr><th>Beylik</th><th>Hazine</th><th>Saygınlık</th>' +
+    '<th>Vergi %</th><th>Kıtlık</th><th>Hastalık</th><th>Savaş</th><th></th></tr>' +
+    v.beylikler.map(b => `<tr>
+      <td>${b.ad}</td>
+      <td><input id="bh-${b.id}" value="${b.hazine}" style="width:90px"></td>
+      <td><input id="bs-${b.id}" value="${Number(b.sayginlik).toFixed(0)}" style="width:70px"></td>
+      <td><input id="bv-${b.id}" value="${b.vergi_oran}" style="width:60px"></td>
+      <td><input type="checkbox" id="bk-${b.id}"${b.kutluk ? ' checked' : ''}></td>
+      <td><input type="checkbox" id="bha-${b.id}"${b.hastalik ? ' checked' : ''}></td>
+      <td><input type="checkbox" id="bsv-${b.id}"${b.savas ? ' checked' : ''}></td>
+      <td><button data-beylik="${b.id}">Kaydet</button></td></tr>`).join('') + '</table>';
+
+  $$('[data-beylik]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.beylik;
+    try {
+      await api('/admin/beylik', { method: 'POST', body: JSON.stringify({
+        hedef: Number(id), alanlar: {
+          hazine: $(`#bh-${id}`).value, sayginlik: $(`#bs-${id}`).value,
+          vergi_oran: $(`#bv-${id}`).value, kutluk: $(`#bk-${id}`).checked,
+          hastalik: $(`#bha-${id}`).checked, savas: $(`#bsv-${id}`).checked } }) });
+      $('#hataBeylikAdmin').textContent = 'Beylik güncellendi.';
+      await adminYukle();
+    } catch (e) { $('#hataBeylikAdmin').textContent = e.message; }
+  });
+
+  // Meslek gereklilikleri: şart ve ücret kutuları
+  const mAd = {
+    meslek_kasap_guc: 'Kasap · Güç', meslek_kasap_zeka: 'Kasap · Zeka',
+    meslek_kasap_ucret: 'Kasap · Ücret',
+    meslek_terzi_karizma: 'Terzi · Karizma', meslek_terzi_zeka: 'Terzi · Zeka',
+    meslek_terzi_ucret: 'Terzi · Ücret',
+    meslek_demirci_guc: 'Demirci · Güç', meslek_demirci_zeka: 'Demirci · Zeka',
+    meslek_demirci_ucret: 'Demirci · Ücret',
+    meslek_marangoz_guc: 'Marangoz · Güç', meslek_marangoz_zeka: 'Marangoz · Zeka',
+    meslek_marangoz_ucret: 'Marangoz · Ücret',
+    meslek_firinci_guc: 'Fırıncı · Güç', meslek_firinci_zeka: 'Fırıncı · Zeka',
+    meslek_firinci_ucret: 'Fırıncı · Ücret',
+    meslek_sarraf_zeka: 'Sarraf · Zeka', meslek_sarraf_karizma: 'Sarraf · Karizma',
+    meslek_sarraf_ucret: 'Sarraf · Ücret',
+    meslek_doktor_zeka: 'Doktor · Zeka', meslek_doktor_karizma: 'Doktor · Karizma',
+    meslek_doktor_ucret: 'Doktor · Ücret',
+    meslek_doktor_kontenjan: 'Doktor · Kontenjan'
+  };
+  const meslekYazi = (x) => (typeof x === 'object' && x !== null) ? JSON.stringify(x) : String(x);
+  $('#adminMeslekler').innerHTML = '<table><tr><th>Ayar</th><th>Değer</th><th></th></tr>' +
+    v.meslekAyarlar.map(a => `<tr>
+      <td>${mAd[a.key] || a.key}</td>
+      <td><input id="may-${a.key}" value="${meslekYazi(a.value)}" style="width:90px"></td>
+      <td><button data-may="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>';
+
+  $$('[data-may]').forEach(b => b.onclick = async () => {
+    try {
+      const deger = $(`#may-${b.dataset.may}`).value;
+      await api('/admin/ayar', { method: 'POST',
+        body: JSON.stringify({ key: b.dataset.may, deger }) });
+      $('#hataMeslekAyari').textContent = `${b.dataset.may} kaydedildi.`;
+      await adminYukle();
+    } catch (e) { $('#hataMeslekAyari').textContent = e.message; }
+  });
+
+  // Divan görevleri: kim hangi görevi tutuyor
+  $('#adminDivan').innerHTML = (v.divan && v.divan.length)
+    ? '<table><tr><th>Beylik</th><th>Görev</th><th>Oyuncu</th><th>Kaynak</th></tr>' +
+      v.divan.map(d => `<tr><td>${d.beylik_ad}</td><td>${gAd[d.gorev] || d.gorev}</td>
+        <td>${d.username}</td><td class="bos">${d.kaynak === 'admin' ? 'yönetici atadı' : 'seçim'}</td></tr>`).join('')
+      + '</table>'
+    : '<p class="bos">Divan görevi verilmemiş.</p>';
+
+  const go = $('#gorevOyuncu');
+  if (go) go.innerHTML = v.oyuncular.map(o =>
+    `<option value="${o.id}">${o.username} — ${o.beylik}</option>`).join('');
+  const gvb = $('#gorevVerBtn');
+  if (gvb) gvb.onclick = async () => {
+    try {
+      const out = await api('/admin/gorev', { method: 'POST', body: JSON.stringify({
+        hedef: Number($('#gorevOyuncu').value), gorev: $('#gorevTuru').value }) });
+      $('#hataDivan').textContent = `${out.hedef} kişisine ${gAd[out.gorev] || out.gorev} görevi verildi.`;
+      await adminYukle();
+    } catch (e) { $('#hataDivan').textContent = e.message; }
+  };
+
+  // Doğa ayarları: balık ve maden rezervi
+  const dAd = {
+    balik_rezerv_yesil: 'Balık · yeşil eşiği', balik_rezerv_sari: 'Balık · sarı eşiği',
+    balik_tukenme_orani: 'Balık · bir işte çekilen %', balik_kendine_gelme: 'Balık · kendine gelme %',
+    balik_olta_min: 'Balık · olta en az', balik_olta_max: 'Balık · olta en çok',
+    balik_sandal_min: 'Balık · sandal en az', balik_sandal_max: 'Balık · sandal en çok',
+    maden_rezerv_yesil: 'Maden · yeşil eşiği', maden_rezerv_sari: 'Maden · sarı eşiği',
+    maden_tukenme_orani: 'Maden · bir işte çekilen %', maden_verim_min: 'Maden · en az ürün',
+    maden_verim_max: 'Maden · en çok ürün', maden_yan_urun_oran: 'Maden · yan ürün oranı'
+  };
+  $('#adminDoga').innerHTML = (v.dogaAyarlar && v.dogaAyarlar.length)
+    ? '<table><tr><th>Ayar</th><th>Değer</th><th>Ne işe yarar</th><th></th></tr>' +
+      v.dogaAyarlar.map(a => `<tr>
+        <td>${dAd[a.key] || a.key}<br><span class="bos">${a.key}</span></td>
+        <td><input id="dag-${a.key}" value="${meslekYazi(a.value)}" style="width:80px"></td>
+        <td class="bos">${a.note || ''}</td>
+        <td><button data-daga="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>'
+    : '<p class="bos">Doğa ayarı bulunamadı.</p>';
+
+  // --- HAYVAN VERİMİ ---------------------------------------------------------
+  // Ayar başlıkları: hAd tanımlı olmadan panel bu bölümde patlar ve
+  // altındaki tüm bölümler (savaş eşyaları dahil) çizilmez.
+  const hAd = {
+    hayvan_olgun_gun: 'Ürün için en az gün',
+    hayvan_gun_1: '1. gün verim çarpanı', hayvan_gun_2: '2. gün verim çarpanı',
+    hayvan_gun_3: '3. gün verim çarpanı', hayvan_gun_4: '4. gün verim çarpanı',
+    hayvan_gun_5: '5. gün verim çarpanı', hayvan_gun_6: '6. gün verim çarpanı',
+    tavuk_olgun_gun: 'Tavuk en fazla gün', koyun_olgun_gun: 'Koyun en fazla gün',
+    inek_olgun_gun: 'İnek en fazla gün', dana_olgun_gun: 'Dana en fazla gün',
+    yumurta_tavuk_miktar: 'Tavuk yumurta miktarı',
+    sut_koyun_miktar: 'Koyun süt miktarı', sut_inek_miktar: 'İnek süt miktarı',
+    yun_1gun: 'Yün (1 gün)', yun_2gun: 'Yün (2 gün)',
+    tavuk_but_kg: 'Tavuk but adedi',
+    koyun_kesim_deri: 'Koyun kesim derisi', inek_kesim_et: 'İnek kesim eti',
+    inek_kesim_deri: 'İnek kesim derisi', dana_kesim_et: 'Dana kesim eti',
+    dana_kesim_deri: 'Dana kesim derisi',
+    tavuk_kapasite: 'Kümes kapasitesi', koyun_kapasite: 'Ağıl koyun kapasitesi',
+    inek_kapasite: 'Ağıl inek kapasitesi', dana_kapasite: 'Ağıl dana kapasitesi'
+  };
+
+  // Gün çarpanları ve tür başına olgunlaşma/verim ayarları buradan düzenlenir.
+  const hk = $('#adminHayvan');
+  if (hk) {
+    hk.innerHTML = (v.hayvanAyarlar && v.hayvanAyarlar.length)
+      ? '<table><tr><th>Ayar</th><th>Değer</th><th>Ne işe yarar</th><th></th></tr>' +
+        v.hayvanAyarlar.map(a => `<tr>
+          <td>${hAd[a.key] || a.key}<br><span class="bos">${a.key}</span></td>
+          <td><input id="hvn-${a.key}" value="${meslekYazi(a.value)}" style="width:80px"></td>
+          <td class="bos">${a.note || ''}</td>
+          <td><button data-hvna="${a.key}">Kaydet</button></td></tr>`).join('') + '</table>'
+      : '<p class="bos">Hayvan ayarı bulunamadı.</p>';
+
+    // Gün çarpanı kutusu: 1–6. günler tek tabloda, hızlı düzenleme
+    if (v.gunCarpan && Object.keys(v.gunCarpan).length) {
+      hk.innerHTML += '<p class="bos">Gün çarpanı özeti: '
+        + Object.entries(v.gunCarpan).map(([g, c]) => `<strong>${g}. gün ×${Number(c).toFixed(2)}</strong>`).join(' · ')
+        + '</p>';
+    }
+
+    $$('[data-hvna]').forEach(b => b.onclick = async () => {
+      try {
+        const deger = $(`#hvn-${b.dataset.hvna}`).value;
+        await api('/admin/ayar', { method: 'POST',
+          body: JSON.stringify({ key: b.dataset.hvna, deger }) });
+        $('#hataAyar').textContent = `${b.dataset.hvna} kaydedildi.`;
+        await adminYukle(); await agilYukle();
+      } catch (e) { $('#hataAyar').textContent = e.message; }
+    });
+  }
+
+  // --- MADEN REZERVLERİ ------------------------------------------------------
+  // Her beylik ve her maden için ayrı satır; tek tek doldurulabilir.
+  const mk = $('#adminMadenler');
+  if (mk) {
+    mk.innerHTML = '<p class="bos">Yükleniyor…</p>';
+    api('/admin/maden').then(mv => {
+      const liste = (mv && mv.madenler) || [];
+      if (!liste.length) { mk.innerHTML = '<p class="bos">Maden bulunamadı.</p>'; return; }
+      const tipAd = { maden: 'Maden', orman: 'Orman', balik: 'Balık' };
+      mk.innerHTML = '<table><tr><th>Beylik</th><th>Tür</th><th>Kaynak</th>'
+        + '<th>Rezerv</th><th>Üst sınır</th><th>Durum</th><th></th></tr>'
+        + liste.map(m => {
+            const rez = Number(m.rezerv || 0), max = Number(m.rezerv_max || 0) || 1;
+            const oran = Math.round((rez / max) * 100);
+            const renk = oran >= 60 ? 'yesil' : (oran >= 25 ? 'sari' : 'kirmizi');
+            return `<tr>
+              <td>${m.beylik}</td>
+              <td class="bos">${tipAd[m.tip] || m.tip}</td>
+              <td>${m.simge || ''} ${m.urun}</td>
+              <td><input id="mz-${m.id}" class="adetKutu" value="${rez}"></td>
+              <td class="bos">${max}</td>
+              <td><span class="rezerv ${renk}"></span> %${oran}</td>
+              <td><button data-mz="${m.id}">Kaydet</button></td></tr>`;
+          }).join('') + '</table>';
+
+      $$('[data-mz]').forEach(b => b.onclick = async () => {
+        const hata = $('#hataMaden');
+        try {
+          const deger = $(`#mz-${b.dataset.mz}`).value;
+          const o = await api('/admin/maden/rezerv', { method: 'POST',
+            body: JSON.stringify({ kaynak: Number(b.dataset.mz), deger }) });
+          hata.textContent = `Rezerv ${o.rezerv} olarak ayarlandı.`;
+          await adminYukle();
+        } catch (e) { hata.textContent = e.message; }
+      });
+    }).catch(e => {
+      mk.innerHTML = '<p class="bos">Maden listesi alınamadı.</p>';
+    });
+  }
+
+  // --- ÜRÜN FİYAT SINIRLARI ---------------------------------------------------
+  // Her ürünün en alt ve en üst fiyatı; buradan değiştirilir.
+  const fk = $('#adminFiyatlar');
+  if (fk) {
+    fk.innerHTML = '<p class="bos">Yükleniyor…</p>';
+    api('/admin/fiyat').then(fv => {
+      const liste = (fv && fv.fiyatlar) || [];
+      if (!liste.length) {
+        fk.innerHTML = '<p class="bos">Fiyat tanımı bulunamadı. '
+          + 'schema_v65 uygulanmamış olabilir.</p>';
+        return;
+      }
+      fk.innerHTML = '<table><tr><th>Ürün</th><th>Tür</th><th>Ağırlık</th>'
+        + '<th>En alt</th><th>En üst</th><th></th></tr>'
+        + liste.map(f => `<tr>
+            <td>${f.simge || ''} ${f.ad}</td>
+            <td class="bos">${f.kategori}</td>
+            <td class="bos">${f.agirlik}</td>
+            <td><input id="fn-${f.item_id}" class="adetKutu" value="${f.min_fiyat}"></td>
+            <td><input id="fx-${f.item_id}" class="adetKutu" value="${f.max_fiyat}"></td>
+            <td><button data-fiyat="${f.item_id}">Kaydet</button></td></tr>`).join('')
+        + '</table>';
+      $$('[data-fiyat]').forEach(b => b.onclick = async () => {
+        const hata = $('#hataFiyat');
+        const id = b.dataset.fiyat;
+        try {
+          const mn = Number($(`#fn-${id}`).value);
+          const mx = Number($(`#fx-${id}`).value);
+          const o = await api('/admin/fiyat/kaydet', { method: 'POST',
+            body: JSON.stringify({ itemId: id, minFiyat: mn, maxFiyat: mx }) });
+          hata.textContent = `${o.ad}: ${o.min}-${o.max} akçe olarak kaydedildi.`;
+        } catch (e) { hata.textContent = e.message; }
+      });
+    }).catch(() => {
+      fk.innerHTML = '<p class="bos">Fiyat listesi alınamadı.</p>';
+    });
+  }
+
+  const md = $('#madenDoldurBtn');
+  if (md) md.onclick = async () => {
+    const hata = $('#hataMaden');
+    try {
+      const o = await api('/admin/maden/doldur', { method: 'POST' });
+      hata.textContent = `${o.doldurulan} maden dolduruldu.`;
+      await adminYukle();
+    } catch (e) { hata.textContent = e.message; }
+  };
+
+  $$('[data-daga]').forEach(b => b.onclick = async () => {
+    try {
+      const deger = $(`#dag-${b.dataset.daga}`).value;
+      await api('/admin/ayar', { method: 'POST',
+        body: JSON.stringify({ key: b.dataset.daga, deger }) });
+      $('#hataDoga').textContent = `${b.dataset.daga} kaydedildi.`;
+      await adminYukle();
+    } catch (e) { $('#hataDoga').textContent = e.message; }
+  });
+
+  // Savaş eşyaları: saldırı ve savunma katkısı
+  $('#adminSilahlar').innerHTML = (v.silahlar && v.silahlar.length)
+    ? '<table><tr><th>Eşya</th><th>Tür</th><th>Saldırı</th><th>Savunma</th><th></th></tr>' +
+      v.silahlar.map(x => `<tr>
+        <td>${x.simge || ''} ${x.ad || x.item_id}</td>
+        <td class="bos">${x.tur}</td>
+        <td><input id="ss-${x.item_id}" type="number" min="0" max="500" value="${x.saldiri}" style="width:60px"></td>
+        <td><input id="sv-${x.item_id}" type="number" min="0" max="500" value="${x.savunma}" style="width:60px"></td>
+        <td><button data-silah="${x.item_id}" data-tur="${x.tur}">Kaydet</button></td></tr>`).join('') + '</table>'
+    : '<p class="bos">Savaş eşyası tanımı yok.</p>';
+
+  $$('[data-silah]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.silah;
+    try {
+      await api('/admin/silah', { method: 'POST', body: JSON.stringify({
+        itemId: id, saldiri: $(`#ss-${id}`).value, savunma: $(`#sv-${id}`).value,
+        tur: b.dataset.tur }) });
+      $('#hataSilah').textContent = `${id} kaydedildi.`;
+      await adminYukle();
+    } catch (e) { $('#hataSilah').textContent = e.message; }
+  });
+
+  const su = $('#silahUrun');
+  if (su) su.innerHTML = v.urunler.map(u => `<option value="${u.id}">${u.simge || ''} ${u.ad}</option>`).join('');
+  const seb = $('#silahEkleBtn');
+  if (seb) seb.onclick = async () => {
+    try {
+      await api('/admin/silah/ekle', { method: 'POST',
+        body: JSON.stringify({ itemId: $('#silahUrun').value }) });
+      $('#hataSilah').textContent = 'Eşya savaş listesine eklendi.';
+      await adminYukle();
+    } catch (e) { $('#hataSilah').textContent = e.message; }
+  };
+
+  // Üretim tarifleri: malzeme, süre, gereksinimler
+  const malzYazi = (m) => Object.entries(m || {}).map(([k, n]) => `${k}×${n}`).join(', ') || '—';
+  $('#adminTarifler').innerHTML = v.tarifler.length
+    ? '<table><tr><th>Meslek</th><th>Ürün</th><th>Malzeme</th><th>Süre</th>' +
+      '<th>Güç</th><th>Zeka</th><th></th></tr>' +
+      v.tarifler.map(t => `<tr>
+        <td>${t.meslek}</td><td>${t.simge || ''} ${t.urun_ad || t.urun_id}</td>
+        <td><input id="tm-${t.id}" value='${JSON.stringify(t.malzeme || {})}' style="width:150px"></td>
+        <td><input id="ts-${t.id}" type="number" min="1" max="30" value="${t.sure_gun}" style="width:52px"></td>
+        <td><input id="tg-${t.id}" type="number" min="0" value="${t.gerek_guc}" style="width:52px"></td>
+        <td><input id="tz-${t.id}" type="number" min="0" value="${t.gerek_zeka}" style="width:52px"></td>
+        <td><button data-tarif="${t.id}" data-meslek="${t.meslek}" data-urun="${t.urun_id}">Kaydet</button>
+            <button data-tarifsil="${t.id}" class="sil">Sil</button></td></tr>`).join('') + '</table>'
+    : '<p class="bos">Tanımlı tarif yok.</p>';
+
+  $$('[data-tarif]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.tarif;
+    try {
+      await api('/admin/tarif', { method: 'POST', body: JSON.stringify({
+        meslek: b.dataset.meslek, urunId: b.dataset.urun,
+        malzeme: $(`#tm-${id}`).value, sureGun: $(`#ts-${id}`).value,
+        gerekGuc: $(`#tg-${id}`).value, gerekZeka: $(`#tz-${id}`).value }) });
+      $('#hataTarif').textContent = 'Tarif kaydedildi.';
+      await adminYukle();
+    } catch (e) { $('#hataTarif').textContent = e.message; }
+  });
+  $$('[data-tarifsil]').forEach(b => b.onclick = async () => {
+    if (!confirm('Bu tarif silinsin mi?')) return;
+    try {
+      await api('/admin/tarif/sil', { method: 'POST',
+        body: JSON.stringify({ tarifId: Number(b.dataset.tarifsil) }) });
+      await adminYukle();
+    } catch (e) { $('#hataTarif').textContent = e.message; }
+  });
+
+  // Yeni tarif için ürün listesi
+  const tu = $('#tarifUrun');
+  if (tu) tu.innerHTML = v.urunler.map(u => `<option value="${u.id}">${u.simge || ''} ${u.ad}</option>`).join('');
+  const tk = $('#tarifKaydet');
+  if (tk) tk.onclick = async () => {
+    try {
+      await api('/admin/tarif', { method: 'POST', body: JSON.stringify({
+        meslek: $('#tarifMeslek').value, urunId: $('#tarifUrun').value,
+        malzeme: $('#tarifMalzeme').value || '{}',
+        sureGun: $('#tarifSure').value, gerekGuc: $('#tarifGuc').value,
+        gerekZeka: $('#tarifZeka').value }) });
+      $('#hataTarif').textContent = 'Tarif kaydedildi.';
+      await adminYukle();
+    } catch (e) { $('#hataTarif').textContent = e.message; }
+  };
+
+  // Seçimler
+  $('#adminSecimler').innerHTML = v.secimler.length
+    ? '<table><tr><th>Beylik</th><th>Dönem</th><th>Durum</th><th>Grup</th><th>Oy</th><th>Bitiş</th><th></th></tr>' +
+      v.secimler.map(s => `<tr><td>${s.beylik}</td><td>${s.donem}</td><td>${s.durum}</td>
+        <td>${s.grup}</td><td>${s.oy}</td><td>${new Date(s.bitis).toLocaleString('tr-TR')}</td>
+        <td><button data-secim="${s.id}" data-islem="uzat">24 saat uzat</button>
+            <button data-secim="${s.id}" data-islem="oylama">Oylamaya geç</button>
+            <button data-secim="${s.id}" data-islem="iptal">İptal</button></td></tr>`).join('') + '</table>'
+    : '<p class="bos">Henüz seçim kaydı yok.</p>';
+
+  $$('[data-secim]').forEach(b => b.onclick = async () => {
+    try {
+      await api('/admin/secim', { method: 'POST',
+        body: JSON.stringify({ secimId: Number(b.dataset.secim), islem: b.dataset.islem }) });
+      await adminYukle();
+    } catch (e) { alert(e.message); }
+  });
+
+  // İşlem kaydı
+  $('#adminLog').innerHTML = v.log.length
+    ? '<table><tr><th>Yönetici</th><th>İşlem</th><th>Ayrıntı</th><th>Zaman</th></tr>' +
+      v.log.map(l => `<tr><td>${l.username || '-'}</td><td>${l.islem}</td>
+        <td class="bos">${l.ayrinti ? JSON.stringify(l.ayrinti) : '-'}</td>
+        <td>${new Date(l.at).toLocaleString('tr-TR')}</td></tr>`).join('') + '</table>'
+    : '<p class="bos">Kayıt yok.</p>';
+
+  $('#ilanSifirla').onclick = async () => {
+    if (!confirm('Beyliğinin tüm açık iş ilanları kaldırılacak. Emin misin?')) return;
+    try {
+      const out = await api('/ilanlar/sifirla', { method: 'POST' });
+      $('#hataIlanSifirla').textContent = `${out.kaldirilan} ilan kaldırıldı.`;
+    } catch (e) { $('#hataIlanSifirla').textContent = e.message; }
+  };
+
+  // Gün sonu: üç iş birden yapılır — ağıl/tarla yetişmesi, karakter cezası,
+  // beylik vergisi ve saygınlık. Rapor uyarı penceresinde gösterilir.
+  const gunSonuBtn = $('#gunSonuTikla');
+  if (gunSonuBtn) gunSonuBtn.onclick = async () => {
+    gunSonuBtn.disabled = true;
+    try {
+      const out = await api('/admin/gunsonu', { method: 'POST' });
+      const satir = [];
+      satir.push(`Biten iş: ${out.isler && out.isler.bitti !== undefined ? out.isler.bitti : '—'}`);
+      satir.push(`Karnı doyan: ${out.karakter && out.karakter.oyuncu !== undefined ? out.karakter.oyuncu : '—'}`);
+      if (out.beylik && out.beylik.rapor) {
+        satir.push('Beylikler: ' + out.beylik.rapor.map(b =>
+          `${b.beylik} (vergi ${b.vergi}, saygınlık ${b.sayginlik})`).join(' · '));
+      }
+      alert('Gün sonu çalıştırıldı.\n' + satir.join('\n'));
+      await adminYukle();
+    } catch (e) { alert('Gün sonu hatası: ' + e.message); }
+    finally { gunSonuBtn.disabled = false; }
+  };
+}
+
+const formDuyuru = $('#formDuyuru');
+if (formDuyuru) formDuyuru.onsubmit = async (e) => {
+  e.preventDefault();
+  const hd = $('#hataDuyuru');
+  if (hd) hd.textContent = '';
+  const f = Object.fromEntries(new FormData(e.target));
+  try {
+    await api('/admin/duyuru', { method: 'POST', body: JSON.stringify({
+      baslik: f.baslik, mesaj: f.mesaj,
+      beylikId: f.beylikId ? Number(f.beylikId) : null }) });
+    if (hd) hd.textContent = 'Duyuru gönderildi.';
+    e.target.reset();
+  } catch (err) { if (hd) hd.textContent = err.message; }
+};
+
+// --- ATÖLYE -----------------------------------------------------------------
+async function atolyeYukle() {
+  const v = await api('/meslek');
+  $('#atolyeMeslek').textContent = v.meslekAd || 'meslek seçilmedi';
+  $('#hataMeslek').textContent = ''; $('#hataUretim').textContent = '';
+
+  $('#atolyeOzet').innerHTML = `<div class="kartlar">
+      <div class="kart"><span class="etiket">Meslek</span><strong>${v.meslekAd || '—'}</strong></div>
+      <div class="kart"><span class="etiket">Akçe</span><strong>${v.akce}</strong></div>
+      <div class="kart"><span class="etiket">Güç</span><strong>${v.ozellik.guc}</strong></div>
+      <div class="kart"><span class="etiket">Zeka</span><strong>${v.ozellik.zeka}</strong></div>
+      <div class="kart"><span class="etiket">Karizma</span><strong>${v.ozellik.karizma}</strong></div>
+    </div>${v.mesgul ? `<p class="bos">Şu an meşgulsün: ${v.mesgul}</p>` : ''}`;
+
+  // Meslek seçimi: şart tutmuyorsa nedeni yazılır, düğme kapalı kalır
+  const alanAd = { guc: 'Güç', zeka: 'Zeka', karizma: 'Karizma' };
+  $('#atolyeMeslekler').innerHTML = '<table><tr><th>Meslek</th><th>Ne yapar</th>' +
+    '<th>Gereken</th><th>Ücret</th><th></th></tr>' +
+    v.meslekler.map(m => {
+      const gerek = Object.entries(m.gerek)
+        .map(([a, d]) => `${alanAd[a] || a} ${d}`).join(', ') || '—';
+      // Düğme yalnızca seçili meslekte kapanır; eksik varsa tıklanınca uyarı çıkar
+      const kapali = m.secili;
+      const eksikVar = !m.uygun || !m.akceYeter
+        || (m.kontenjan && !m.kontenjan.yerVar);
+
+      // Gereklilikleri karşılamıyorsa kısa işaret konur; ayrıntı uyarı penceresinde çıkar
+      const nedenler = [];
+      if (!m.uygun) {
+        for (const [a, d] of Object.entries(m.gerek)) {
+          const benim = v.ozellik[a];
+          if (Number(benim) < Number(d))
+            nedenler.push(`${alanAd[a] || a}: ${d} olmalı, senin ${benim}`);
+        }
+      }
+      if (!m.akceYeter)
+        nedenler.push(`Ücret: ${m.ucret} akçe, kasanda ${v.akce} akçe var`);
+      if (m.kontenjan && !m.kontenjan.yerVar)
+        nedenler.push(`Doktor kontenjanı dolu (${m.kontenjan.dolu}/${m.kontenjan.kapasite})`);
+
+      const ek = m.kontenjan
+        ? `<br><span class="bos">kontenjan ${m.kontenjan.dolu}/${m.kontenjan.kapasite}</span>` : '';
+      const isaret = (!m.secili && nedenler.length)
+        ? '<br><span class="uyari">⚠ gereklilik yetersiz</span>' : '';
+      return `<tr><td>${m.simge} ${m.ad}${isaret}</td><td class="bos">${m.aciklama}</td>
+        <td>${gerek}</td><td>${m.ucret} akçe${ek}</td>
+        <td>${m.secili ? '<span class="bos">seçili</span>'
+          : `<button data-meslek="${m.kod}" data-eksik="${eksikVar ? '1' : '0'}"
+             ${kapali ? ' disabled' : ''}>Seç</button>`}</td></tr>`;
+    }).join('') + '</table>';
+
+  // Atölye tarifleri
+  $('#atolyeTarifler').innerHTML = !v.meslek
+    ? '<p class="bos">Önce bir meslek seç; üretim tarifleri mesleğine göre açılır.</p>'
+    : (v.tarifler.length
+      ? '<table><tr><th>Ürün</th><th>Malzeme</th><th>Süre</th><th>Adet</th><th></th></tr>' +
+        v.tarifler.map(t => {
+          const malz = Object.entries(t.malzeme || {})
+            .map(([m, a]) => `${m} × ${a}`).join(', ') || '—';
+          const kac = Number(t.yapilabilirAdet || 0);
+          // Kaç adet üretilebiliyorsa o kadar seçenek açılır
+          const secenekler = Array.from({ length: kac }, (_, i) => i + 1)
+            .map(n => `<option value="${n}">${n}</option>`).join('');
+          const ekDk = v.uretimEkDk || 10;
+          // Süre: temel süre + her ek adet için 10 dk
+          const sureYazi = kac > 1
+            ? `${t.sure_gun} iş günü (+${ekDk} dk / adet)`
+            : `${t.sure_gun} iş günü`;
+          return `<tr><td>${t.simge} ${t.ad}${t.elde ? ` <span class="bos">(elinde ${t.elde})</span>` : ''}</td>
+            <td>${malz}${t.eksik.length ? `<br><span class="hata">eksik: ${t.eksik.join(', ')}</span>` : ''}</td>
+            <td>${sureYazi}</td>
+            <td>${kac > 0
+              ? `<select id="uadet-${t.urun_id}" class="adetKutu">${secenekler}</select>
+                 <span class="bos">/ ${kac}</span>`
+              : '<span class="bos">0</span>'}</td>
+            <td><button data-uret="${t.urun_id}"${t.yapilabilir ? '' : ' disabled'}>Üret</button></td></tr>`;
+        }).join('') + '</table>'
+      : '<p class="bos">Bu mesleğin üretim tarifi yok.</p>');
+
+  // Süren üretimler
+  $('#atolyeUretimler').innerHTML = v.uretimler.length
+    ? '<table><tr><th>Ürün</th><th>Bitiş</th><th></th></tr>' +
+      v.uretimler.map(u => {
+        const bitti = new Date(u.bitis) <= new Date();
+        return `<tr><td>${u.urun_id}</td>
+          <td>${new Date(u.bitis).toLocaleString('tr-TR')}</td>
+          <td>${bitti ? '<button data-uretBitir="1">Bitir ve al</button>' : 'Sürüyor'}</td></tr>`;
+      }).join('') + '</table>'
+    : '<p class="bos">Süren üretim yok.</p>';
+
+  $$('[data-meslek]').forEach(b => b.onclick = async () => {
+    const m = v.meslekler.find(x => x.kod === b.dataset.meslek);
+    // Gereklilikler tutmuyorsa uyarı penceresi çıkar, istek gönderilmez
+    if (m) {
+      const eksik = [];
+      for (const [a, d] of Object.entries(m.gerek)) {
+        if (Number(v.ozellik[a]) < Number(d))
+          eksik.push(`${alanAd[a] || a}: ${d} olmalı · senin ${v.ozellik[a]}`);
+      }
+      if (!m.akceYeter)
+        eksik.push(`Ücret: ${m.ucret} akçe · kasanda ${v.akce} akçe`);
+      if (m.kontenjan && !m.kontenjan.yerVar)
+        eksik.push(`Doktor kontenjanı dolu (${m.kontenjan.dolu}/${m.kontenjan.kapasite})`);
+      if (eksik.length) {
+        alert(`Gereklilikleri karşılamıyorsun.\n\n${m.ad} olmak için:\n- `
+          + eksik.join('\n- '));
+        return;
+      }
+      if (!confirm(`${m.ad} olmak istediğine emin misin? Ücret: ${m.ucret} akçe`)) return;
+    }
+    try {
+      const out = await api('/meslek/sec', { method: 'POST',
+        body: JSON.stringify({ meslek: b.dataset.meslek }) });
+      $('#hataMeslek').textContent = `${out.ad} oldun. Ödenen: ${out.odenen} akçe.`;
+      await atolyeYukle(); await karakterYukle();
+    } catch (e) { $('#hataMeslek').textContent = e.message; }
+  });
+
+  $$('[data-uret]').forEach(b => b.onclick = async () => {
+    const kutu = $(`#uadet-${b.dataset.uret}`);
+    const adet = kutu ? Number(kutu.value) : 1;
+    try {
+      const out = await api('/meslek/uret', { method: 'POST',
+        body: JSON.stringify({ urunId: b.dataset.uret, adet }) });
+      $('#hataUretim').textContent =
+        `Üretim başladı: ${adet} adet · toplam ${out.toplam_dk} dk.`;
+      await atolyeYukle(); await karakterYukle();
+    } catch (e) { $('#hataUretim').textContent = e.message; }
+  });
+
+  $$('[data-uretBitir]').forEach(b => b.onclick = async () => {
+    try {
+      const out = await api('/meslek/bitir', { method: 'POST' });
+      $('#hataUretim').textContent = `${out.ad} envanterine girdi.`;
+      await atolyeYukle(); await envanterYukle && envanterYukle(); await karakterYukle();
+    } catch (e) { $('#hataUretim').textContent = e.message; }
+  });
+}
+
+async function beylikleriYukle(deneme = 1) {
+  const kutu = $('#beylikSecim');
+  if (!kutu) return;
+
+  // Once kurulu beylikler yazilir: kayit ekrani hicbir zaman bos kalmaz.
+  if (!kutu.dataset.dolduruldu) {
+    kutu.innerHTML = '<option value="1">Karasu</option>'
+      + '<option value="2">Yeşilova</option><option value="3">Taşhisar</option>';
+    kutu.dataset.dolduruldu = '1';
+  }
+
+  try {
+    const veri = await api('/beylikler');
+    const beylikler = (veri && veri.beylikler) || [];
+    // Sunucudan liste gelmezse yukaridaki yedek liste gecerli kalir.
+    if (!beylikler.length) return;
+    kutu.innerHTML = beylikler.map(b => `<option value="${b.id}">${b.ad}</option>`).join('');
+    const liste = $('#beylikListe');
+    if (liste) liste.innerHTML = beylikler.map(b => `
+      <div class="beylikKart">
+        <h3 style="border-color:${b.renk}">${b.ad}</h3>
+        <p>${b.aciklama}</p>
+        <p class="bos">Oyuncu: ${b.oyuncu_sayisi} · Saygınlık: %${Number(b.sayginlik).toFixed(0)} · Kasa: ${b.hazine} akçe</p>
+        <p><strong>Doğa yapısı:</strong> deniz ${b.kiyi ? '✔' : '—'}, orman ${b.orman ? '✔' : '—'}</p>
+        <table><tr><th>Kaynak</th><th>Tür</th><th>Günlük verim</th></tr>
+          ${b.dogal_kaynaklar.map(k => `<tr><td>${k.simge} ${k.ad}</td><td>${k.tip}</td><td>${k.verim}</td></tr>`).join('')}
+        </table>
+      </div>`).join('');
+  } catch (e) {
+    // Yedek liste zaten yazildi; kayit formu calismaya devam eder.
+    const hy = $('#hataKayit');
+    if (hy) hy.textContent = '';
+  }
+}
+
+$('#formGiris').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#hataGiris').textContent = '';
+  try {
+    const { token } = await api('/giris', { method: 'POST',
+      body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+    setJeton(token); goster(true); await karakterYukle();
+  } catch (err) { $('#hataGiris').textContent = err.message; }
+};
+
+$('#formKayit').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#hataKayit').textContent = '';
+  try {
+    const { token } = await api('/kayit', { method: 'POST',
+      body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+    setJeton(token); goster(true); await karakterYukle();
+  } catch (err) { $('#hataKayit').textContent = err.message; }
+};
+
+(async function basla() {
+  await beylikleriYukle().catch(() => {});
+  konumDenetimiBaslat();
+  if (!jeton()) return goster(false);
+  // Önce oturum doğrulanır; jeton geçerli değilse giriş ekranına dönülür.
+  // Bu sıra önemli: sayfa açılırken atılan giysi isteği jetonu taşımalı.
+  try {
+    await api('/ben');
+  } catch {
+    setJeton(null);
+    return goster(false);
+  }
+  goster(true);
+})();
+</script>
+<script src="/beylik.js"></script>
+</body>
+</html>
