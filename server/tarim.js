@@ -189,11 +189,6 @@ async function ek(pool, playerId, tarlaId, urun) {
               hasat_beklenen=NULL WHERE id=$1`, [tarlaId, urun, olgun]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, ekimBitis, `${URUN[urun].ad} ekiyor`]).catch(() => {});
-    if (!yonetici)
-      await c.query(
-        `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, bitis)
-         VALUES ($1, 'tarla_ek', $2, $3, $4)`,
-        [playerId, urun, String(tarlaId), ekimBitis]);
     // Is kaydi: sure dolunca otomatik.js tarlayi 'ekili' yapar
     if (!yonetici)
       await c.query(
@@ -235,11 +230,6 @@ async function topla(pool, playerId, tarlaId) {
       [tarlaId, bicBitis]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bicBitis, 'Hasat yapıyor']).catch(() => {});
-    if (!yonetici2)
-      await c.query(
-        `INSERT INTO calismalar (player_id, tip, urun_id, arac_id, bitis)
-         VALUES ($1, 'tarla_bic', $2, $3, $4)`,
-        [playerId, t.urun, String(tarlaId), bicBitis]);
     // Is kaydi: sure dolunca otomatik.js urunu envantere dusurur
     if (!yonetici2)
       await c.query(
