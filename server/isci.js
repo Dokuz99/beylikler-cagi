@@ -34,8 +34,11 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
     if (ucret > ust) throw new Error(`Ücret en fazla ${ust} akçe olabilir`);
 
     const { rows: [p] } = await c.query(
-      `SELECT id, beylik_id, akce FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
+      `SELECT id, beylik_id, akce, busy_until, busy_reason FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
+    // Calisirken ilan verilemez
+    if (p.busy_until && new Date(p.busy_until) > new Date())
+      throw new Error('Şu an meşgulsün: ' + (p.busy_reason || 'bir iş yapıyorsun'));
     if (Number(p.akce) < ucret)
       throw new Error(`Ücret için ${ucret} akçe gerekiyor, akçen ${p.akce}`);
 
@@ -188,6 +191,9 @@ async function tarlaAgilIseGir(pool, playerId, ilanId) {
                 aktif = (dolu + 1 < kontenjan) WHERE id=$1`, [i.id]);
     } else {
       await c.query(`UPDATE ilanlar SET dolu = dolu + 1, aktif = FALSE WHERE id=$1`, [i.id]);
+      // Isci ise girdi: is bitene kadar mesgul kalir (baska is ve seyahat kapali)
+      await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
+        [playerId, bitis, 'İş ilanında çalışıyor']);
     }
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bitis, 'İş: ' + i.tip]);
