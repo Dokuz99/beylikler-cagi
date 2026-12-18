@@ -1911,8 +1911,9 @@ async function merkezAgilYukle() {
         <span class="bos">· alış ${x.fiyat} akçe</span>
         <span class="bos">· satış ${x.satisFiyat} akçe</span>
         <span class="bos">· merkezde ${x.havuz} adet</span>
-        <input type="number" min="1" max="${x.adet}" value="1" id="magilAdet-${x.tur}" class="adetKutu" style="width:60px">
-        <button data-magil="${x.tur}">Satın al</button>
+        ${v.beyMi ? '<span class="bos">· yalnızca Defterdar satın alır</span>'
+                  : `<input type="number" min="1" max="${x.adet}" value="1" id="magilAdet-${x.tur}" class="adetKutu" style="width:60px">
+        <button data-magil="${x.tur}">Satın al</button>`}
       </div>`).join('')
       + `<p class="bos">Beylik hazinesi: ${v.hazine} akçe · Alınan hayvan beylik merkezi havuzuna eklenir</p>`;
     document.querySelectorAll('[data-magil]').forEach(b => b.onclick = async () => {

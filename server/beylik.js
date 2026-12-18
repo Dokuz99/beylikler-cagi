@@ -210,7 +210,11 @@ async function merkezAgil(pool, playerId) {
       `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
     const onay = require('./onay');
-    const y = await onay.yetkili(c, p.beylik_id, playerId, 'merkezagil').catch(() => ({ yetkili: false }));
+    const y = await onay.yetkili(c, p.beylik_id, playerId, 'merkezagil').catch(() => ({ yetkili: false, gorev: null, beyMi: false }));
+    // Bey gorur (onay verir), defterdar alir
+    const { rows: [tp] } = await c.query(
+      `SELECT player_id FROM taht WHERE beylik_id=$1`, [p.beylik_id]).catch(() => ({ rows: [null] }));
+    const beyMi = !!(tp && Number(tp.player_id) === Number(playerId));
     const { rows: [b] } = await c.query(
       `SELECT id, ad, hazine FROM beyliks WHERE id=$1`, [p.beylik_id]);
 
@@ -228,7 +232,7 @@ async function merkezAgil(pool, playerId) {
     const havuzMap = {};
     for (const h of havuz) havuzMap[h.tur] = Number(h.adet);
     return {
-      yetkili: !!y.yetkili, gorev: y.gorev || null,
+      yetkili: !!(y.yetkili || beyMi), beyMi, gorev: y.gorev || null,
       beylik: b.ad, hazine: Number(b.hazine), fiyat,
       stok: rows.map(r => ({ tur: r.hayvan_turu, ad: HAYVAN_AD[r.hayvan_turu] || r.hayvan_turu,
                              adet: Number(r.adet), fiyat, havuz: havuzMap[r.hayvan_turu] || 0 }))
