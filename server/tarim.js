@@ -163,6 +163,12 @@ async function tarlaAl(pool, playerId) {
 async function ek(pool, playerId, tarlaId, urun) {
   if (!URUN[urun]) throw new Error('Yalnızca buğday ya da mısır ekilebilir');
   return tx(pool, async c => {
+    // Baslamis bir is varsa yenisi baslamaz: ayni anda iki is yapilamaz
+    const { rows: [mg] } = await c.query(
+      `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId]);
+    if (mg && mg.busy_until && new Date(mg.busy_until) > new Date())
+      throw new Error('Şu an meşgulsün: ' + (mg.busy_reason || 'bir iş yapıyorsun'));
+
     await yerKontrol(c, playerId);
     const a = await ayarlar(c);
     const { rows: [t] } = await c.query(
@@ -218,6 +224,12 @@ async function ek(pool, playerId, tarlaId, urun) {
 // Biçme/toplama: olgunlaşmış tarladan ürünü al
 async function topla(pool, playerId, tarlaId) {
   return tx(pool, async c => {
+    // Baslamis bir is varsa yenisi baslamaz: ayni anda iki is yapilamaz
+    const { rows: [mg] } = await c.query(
+      `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId]);
+    if (mg && mg.busy_until && new Date(mg.busy_until) > new Date())
+      throw new Error('Şu an meşgulsün: ' + (mg.busy_reason || 'bir iş yapıyorsun'));
+
     await yerKontrol(c, playerId);
     const { rows: [t] } = await c.query(
       `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [tarlaId, playerId]);

@@ -202,12 +202,6 @@ async function agilAl(pool, playerId, tur) {
   const yenilemeUcretAnahtar = kumesMi ? 'kumes_yenileme_ucret' : 'agil_yenileme_ucret';
 
   return tx(pool, async c => {
-    // Baslamis bir is varsa yenisi baslamaz
-    const { rows: [mg] } = await c.query(
-      `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId]);
-    if (mg && mg.busy_until && new Date(mg.busy_until) > new Date())
-      throw new Error('Şu an meşgulsün: ' + (mg.busy_reason || 'bir iş yapıyorsun'));
-
     await yerKontrol(c, playerId);
     const limit = sayi(duz(await ayar(c, limitAnahtar, 1)));
     const { rows: [p] } = await c.query(
