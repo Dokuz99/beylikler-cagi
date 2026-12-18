@@ -133,7 +133,10 @@ async function bekleyenler(pool, playerId) {
 
     const { rows } = await c.query(
       `SELECT o.id, o.islem, o.veri, o.durum, o.at, o.karar_notu,
-              pl.username AS isteyen_ad, o.isteyen
+              pl.username AS isteyen_ad, o.isteyen,
+              (SELECT gorev FROM offices of
+                WHERE of.beylik_id=o.beylik_id AND of.player_id=o.isteyen
+                  AND of.aktif=TRUE ORDER BY of.id DESC LIMIT 1) AS isteyen_gorev
          FROM beylik_onay o JOIN players pl ON pl.id = o.isteyen
         WHERE o.beylik_id=$1 AND o.durum='bekliyor'
         ORDER BY o.at DESC`, [p.beylik_id])
