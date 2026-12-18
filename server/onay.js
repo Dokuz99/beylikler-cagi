@@ -425,6 +425,26 @@ async function uygula(c, beylikId, islem, veri) {
     return { ozet: `${alan} = ${v} akçe (stok eklenmedi)` };
   }
 
+  if (islem === 'hayvanal') {
+    const tur = String(veri.tur || '');
+    const oyuncu = Number(veri.oyuncu || 0);
+    if (!tur || !oyuncu) throw new Error('Eksik hayvan bilgisi');
+    const { rows: [h] } = await c.query(
+      `SELECT adet FROM beylik_hayvan WHERE beylik_id=$1 AND tur=$2 FOR UPDATE`,
+      [beylikId, tur]);
+    if (!h || Number(h.adet) < 1)
+      throw new Error(`Beylik merkezinde ${tur} kalmadı`);
+    await c.query(
+      `UPDATE beylik_hayvan SET adet = adet - 1 WHERE beylik_id=$1 AND tur=$2`,
+      [beylikId, tur]);
+    const { rows: [a] } = await c.query(
+      `SELECT id FROM agillar WHERE player_id=$1 LIMIT 1`, [oyuncu]);
+    if (!a) throw new Error('Oyuncunun ağılı yok');
+    await c.query(`INSERT INTO hayvanlar (agil_id, tur) VALUES ($1,$2)`, [a.id, tur]);
+    await merkez.satisKaydet(c, beylikId, tur);
+    return { ozet: `1 ${tur} oyuncuya verildi` };
+  }
+
   if (islem === 'savas') {
     // Sancakbeyi savas acar, bitirir ya da asker toplama cagrisi yapar.
     // Savas yalnizca KENDI BEYLIGI DISINDAKI bir beylige acilir.
