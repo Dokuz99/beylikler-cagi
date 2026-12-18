@@ -244,17 +244,8 @@ async function topla(pool, playerId, tarlaId) {
       [tarlaId, bicBitis]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bicBitis, 'Hasat yapıyor']).catch(() => {});
-    // Cadira once bak, varsa artir; yoksa beylik_id ile ekle
-    const { rows: [mevcut] } = await c.query(
-      `SELECT id, adet FROM depo WHERE player_id=$1 AND item_id=$2`, [playerId, t.urun]);
-    if (mevcut) {
-      await c.query(`UPDATE depo SET adet = adet + $1 WHERE id=$2`, [miktar, mevcut.id]);
-    } else {
-      await c.query(
-        `INSERT INTO depo (player_id, beylik_id, item_id, adet)
-         VALUES ($1, (SELECT beylik_id FROM players WHERE id=$1), $2, $3)`,
-        [playerId, t.urun, miktar]);
-    }
+    // Hasat suresi dolunca urun otomatik.js tarafindan cadira yazilir.
+    // Burada yalnizca miktar hesaplanir; urun simdi verilmez.
     await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Hasat sürüyor',
       mesaj: `${t.urun} · biçme ${new Date(bicBitis).toLocaleString('tr-TR')}` });
     return { urun: t.urun, miktar, bicme_bitis: bicBitis };
