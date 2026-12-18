@@ -90,7 +90,12 @@ async function cadirKur(pool, playerId) {
 }
 
 // Envanterden depoya bırak
+// Is ilaniyla verilen araclar odunctur: cadira birakilamaz.
+const ODUNC_ARACLAR = ['kazma', 'balta', 'bicak', 'kova', 'olta', 'kayik'];
+
 async function eveBirak(pool, playerId, itemId, adet) {
+  if (ODUNC_ARACLAR.includes(String(itemId)))
+    throw new Error('Bu araç beylikten ödünç verilir; çadıra bırakılamaz.');
   adet = Number(adet);
   if (!Number.isInteger(adet) || adet < 1) throw new Error('Geçersiz adet');
   return tx(pool, async c => {

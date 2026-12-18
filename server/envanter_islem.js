@@ -61,7 +61,12 @@ async function liste(pool, playerId) {
 }
 
 // Sat: envanterden düşer, pazara konur. Fiyat 1-20 arasında olmalı.
+// Is ilaniyla verilen araclar odunctur: satilamaz, cadira tasinamaz.
+const ODUNC_ARACLAR = ['kazma', 'balta', 'bicak', 'kova', 'olta', 'kayik'];
+
 async function sat(pool, playerId, itemId, fiyat, adet) {
+  if (ODUNC_ARACLAR.includes(String(itemId)))
+    throw new Error('Bu araç beylikten ödünç verilir; satılamaz.');
   fiyat = Number(fiyat); adet = Number(adet);
   if (!Number.isInteger(fiyat) || fiyat < 1) throw new Error('Geçersiz fiyat');
   if (!Number.isInteger(adet) || adet < 1) throw new Error('Geçersiz adet');
