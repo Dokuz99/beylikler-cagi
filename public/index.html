@@ -102,6 +102,10 @@
   <section id="sayfaHarita" class="sayfa" hidden>
     <h2>Harita</h2>
     <div id="haritaCizim" class="harita"></div>
+    <div class="satir" style="margin:8px 0">
+      <button id="dogaAcBtn">Doğa — balık, odun</button>
+      <span class="bos">Tutma ve kesme işleri burada</span>
+    </div>
     <p class="bos" id="haritaBilgi"></p>
     <div id="seyahatKutu"></div>
     <p class="hata" id="hataSeyahat"></p>
@@ -127,10 +131,13 @@
         Kazanırsan soyulandan pay alırsın; kaybedersen hiçbir şey alamazsın.</p>
       <div id="yolHaydut"></div>
       <p class="hata" id="hataHaydut"></p>
-  
+    </div>
+  </section>
 
-  <div id="dogaBolum">
-    <h3>Doğa — <span id="dogaYer"></span></h2>
+  <section id="sayfaDoga" class="sayfa" hidden>
+    <h2>Doğa — <span id="dogaYerUst"></span></h2>
+    <div id="dogaBolum">
+      <h3>Doğa — <span id="dogaYer"></span></h3>
     <p class="bos" id="dogaBilgi"></p>
     <div class="satir" id="dogaDugmeler">
       <button id="balikBtn">Oltayla balık tut</button>
@@ -1913,7 +1920,16 @@ async function agilYukle() {
     } catch (e) { $('#hataAgil').textContent = e.message; }
   });
 
-  $$('[data-hayvan]').forEach(b => b.onclick = async () => {
+  const dogaBtn = document.getElementById('dogaAcBtn');
+if (dogaBtn) dogaBtn.onclick = () => {
+  document.querySelectorAll('.sayfa').forEach(x => x.hidden = true);
+  const sg = document.getElementById('sayfaDoga');
+  if (sg) sg.hidden = false;
+  dogaYukle();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+$$('[data-hayvan]').forEach(b => b.onclick = async () => {
     try {
       const out = await api('/agil/hayvan', { method: 'POST',
         body: JSON.stringify({ tur: b.dataset.hayvan }) });
