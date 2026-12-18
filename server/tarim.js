@@ -169,6 +169,10 @@ async function ek(pool, playerId, tarlaId, urun) {
     const { rows: [t] } = await c.query(
       `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [tarlaId, playerId]);
     if (!t) throw new Error('Tarla bulunamadı');
+    // Kendi tarlana is ilani verdiysen orada calisamazsin
+    if (t.kilitli)
+      throw new Error('Bu tarla için iş ilanı verdin; önce ilanı iptal et');
+
     if (t.asama !== 'bos' && t.asama !== 'toplandi')
       throw new Error('Bu tarla şu an ekime uygun değil');
 
@@ -222,6 +226,10 @@ async function topla(pool, playerId, tarlaId) {
     const { rows: [t] } = await c.query(
       `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [tarlaId, playerId]);
     if (!t) throw new Error('Tarla bulunamadı');
+    // Kendi tarlana is ilani verdiysen orada calisamazsin
+    if (t.kilitli)
+      throw new Error('Bu tarla için iş ilanı verdin; önce ilanı iptal et');
+
     if (t.asama !== 'ekili' && t.asama !== 'olgun')
       throw new Error('Toplanacak olgun ürün yok');
     const yonetici2 = await adminMi(c, playerId);
