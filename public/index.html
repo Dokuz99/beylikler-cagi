@@ -1612,18 +1612,23 @@ async function tarlaYukle() {
         const ekiliMi = t.asama === 'ekili' || t.asama === 'olgun';
         const buyumeDe = t.asama === 'ekili' && Number(t.kalanGun || 0) > 0;
         const olgunMu = t.asama === 'olgun' || (t.asama === 'ekili' && !buyumeDe);
-        const isSecenek = buyumeDe
-          ? '<option value="hasat" disabled>Hasat (büyüme aşamasında)</option>'
-          : (ekiliMi
-            ? '<option value="hasat">Hasat</option>'
-            : '<option value="ekim">Ekim</option><option value="hasat">Hasat</option>');
+        // Buyume sirasinda hicbir is yapilamaz ve ilan da acilamaz
+        if (buyuyor) {
+          return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
+            <td>${t.bilgi ? t.bilgi.simge + ' ' + t.bilgi.ad : '—'}</td>
+            <td>${asamaAd[t.asama] || t.asama}</td>
+            <td>${t.kalanGun} iş günü</td>
+            <td class="islemHucresi"><span class="bos">Büyüyor · bekliyor</span></td></tr>`;
+        }
+        const isSecenek = ekiliMi
+          ? '<option value="hasat">Hasat</option>'
+          : '<option value="ekim">Ekim</option><option value="hasat" disabled>Hasat (önce ekilmeli)</option>';
         const ilanKutu = `<select id="ilantis-${t.id}" class="adetKutu">
             ${isSecenek}
           </select>
           <input type="number" min="1" max="${v.isciUcretUst || 50}"
             value="30" id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
-          <button data-tilan="${t.id}"${buyumeDe ? ' disabled' : ''}
-            title="${buyumeDe ? `Tarla büyüme aşamasında; ${t.kalanGun} iş günü sonra hasat ilanı açılabilir` : ''}">İşçi ilanı aç</button>`;
+          <button data-tilan="${t.id}">İşçi ilanı aç</button>`;
         return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
           <td>${t.bilgi ? t.bilgi.simge + ' ' + t.bilgi.ad : '—'}</td>
           <td>${asamaAd[t.asama] || t.asama}${buyumeDe ? ' <span class="bos">(büyüyor)</span>' : ''}</td>
