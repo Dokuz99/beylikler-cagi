@@ -31,6 +31,12 @@ async function yerindeMi(c, playerId) {
   return Number(p.beylik_id) === Number(p.yer_id);
 }
 async function yerKontrol(c, playerId) {
+  // Baslamis bir is varsa yenisi baslamaz: ayni anda iki is yapilamaz
+  const { rows: [mg] } = await c.query(
+    `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId])
+    .catch(() => ({ rows: [null] }));
+  if (mg && mg.busy_until && new Date(mg.busy_until) > new Date())
+    throw new Error(`Şu an meşgulsün: ${mg.busy_reason || 'bir iş yapıyorsun'}`);
   // Yonetici her yerden calisir: konum ve zindan kontrolu uygulanmaz
   const { rows: [yn] } = await c.query(
     `SELECT admin FROM players WHERE id=$1`, [playerId])
@@ -183,6 +189,16 @@ async function ek(pool, playerId, tarlaId, urun) {
               hasat_beklenen=NULL WHERE id=$1`, [tarlaId, urun, olgun]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, ekimBitis, `${URUN[urun].ad} ekiyor`]).catch(() => {});
+    if (!yonetici)
+      await c.query(
+        `INSERT INTO calismalar (player_id, tip, urun_id, bitis)
+         VALUES ($1, 'tarla_ek', $2, $3)`, [playerId, tarlaId, ekimBitis]);
+    // Is kaydi: sure dolunca otomatik.js tarlayi 'ekili' yapar
+    if (!yonetici)
+      await c.query(
+        `INSERT INTO calismalar (player_id, tip, urun_id, bitis)
+         VALUES ($1, 'tarla_ek', $2, $3)`,
+        [playerId, tarlaId, ekimBitis]);
     await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Tarla ekiliyor',
       mesaj: `${URUN[urun].ad} · ekim ${new Date(ekimBitis).toLocaleString('tr-TR')} ·
         olgunlaşma ${new Date(olgun).toLocaleString('tr-TR')}` });
@@ -218,6 +234,16 @@ async function topla(pool, playerId, tarlaId) {
       [tarlaId, bicBitis]);
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, bicBitis, 'Hasat yapıyor']).catch(() => {});
+    if (!yonetici2)
+      await c.query(
+        `INSERT INTO calismalar (player_id, tip, urun_id, bitis)
+         VALUES ($1, 'tarla_bic', $2, $3)`, [playerId, tarlaId, bicBitis]);
+    // Is kaydi: sure dolunca otomatik.js urunu envantere dusurur
+    if (!yonetici2)
+      await c.query(
+        `INSERT INTO calismalar (player_id, tip, urun_id, bitis)
+         VALUES ($1, 'tarla_bic', $2, $3)`,
+        [playerId, tarlaId, bicBitis]);
     await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Hasat başladı',
       mesaj: `${t.urun} · biçme ${new Date(bicBitis).toLocaleString('tr-TR')}` });
     return { urun: t.urun, miktar, bicme_bitis: bicBitis };
