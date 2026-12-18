@@ -92,33 +92,42 @@ async function temizle(pool, playerId, key, yontem = 'sil') {
 const BASLANGIC_URUNLER = ['bugday', 'misir', 'olta', 'kazma', 'balta', 'bicak', 'et', 'ekmek'];
 
 async function sifirla(pool) {
-  return tx(pool, async c => {
-    const tablolar = ['han_sohbet', 'yol_sohbet', 'beylik_onay_mesaj', 'beylik_onay',
-      'davalar', 'hukuk', 'bildirimler', 'han', 'haydutluk', 'sayginlik_log',
-      'admin_log', 'pazar', 'calismalar', 'hayvanlar', 'agillar', 'tarlalar',
-      'inventory', 'depo'];
-    const silinen = {};
-    for (const t of tablolar) {
-      try { const r = await c.query(`DELETE FROM ${t}`); silinen[t] = r.rowCount; }
-      catch (e) { silinen[t] = 0; }
-    }
+  // Her tablo kendi baglantisinda silinir: biri yabanci anahtara takilsa
+  // bile digerlerini durdurmaz.
+  const tablolar = ['han_sohbet', 'yol_sohbet', 'beylik_onay_mesaj', 'beylik_onay',
+    'davalar', 'hukuk', 'bildirimler', 'han', 'haydutluk', 'sayginlik_log',
+    'admin_log', 'pazar', 'calismalar', 'hayvanlar', 'agillar', 'tarlalar',
+    'inventory', 'depo', 'beylik_hayvan'];
+  const silinen = {}, hatalar = {};
+  for (const t of tablolar) {
+    const c = await pool.connect();
+    try {
+      const r = await c.query(`DELETE FROM ${t}`);
+      silinen[t] = r.rowCount;
+    } catch (e) { silinen[t] = 0; hatalar[t] = e.message; }
+    finally { c.release(); }
+  }
 
-    // Beylik deposu: her beylige sekiz urunden 50'ser adet
-    const { rows: beylikler } = await c.query('SELECT id FROM beyliks');
-    for (const b of beylikler) {
-      for (const u of BASLANGIC_URUNLER) {
-        await c.query(
+  // Beylik deposu: her beylige sekiz urunden 50'ser adet, hazinesine 200 akce
+  const urunler = ['bugday', 'misir', 'olta', 'kazma', 'balta', 'bicak', 'et', 'ekmek'];
+  const c2 = await pool.connect();
+  let beylikSayi = 0;
+  try {
+    const { rows: bl } = await c2.query('SELECT id FROM beyliks');
+    beylikSayi = bl.length;
+    for (const b of bl) {
+      for (const u of urunler) {
+        await c2.query(
           `INSERT INTO beylik_envanter (beylik_id, item_id, qty) VALUES ($1,$2,50)
            ON CONFLICT (beylik_id, item_id) DO UPDATE SET qty = 50`,
-          [b.id, u]).catch(async () => {
-            await c.query(`INSERT INTO beylik_envanter (beylik_id, item_id, qty)
-              VALUES ($1,$2,50)`, [b.id, u]).catch(() => {});
-          });
+          [b.id, u]).catch(e => { hatalar['envanter:' + u] = e.message; });
       }
-      await c.query('UPDATE beyliks SET hazine = 200 WHERE id=$1', [b.id]);
+      await c2.query('UPDATE beyliks SET hazine = 200 WHERE id=$1', [b.id]).catch(() => {});
     }
-    return { silinen, beylik: beylikler.length };
-  });
+    // Agillar bos kaldiysa oyuncular yine kurabilsin diye kisit yok
+  } finally { c2.release(); }
+
+  return { beylik: beylikSayi, silinen, hatalar };
 }
 
 module.exports = { TURLER, durum, temizle, sifirla };
