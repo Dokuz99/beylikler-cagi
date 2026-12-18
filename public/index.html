@@ -234,11 +234,7 @@
     <div id="merkezAgil" hidden>
       <h3>Merkez Ağılı <span class="bos">(yalnızca Bey ve Defterdar görür)</span></h3>
       <p class="bos">Her gün sonunda her hayvandan +2 eklenir.</p>
-      <button id="merkezAgilAc">Stokları gör / hayvan al</button>
-      <div id="merkezAgilPencere" hidden>
-        <div id="merkezAgilStok"></div>
-        <button id="merkezAgilKapat">Kapat</button>
-      </div>
+      <div id="merkezAgilStok"></div>
       <p class="bos">Alınan hayvan beylik merkezi havuzuna eklenir; ücret beylik hazinesinden düşer.</p>
     </div>
     <p class="hata" id="hataMerkez"></p>
@@ -246,6 +242,11 @@
 
   <section id="sayfaDivan" class="sayfa" hidden>
     <h2>Divan Merkezi — <span id="divanAd"></span></h2>
+    <button id="divanAgilAc">🐄 Merkez Ağılı — hayvan al</button>
+    <div id="divanAgilPencere" hidden>
+      <div id="divanAgilStok"></div>
+      <button id="divanAgilKapat">Kapat</button>
+    </div>
     <p class="bos" id="divanKimlik"></p>
 
     <div id="gorevPanel" hidden>
@@ -1900,6 +1901,41 @@ async function agilYukle() {
 // --- BEYLİK MERKEZİ ---------------------------------------------------------
 // Merkez agili: yalnizca Bey ve Defterdar gorur
 const MERKEZ_HAYVAN = { tavuk: '🐔 Tavuk', koyun: '🐑 Koyun', inek: '🐄 İnek', dana: '🐂 Dana' };
+// Defterdar icin: merkez agili acilir pencere
+async function divanAgilYukle() {
+  const ac = $('#divanAgilAc'), pencere = $('#divanAgilPencere'), stok = $('#divanAgilStok');
+  if (!ac) return;
+  const kapat = $('#divanAgilKapat');
+  ac.onclick = () => { pencere.hidden = false; };
+  if (kapat) kapat.onclick = () => { pencere.hidden = true; };
+  try {
+    const v = await api('/beylik2/merkezagil');
+    if (!v.yetkili || v.beyMi) { ac.hidden = true; return; }
+    ac.hidden = false;
+    stok.innerHTML = v.stok.map(x => `
+      <div class="satir">
+        <span>${MERKEZ_HAYVAN[x.tur] || x.tur}</span>
+        <strong>${x.adet} adet</strong>
+        <span class="bos">· alış ${x.fiyat} akçe</span>
+        <span class="bos">· satış ${x.satisFiyat} akçe</span>
+        <span class="bos">· merkezde ${x.havuz} adet</span>
+        <input type="number" min="1" max="${x.adet}" value="1" id="dagilAdet-${x.tur}" class="adetKutu" style="width:60px">
+        <button data-dagil="${x.tur}">Satın al</button>
+      </div>`).join('')
+      + `<p class="bos">Beylik hazinesi: ${v.hazine} akçe</p>`;
+    document.querySelectorAll('[data-dagil]').forEach(b => b.onclick = async () => {
+      const tur = b.dataset.dagil;
+      const adet = Number($(`#dagilAdet-${tur}`).value) || 1;
+      try {
+        const out = await api('/beylik2/merkezagil/al', { method: 'POST',
+          body: JSON.stringify({ tur, adet }) });
+        alert(`${out.adet} ${out.tur} alındı. Hazineden ${out.toplam} akçe düştü.`);
+        await divanAgilYukle();
+      } catch (e) { $('#hataDivan').textContent = e.message; }
+    });
+  } catch (e) { ac.hidden = true; }
+}
+
 async function merkezAgilYukle() {
   const kutu = $('#merkezAgil');
   if (!kutu) return;
@@ -2053,6 +2089,7 @@ async function merkezYukle() {
 
   // Divan içeriği: yetkiliye açık, yetkisize uyarı
   divanGorunumKur(v);
+  await divanAgilYukle().catch(() => {});
 
   // Yönetim bölümü: bey yalnızca onay/red verir.
   // Fiyat, kapasite, vergi ve durum değişiklikleri divan önerisidir.
