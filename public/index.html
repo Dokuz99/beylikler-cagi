@@ -2139,21 +2139,22 @@ async function merkezYukle() {
 
   // Bey değil: yönetim verisi yüklenmez; #tahtaDugme gibi öğeler yok.
   if (!beyMi) return;
-  $('#merkezFiyat').innerHTML = '<p class="bos">Fiyatlar divanın (defterdar) önerisiyle '
-    + 'değişir. Öneriler aşağıdaki onay listesine düşer; bey burada yalnızca onaylar ya da reddeder.</p>';
+  const mf = $('#merkezFiyat');
+  if (mf) mf.innerHTML = '<p class="bos">Fiyatlar divanın (defterdar) önerisiyle '
+    + 'değişir; öneriler onay listesine düşer.</p>';
 
   // Beylik envanteri ve satış
-  $('#merkezSatUrun').innerHTML = v.beylikEnvanter.length
+  if ($('#merkezSatUrun')) $('#merkezSatUrun').innerHTML = v.beylikEnvanter.length
     ? v.beylikEnvanter.map(a => `<option value="${a.item_id}">${a.ad} (${a.qty})</option>`).join('')
     : '<option value="">envanter boş</option>';
-  $('#merkezEnvanter').innerHTML = v.beylikEnvanter.length
+  if ($('#merkezEnvanter')) $('#merkezEnvanter').innerHTML = v.beylikEnvanter.length
     ? '<table><tr><th>Ürün</th><th>Adet</th></tr>' +
       v.beylikEnvanter.map(a => `<tr><td>${a.ad}</td><td>${a.qty}</td></tr>`).join('') + '</table>'
     : '<p class="bos">Beylik deposu boş.</p>';
 
   // Beylik adına ilan aç: yalnızca beyliğin sahip olduğu madenler
   const maden = v.madenler || [];
-  $('#merkezIlanUrun').innerHTML = maden.length
+  if ($('#merkezIlanUrun')) $('#merkezIlanUrun').innerHTML = maden.length
     ? maden.map(m => `<option value="${m.kod}">${m.simge} ${m.ad}</option>`).join('')
     : '<option value="">beyliğin madeni yok</option>';
   $('#merkezIlan').querySelector('button').disabled = !maden.length;
