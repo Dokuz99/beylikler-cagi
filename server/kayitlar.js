@@ -108,16 +108,14 @@ async function sifirla(pool) {
     finally { c.release(); }
   }
 
-  // DEPO: once stok sifirlanir, sonra cadir kayitlari silinir
+  // DEPO: satirlar silinmez (oyuncuya bagli). Stok sifirlanir.
   {
     const c0 = await pool.connect();
     try {
-      await c0.query('UPDATE depo SET adet = 0').catch(e => { hatalar.depo = e.message; });
-      const r = await c0.query('DELETE FROM depo').catch(e => {
-        hatalar.depoSil = e.message; return null;
-      });
-      silinen.depo = r ? r.rowCount : 0;
-    } finally { c0.release(); }
+      const r = await c0.query('UPDATE depo SET adet = 0');
+      silinen.depo = r.rowCount;
+    } catch (e) { hatalar.depo = e.message; }
+    finally { c0.release(); }
   }
 
   // Beylik deposu: her beylige sekiz urunden 50'ser adet, hazinesine 200 akce
