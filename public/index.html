@@ -2394,9 +2394,8 @@ function divanGorunumKur(v) {
   // Kadi Makami: herkese acik. Uyari gostermez, dogrudan acar.
   const kadiKapi = $('#kadiKapisi');
   if (kadiKapi) {
-    // Kadi Makami'ni yalnizca Kadi ve Bey gorur
-    const kadiMi = v && (v.gorev === 'kadi' || v.gorev === 'bey');
-    kadiKapi.hidden = !kadiMi;
+    // Kadi Makami herkese acik: dava ve cezalar gorunur
+    kadiKapi.hidden = false;
     kadiKapi.onclick = () => kadiSayfaAc();
   }
 
