@@ -469,12 +469,16 @@ async function tarlaAsamalari(pool) {
           const mn = sayi(duz(await ayar(c, 'verim_min', 6)));
           const mx = sayi(duz(await ayar(c, 'verim_max', 10)));
           const n2 = Math.max(1, Math.round((mn + Math.random() * (mx - mn)) * olcek));
-          await c.query(
-            `INSERT INTO depo (player_id, item_id, adet) VALUES ($1,$2,$3)
-             ON CONFLICT (player_id, item_id) DO UPDATE SET adet = depo.adet + $3`,
-            [t.player_id, t.urun, n2]).catch(async () => {
-              await inv.ekle(c, t.player_id, t.urun, n2);
-            });
+          const { rows: [mevcut] } = await c.query(
+            `SELECT id, adet FROM depo WHERE player_id=$1 AND item_id=$2`,
+            [t.player_id, t.urun]);
+          if (mevcut) {
+            await c.query(`UPDATE depo SET adet = adet + $1 WHERE id=$2`, [n2, mevcut.id]);
+          } else {
+            await c.query(
+              `INSERT INTO depo (player_id, item_id, adet) VALUES ($1,$2,$3)`,
+              [t.player_id, t.urun, n2]);
+          }
           await c.query(`UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now() WHERE id=$1`, [t.id]);
           await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [t.player_id]);
           await bildirim.ekle(c, { playerId: t.player_id, tur: 'islem',
@@ -485,6 +489,7 @@ async function tarlaAsamalari(pool) {
       } catch (e) {
         await c.query('ROLLBACK').catch(() => {});
         console.error('Tarla asama hatasi (' + t.id + '):', e.message);
+        console.error('Tam hata:', e.stack ? e.stack.split('\n').slice(0,3).join(' | ') : '');
       }
     }
     return { islenen: rapor.length, rapor };
