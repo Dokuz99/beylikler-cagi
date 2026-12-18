@@ -1580,13 +1580,15 @@ if (merkezSatForm) merkezSatForm.onsubmit = async (e) => {
 // --- TARLA ------------------------------------------------------------------
 async function tarlaYukle() {
   const v = await api('/tarim');
-  const asamaAd = { bos: 'Boş', ekili: 'Ekilmiş', olgun: 'Olgun', toplandi: 'Biçildi' };
+  const asamaAd = { bos: 'Boş', ekiliyor: 'Ekiliyor', ekili: 'Büyüyor',
+                    biciliyor: 'Biçiliyor', toplandi: 'Biçildi' };
 
   $('#tarlaDurum').innerHTML = `<div class="kartlar">
       <div class="kart"><span class="etiket">Tarlam</span><strong>${v.adet} / ${v.limit}</strong></div>
       <div class="kart"><span class="etiket">Tarla fiyatı</span><strong>${v.fiyat} akçe</strong></div>
-      <div class="kart"><span class="etiket">Buğday</span><strong>${v.sureler.ekme + v.sureler.bugday + v.sureler.bicme} gün</strong></div>
-      <div class="kart"><span class="etiket">Mısır</span><strong>${v.sureler.ekme + v.sureler.misir + v.sureler.bicme} gün</strong></div>
+      <div class="kart"><span class="etiket">Ekme · buğday</span><strong>${v.sureler.ekme} dk</strong></div>
+      <div class="kart"><span class="etiket">Olgunlaşma · mısır</span><strong>${v.sureler.misir} dk</strong></div>
+      <div class="kart"><span class="etiket">Biçme</span><strong>${v.sureler.bicme} dk</strong></div>
     </div>
     ${v.adet < v.limit
       ? '<button id="tarlaAl">Tarla al (beylikten)</button>'
@@ -1594,38 +1596,50 @@ async function tarlaYukle() {
 
     ${v.tarlalar.length ? '<h3>Tarlalarım</h3><table><tr><th>Tarla</th><th>Ürün</th><th>Aşama</th><th>Kalan</th><th>İşlem</th></tr>' +
       v.tarlalar.map(t => {
-        const bitti = t.kalanGun === 0;
-        let islem = '';
-        if (t.asama === 'bos' || t.asama === 'toplandi') {
+        const asama = t.asama;
+        const kalan = Number(t.kalanDk || 0);
+        // Islem sutunu: asama ne ise yalnizca o yapilir
+        let islem = '<span class="bos">—</span>';
+        if (asama === 'ekiliyor') {
+          islem = '<span class="bos">Ekiliyor · bekliyor</span>';
+        } else if (asama === 'biciliyor') {
+          islem = '<span class="bos">Biçiliyor · bekliyor</span>';
+        } else if (asama === 'ekili') {
+          islem = '<span class="bos">Büyüyor · bekliyor</span>';
+        } else if (asama === 'bos' || asama === 'toplandi') {
           islem = `<select id="ek-${t.id}" class="adetKutu">
               <option value="bugday">Buğday</option>
               <option value="misir">Mısır</option></select>
             <button data-ek="${t.id}">Ek</button>`;
-        } else if (bitti) {
-          islem = `<button data-bic="${t.id}">Biç / Topla</button>`;
-        } else {
-          islem = '<span class="bos">Bekliyor</span>';
+        } else if (asama === 'olgun') {
+          islem = `<button data-bic="${t.id}">Biç</button>`;
         }
-        // İşçi ilanı: ekim ve hasat için ayrı ayrı, en fazla 50 akçe
-        // İşlem kutusunda ne seçilirse o iş yapılır: ekim ya da hasat
-        // HASAT: ürün 6 günü doldurmadan hasat ilanı açılamaz.
-        const ekiliMi = t.asama === 'ekili' || t.asama === 'olgun';
-        const buyumeDe = t.asama === 'ekili' && Number(t.kalanGun || 0) > 0;
-        const olgunMu = t.asama === 'olgun' || (t.asama === 'ekili' && !buyumeDe);
-        const isSecenek = ekiliMi
-          ? '<option value="hasat">Hasat</option>'
-          : '<option value="ekim">Ekim</option><option value="hasat" disabled>Hasat (önce ekilmeli)</option>';
-        const ilanKutu = `<select id="ilantis-${t.id}" class="adetKutu">
-            ${isSecenek}
-          </select>
-          <input type="number" min="1" max="${v.isciUcretUst || 50}"
-            value="30" id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
-          <button data-tilan="${t.id}">İşçi ilanı aç</button>`;
+
+        // Isci ilani: yalnizca bekleyen olmayan tarlada acilir
+        let ilan = '';
+        if (asama === 'bos' || asama === 'toplandi') {
+          ilan = `<select id="ilantis-${t.id}" class="adetKutu">
+              <option value="ekim">Ekim</option>
+              <option value="hasat" disabled>Hasat (önce ekilmeli)</option></select>
+            <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
+              id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
+            <button data-tilan="${t.id}">İşçi ilanı aç</button>`;
+        } else if (asama === 'olgun') {
+          ilan = `<select id="ilantis-${t.id}" class="adetKutu">
+              <option value="hasat">Hasat</option></select>
+            <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
+              id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
+            <button data-tilan="${t.id}">İşçi ilanı aç</button>`;
+        } else {
+          ilan = `<span class="bos">İşçi ilanı: bekleme bitince</span>`;
+        }
+
+        const sure = kalan > 0 ? `${kalan} dk` : '—';
         return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
           <td>${t.bilgi ? t.bilgi.simge + ' ' + t.bilgi.ad : '—'}</td>
-          <td>${asamaAd[t.asama] || t.asama}${buyumeDe ? ' <span class="bos">(büyüyor)</span>' : ''}</td>
-          <td>${t.kalanGun} iş günü</td>
-          <td class="islemHucresi">${islem}${ilanKutu}</td></tr>`;
+          <td>${asamaAd[asama] || asama}</td>
+          <td>${sure}</td>
+          <td class="islemHucresi">${islem}${ilan}</td></tr>`;
       }).join('') + '</table>' : '<p class="bos">Henüz tarlan yok.</p>'}`;
 
   const alBtn = $('#tarlaAl');
@@ -1643,7 +1657,7 @@ async function tarlaYukle() {
     try {
       const out = await api('/tarim/ek', { method: 'POST',
         body: JSON.stringify({ tarlaId: id, urun }) });
-      alert(`Ekim yapıldı. Olgunlaşma: ${new Date(out.olgun_beklenen).toLocaleString('tr-TR')}`);
+      alert(`Ekime başlandı. Bitiş: ${new Date(out.ekim_bitis).toLocaleString('tr-TR')}`);
       await tarlaYukle(); await karakterYukle();
     } catch (e) { $('#hataTarla').textContent = e.message; }
   });
@@ -1652,23 +1666,23 @@ async function tarlaYukle() {
     try {
       const out = await api('/tarim/topla', { method: 'POST',
         body: JSON.stringify({ tarlaId: Number(b.dataset.bic) }) });
-      alert(`${out.miktar} adet ${out.urun} envanterine eklendi.`);
+      alert(`Biçme başladı. Bitiş: ${new Date(out.bicme_bitis).toLocaleString('tr-TR')}`);
       await tarlaYukle(); await karakterYukle();
     } catch (e) { $('#hataTarla').textContent = e.message; }
   });
 
-  // Tarla için işçi ilanı aç: ekim ya da hasat (en fazla 50 akçe)
+  // Tarla icin isci ilani: ekim ya da hasat
   $$('[data-tilan]').forEach(b => b.onclick = async () => {
     const tarlaId = Number(b.dataset.tilan);
     const ucret = Number($(`#ilanucret-${tarlaId}`).value);
-    const isTuru = $(`#ilantis-${tarlaId}`) ? $(`#ilantis-${tarlaId}`).value : 'ekim';
-    // Ürün, tarlada ekili olandan (ya da ekilecekse buğdaydan) alınır
+    const kutu = $(`#ilantis-${tarlaId}`);
+    const isTuru = kutu ? kutu.value : 'ekim';
     const t = (v.tarlalar || []).find(x => x.id === tarlaId);
     const hedefUrun = (t && t.urun) ? t.urun : 'bugday';
     try {
       const out = await api('/isci/ilan', { method: 'POST',
         body: JSON.stringify({ tip: 'tarla', tarlaId, ucret, isTuru, hedefUrun }) });
-      alert(`İlan açıldı: tarla #${tarlaId}, ${isTuru} işi, ücret ${out.ucret} akçe. Tarla kilitlendi.`);
+      alert(`İlan açıldı: tarla #${tarlaId}, ${isTuru} işi, ücret ${out.ucret} akçe.`);
       await tarlaYukle();
     } catch (e) { $('#hataTarla').textContent = e.message; }
   });

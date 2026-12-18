@@ -31,12 +31,6 @@ async function yerindeMi(c, playerId) {
   return Number(p.beylik_id) === Number(p.yer_id);
 }
 async function yerKontrol(c, playerId) {
-  // Baslamis bir is varsa yenisi baslamaz: ayni anda iki is yapilamaz
-  const { rows: [mg] } = await c.query(
-    `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId])
-    .catch(() => ({ rows: [null] }));
-  if (mg && mg.busy_until && new Date(mg.busy_until) > new Date())
-    throw new Error(`Şu an meşgulsün: ${mg.busy_reason || 'bir iş yapıyorsun'}`);
   // Yonetici her yerden calisir: konum ve zindan kontrolu uygulanmaz
   const { rows: [yn] } = await c.query(
     `SELECT admin FROM players WHERE id=$1`, [playerId])
@@ -62,9 +56,10 @@ const URUN = {
 async function ayarlar(c) {
   return {
     limit: sayi(duz(await ayar(c, 'tarla_limit', 2))),
-    ekme: sayi(duz(await ayar(c, 'ekme_gun', 1))),
-    bicme: sayi(duz(await ayar(c, 'bicme_gun', 1))),
-    saat: sayi(duz(await ayar(c, 'is_gunu_saat', 6)))
+    ekme: await sureler.dk(c, 'ekme_dk', 60),
+    bicme: await sureler.dk(c, 'bicme_dk', 60),
+    bugday: await sureler.dk(c, 'bugday_olgun_dk', 360),
+    misir: await sureler.dk(c, 'misir_olgun_dk', 300)
   };
 }
 
@@ -84,14 +79,25 @@ async function durum(pool, playerId) {
 
     const liste = tarlalar.map(t => {
       const simdi = new Date();
-      let kalanGun = 0, asama = t.asama;
-      const hedef = asama === 'ekili' ? t.olgun_beklenen
-                  : asama === 'olgun' ? t.hasat_beklenen : null;
-      if (hedef) kalanGun = Math.max(0, Math.ceil((new Date(hedef) - simdi) / (60 * 1000)));
+      const asama = t.asama;
+      // Kalan sure dakika cinsinden: her asamanin kendi bitis alani var
+      // Ekiliyor: olgun_beklenen = ekimBitis + olgunDk, yani ekimBitis
+      // ekim suresi kadar geride kalir
+      const ekmeDkD = Number(t.ekme_dk || 0);
+      const hedef = asama === 'ekiliyor' && t.olgun_beklenen
+                      ? new Date(new Date(t.olgun_beklenen).getTime() - ekmeDkD * 60000)
+                  : asama === 'ekili' ? t.olgun_beklenen
+                  : asama === 'ekili'    ? t.olgun_beklenen   // olgunlasma
+                  : asama === 'biciliyor'? t.hasat_beklenen   // bicme bitisi
+                  : null;
+      const kalanDk = hedef
+        ? Math.max(0, Math.ceil((new Date(hedef) - simdi) / 60000)) : 0;
+      // Olgun mu? ekili ve sure dolduysa hasat edilebilir
+      const olgunMu = asama === 'ekili' && kalanDk === 0;
       return {
         id: t.id, urun: t.urun, asama, verim: Number(t.verim),
         ekim: t.ekim, olgun_beklenen: t.olgun_beklenen, hasat_beklenen: t.hasat_beklenen,
-        kalanGun,
+        kalanDk, olgunMu,
         bilgi: URUN[t.urun] || null
       };
     });
@@ -182,6 +188,7 @@ async function ek(pool, playerId, tarlaId, urun) {
                                      urun === 'misir' ? 300 : 360);
     // Ekme suresi ayri bir asama: once 'ekiliyor', sure dolunca 'ekili' olur
     // ve olgunlasma sayaci O ZAMAN baslar. Iki sure ust uste binmez.
+    // Ekim suresi hasat_beklenen'de tutulur; olgunlasma bitisi olgun_beklenen'de
     const ekimBitis = yonetici ? new Date(Date.now() + 1000) : dkEkle(ekmeDk);
     const olgun = yonetici ? new Date(Date.now() + 1000) : dkEkle(ekmeDk + olgunDk);
     await c.query(
