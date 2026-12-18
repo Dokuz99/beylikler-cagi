@@ -2744,9 +2744,13 @@ function gorevPanelKur(v) {
 
   panel.hidden = false;
   $('#gorevAd').textContent = v.gorevAd || v.gorev;
-  $('#gorevAciklama').textContent = yetkiler.length
-    ? 'Yetkili olduğun işlemler aşağıda. Yaptığın her işlem beyin onayına düşer.'
-    : 'Bu görevin doğrudan işlem yetkisi yok.';
+  // Bey islem onerisi gondermez: yalnizca onaylar ve gorev verir
+  const beyGorev = v.gorev === 'bey';
+  $('#gorevAciklama').textContent = beyGorev
+    ? 'Sen beysin: divanın önerilerini onaylarsın, divan görevlerini sen verirsin.'
+    : (yetkiler.length
+      ? 'Yetkili olduğun işlemler aşağıda. Yaptığın her işlem beyin onayına düşer.'
+      : 'Bu görevin doğrudan işlem yetkisi yok.');
 
   const alanlar = {
     vergi: () => '<b>Vergi oranı:</b> <input id="gv-oran" type="number" min="0" max="100" value="10" style="width:70px"> %',
@@ -2787,7 +2791,7 @@ function gorevPanelKur(v) {
       + ' <input id="gv-sfiyat" type="number" min="1" value="10" style="width:70px" placeholder="Fiyat"> akçe'
   };
 
-  $('#gorevIslemler').innerHTML = yetkiler.length
+  $('#gorevIslemler').innerHTML = (yetkiler.length && !beyGorev)
     ? yetkiler.map(islem => `<div class="satir" data-islem="${islem}">
         <b>${islemAd[islem] || islem}</b>
         ${(alanlar[islem] || (() => ''))()}
