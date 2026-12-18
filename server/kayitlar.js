@@ -97,7 +97,7 @@ async function sifirla(pool) {
   const tablolar = ['han_sohbet', 'yol_sohbet', 'beylik_onay_mesaj', 'beylik_onay',
     'davalar', 'hukuk', 'bildirimler', 'han', 'haydutluk', 'sayginlik_log',
     'admin_log', 'pazar', 'calismalar', 'hayvanlar', 'agillar', 'tarlalar',
-    'inventory', 'depo', 'beylik_hayvan'];
+    'inventory', 'beylik_hayvan', 'beylik_envanter'];
   const silinen = {}, hatalar = {};
   for (const t of tablolar) {
     const c = await pool.connect();
@@ -106,6 +106,18 @@ async function sifirla(pool) {
       silinen[t] = r.rowCount;
     } catch (e) { silinen[t] = 0; hatalar[t] = e.message; }
     finally { c.release(); }
+  }
+
+  // DEPO: once stok sifirlanir, sonra cadir kayitlari silinir
+  {
+    const c0 = await pool.connect();
+    try {
+      await c0.query('UPDATE depo SET adet = 0').catch(e => { hatalar.depo = e.message; });
+      const r = await c0.query('DELETE FROM depo').catch(e => {
+        hatalar.depoSil = e.message; return null;
+      });
+      silinen.depo = r ? r.rowCount : 0;
+    } finally { c0.release(); }
   }
 
   // Beylik deposu: her beylige sekiz urunden 50'ser adet, hazinesine 200 akce
