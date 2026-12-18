@@ -2388,7 +2388,12 @@ function divanGorunumKur(v) {
 
   // Kadi Makami: herkese acik. Uyari gostermez, dogrudan acar.
   const kadiKapi = $('#kadiKapisi');
-  if (kadiKapi) kadiKapi.onclick = () => kadiSayfaAc();
+  if (kadiKapi) {
+    // Kadi Makami'ni yalnizca Kadi ve Bey gorur
+    const kadiMi = v && (v.gorev === 'kadi' || v.gorev === 'bey');
+    kadiKapi.hidden = !kadiMi;
+    kadiKapi.onclick = () => kadiSayfaAc();
+  }
 
   if (!kapi) return;
 
@@ -2784,7 +2789,11 @@ function gorevPanelKur(v) {
   panel.hidden = false;
   $('#gorevAd').textContent = v.gorevAd || v.gorev;
   // Bey islem onerisi gondermez: yalnizca onaylar ve gorev verir
+  // Kartlar: yalnizca Bey ve Defterdar
   const beyGorev = v.gorev === 'bey';
+  const kartGorunur = beyGorev || v.gorev === 'defterdar';
+  const ozetKutu = $('#beyOzet');
+  if (ozetKutu) ozetKutu.hidden = !kartGorunur;
   $('#gorevAciklama').textContent = beyGorev
     ? 'Sen beysin: divanın önerilerini onaylarsın, divan görevlerini sen verirsin.'
     : (yetkiler.length
