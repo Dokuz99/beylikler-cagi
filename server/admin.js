@@ -493,7 +493,7 @@ async function beylikDuzenle(pool, playerId, beylikId, alanlar) {
   alanlar = alanlar || {};
   return tx(pool, async c => {
     await kontrol(c, playerId);
-    const izinli = ['hazine', 'sayginlik', 'vergi_oran', 'kutluk', 'hastalik', 'savas'];
+    const izinli = ['hazine', 'sayginlik', 'vergi_oran', 'sur', 'kutluk', 'hastalik', 'savas'];
     const setler = [], degerler = [];
     for (const [k, v] of Object.entries(alanlar)) {
       if (!izinli.includes(k)) continue;
