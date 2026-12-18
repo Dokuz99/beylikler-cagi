@@ -2236,7 +2236,7 @@ async function beyPanelKur(v) {
       <div class="gvKart">
         <div class="gvSatir"><b>${o.islemAd || o.islem}</b>
           <span class="bos">${o.isteyenAd || o.isteyen || ''}</span></div>
-        <div class="gvSatir"><span class="bos">${onayOzet(o)}</span></div>
+        <div class="gvSatir">${onayOzet(o)}</div>
         <div class="gvSatir">
           <input id="beyNot-${o.id}" placeholder="Karar notu (sebep)" style="width:200px">
           <button data-beyonay="${o.id}">Onayla</button>
@@ -2244,20 +2244,23 @@ async function beyPanelKur(v) {
         </div>
       </div>`).join('');
     if (bos) bos.hidden = bekle.length > 0;
+    // Onayla / Reddet: karar notu ile birlikte gonderilir
     document.querySelectorAll('[data-beyonay]').forEach(b => b.onclick = async () => {
+      const id = Number(b.dataset.beyonay);
       try {
         await api('/onay/karar', { method: 'POST',
-          body: JSON.stringify({ onayId: Number(b.dataset.beyonay), kabul: true,
-            not: $('#beyNot-' + b.dataset.beyonay)?.value || '' }) });
-        await beylikYukle(); await onayYukle();
+          body: JSON.stringify({ onayId: id, kabul: true,
+            not: ($('#beyNot-' + id)?.value || '') }) });
+        await beyPanelKur(v); await onayYukle();
       } catch (e) { $('#hataMerkez').textContent = e.message; }
     });
     document.querySelectorAll('[data-beyred]').forEach(b => b.onclick = async () => {
+      const id = Number(b.dataset.beyred);
       try {
         await api('/onay/karar', { method: 'POST',
-          body: JSON.stringify({ onayId: Number(b.dataset.beyred), kabul: false,
-            not: $('#beyNot-' + b.dataset.beyred)?.value || '' }) });
-        await beylikYukle(); await onayYukle();
+          body: JSON.stringify({ onayId: id, kabul: false,
+            not: ($('#beyNot-' + id)?.value || '') }) });
+        await beyPanelKur(v); await onayYukle();
       } catch (e) { $('#hataMerkez').textContent = e.message; }
     });
   }
