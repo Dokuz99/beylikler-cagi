@@ -102,13 +102,11 @@
   <section id="sayfaHarita" class="sayfa" hidden>
     <h2>Harita</h2>
     <div id="haritaCizim" class="harita"></div>
-    <div class="satir" style="margin:8px 0">
-      <button id="dogaAcBtn">Doğa — balık, odun</button>
-      <span class="bos">Tutma ve kesme işleri burada</span>
-    </div>
     <p class="bos" id="haritaBilgi"></p>
     <div id="seyahatKutu"></div>
     <p class="hata" id="hataSeyahat"></p>
+
+    <div id="dogaBolumYer"></div>
 
     <!-- Yolculuk paneli: yalnızca seyahat sırasında görünür -->
     <div id="yolPanel" hidden>
@@ -1111,37 +1109,31 @@ async function dogaYukle() {
 
   // Yalnızca bulunduğun beyliğin yapabildiği işler görünür.
   // Karasu'da balık, Yeşilova'da odun; diğer beyliğin düğmesi hiç çıkmaz.
-  const balikBtn = $('#balikBtn'), odunBtn = $('#odunBtn');
-  balikBtn.hidden = !v.deniz;
-  if (v.deniz && v.balikTukendi) {
-    balikBtn.disabled = true;
-    balikBtn.textContent = 'Balık tut (deniz tükendi)';
-  }
-  // Balık: olta ve kayık ayrı seçenek. Yalnızca elde olan gösterilir.
-  const kb = $('#kayikBtn');
-  if (kb) {
+  // Doga isleri: orman, deniz ve eldeki araca gore
+  const kutu = $('#dogaDugmeler');
+  if (kutu) {
     const oltaVar = Number(v.olta || 0) >= 1;
-    const kayikVar = Number(v.kayik || 0) >= 1;
-    balikBtn.hidden = !v.deniz || !oltaVar;
-    kb.hidden = !v.deniz || !kayikVar;
-    if (oltaVar) balikBtn.textContent = 'Oltayla balık tut';
-    if (kayikVar) kb.textContent = 'Kayıkla balık tut';
-    // Hiçbiri yoksa uyarı
-    if (v.deniz && !oltaVar && !kayikVar) {
-      $('#dogaYok').textContent =
-        'Balık tutmak için olta ya da kayık gerekir; elinde ikisi de yok.';
-    } else {
-      $('#dogaYok').textContent = '';
-    }
-    if (v.deniz && v.balikTukendi) {
-      if (oltaVar) balikBtn.disabled = true;
-      kb.disabled = true;
-    }
+    const sandalVar = Number(v.kayik || 0) >= 1;
+    const parcalar = [];
+    if (v.orman) parcalar.push('<button data-doga="odun">Ağaç kes (odun)</button>');
+    if (v.deniz && oltaVar)
+      parcalar.push('<button data-doga="balik_olta"' + (v.balikTukendi ? ' disabled' : '') + '>'
+        + (v.balikTukendi ? 'Deniz tükendi' : 'Oltayla balık tut') + '</button>');
+    if (v.deniz && sandalVar)
+      parcalar.push('<button data-doga="balik_sandal"' + (v.balikTukendi ? ' disabled' : '') + '>'
+        + (v.balikTukendi ? 'Deniz tükendi' : 'Sandalla balık tut') + '</button>');
+    if (!parcalar.length)
+      parcalar.push('<span class="bos">Bu beyliğin doğal kaynağı yok; burada yapılabilecek bir doğa işi yok.</span>');
+    kutu.innerHTML = parcalar.join(' ');
+    kutu.querySelectorAll('[data-doga]').forEach(b => b.onclick = () => {
+      const tip = b.dataset.doga;
+      if (tip === 'odun') return dogaBasla('odun');
+      if (tip === 'balik_olta') return dogaBasla('balik', 'olta');
+      if (tip === 'balik_sandal') return dogaBasla('balik', 'kayik');
+    });
   }
-  odunBtn.hidden = !v.orman;
-  if (!v.deniz && !v.orman && !v.madenler.length) {
-    $('#dogaCalisma').innerHTML = '<p class="bos">Bu beyliğin doğal kaynağı yok; burada yapabileceğin bir doğa işi bulunmuyor.</p>';
-  }
+  const dy = $('#dogaYok');
+  if (dy) dy.textContent = (!v.deniz && !v.orman) ? 'Bu beyliğin deniz kıyısı ve ormanı yok.' : '';
 
   // MADEN ÇIKARMA KALDIRILDI: madenler yalnızca beyliklerin açtığı iş
   // ilanlarıyla çıkarılır. Doğa sekmesinde yalnızca balık ve odun var.
