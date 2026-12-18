@@ -15,7 +15,7 @@ const GOREV_AD = {
 // Hangi görev hangi işlemi yapabilir (schema_v58 ile aynı).
 // Bey hiçbir işlemi doğrudan yapmaz: yalnızca gelen talebe onay ya da red verir.
 const YETKI = {
-  defterdar:  ['vergi', 'fiyat', 'envanter', 'ilan', 'surilan', 'merkezagil'],
+  defterdar:  ['vergi', 'fiyat', 'envanter', 'ilan', 'surilan'],
   beylerbeyi: ['savas', 'nobet', 'sur'],
   kadi:       ['hukuk']
   // sancakbeyi görevi oyundan kaldırıldı: savaş, nöbet ve sur beylerbeyinde.
@@ -27,8 +27,7 @@ const ISLEM_AD = {
   savas: 'Savaş kararı', nobet: 'Nöbetçi ilanı', hukuk: 'Hukuk / şikayet',
   sur: 'Sur inşası',
   surilan: 'Sur iş ilanı',
-  envanter: 'Beylik envanteri satışı',
-  merkezagil: 'Merkez ağılı'
+  envanter: 'Beylik envanteri satışı'
 };
 
 // Oyuncunun bu beyliğe ait görevi (Bey ise 'bey' döner)

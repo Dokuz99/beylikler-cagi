@@ -71,7 +71,6 @@
       <div class="kart"><span class="etiket">Zeka</span><strong id="k-zeka"></strong></div>
       <div class="kart"><span class="etiket">Karizma</span><strong id="k-karizma"></strong>
         <span class="bos" id="k-giysikarizma"></span></div>
-    </div>
     <p class="bos" id="beylikOzet"></p>
     <p class="hata" id="seyahatBilgi"></p>
 
@@ -82,9 +81,7 @@
         <p class="bos adminNot">Cinsiyet kayıtta seçilir ve oyun içinde değişmez.</p>
         <h4>Giyilenler</h4>
         <div id="giyilenListe"></div>
-      </div>
-    </div>
-
+  
     <h4>Envanter · <span id="envYazi"></span></h4>
     <div class="cubuk"><div id="envDoluluk"></div></div>
 
@@ -124,14 +121,12 @@
       <div class="satir">
         <input id="yolMesaj" maxlength="300" placeholder="Mesaj yaz">
         <button id="yolGonder">Gönder</button>
-      </div>
-
+  
       <h4>Haydutluk</h4>
       <p class="bos adminNot">Yolda olduğun için aynı güzergâhtaki bir yolcuya saldırabilirsin.
         Kazanırsan soyulandan pay alırsın; kaybedersen hiçbir şey alamazsın.</p>
       <div id="yolHaydut"></div>
       <p class="hata" id="hataHaydut"></p>
-    </div>
   
 
   <div id="dogaBolum">
@@ -141,7 +136,6 @@
       <button id="balikBtn">Oltayla balık tut</button>
       <button id="kayikBtn">Kayıkla balık tut</button>
       <button id="odunBtn">Odun kes (1 iş günü)</button>
-    </div>
     <p class="bos" id="dogaYok"></p>
     <div id="madenKutu"></div>
     <p class="hata" id="hataDoga"></p>
@@ -225,7 +219,6 @@
     <div id="divanKapi" class="satir">
       <button id="divanKapisi" class="buyuk">⚜️ Divan Merkezi</button>
       <button id="kadiKapisi" class="buyuk">⚖️ Kadı Makamı</button>
-    </div>
     <p class="bos adminNot">Divan görevleri, onay işleri ve beylik yönetimi burada.</p>
     <p class="bos adminNot">Kadı Makamı'na herkes girebilir: süren davalar ve verilen cezalar açıktır.</p>
 
@@ -236,11 +229,6 @@
 
   <section id="sayfaDivan" class="sayfa" hidden>
     <h2>Divan Merkezi — <span id="divanAd"></span></h2>
-    <button id="divanAgilAc">🐄 Merkez Ağılı — hayvan al</button>
-    <div id="divanAgilPencere" hidden>
-      <div id="divanAgilStok"></div>
-      <button id="divanAgilKapat">Kapat</button>
-    </div>
     <p class="bos" id="divanKimlik"></p>
 
     <div id="gorevPanel" hidden>
@@ -249,7 +237,6 @@
       <div id="gorevIslemler"></div>
       <p class="hata" id="hataGorev"></p>
       <p class="hata" id="hataGorevIslem"></p>
-    </div>
 
     <h3>Onay bekleyen işlemler</h3>
     <div id="onayKutu"></div>
@@ -258,7 +245,6 @@
     <div id="divanListeKutu" hidden>
       <h3>Divan</h3>
       <div id="divanListe"></div>
-    </div>
 
     <div id="tahtPanel" hidden>
       <h3>Beylik Yönetimi</h3>
@@ -272,7 +258,6 @@
 
       <h4>Beylik deposu</h4>
       <div id="beylikStok"></div>
-    </div>
 
   </section>
 
@@ -299,7 +284,6 @@
     <div class="satir">
       <input id="hanMesaj" maxlength="300" placeholder="Mesaj yaz">
       <button id="hanGonder">Gönder</button>
-    </div>
     <p class="hata" id="hataHan"></p>
   </section>
 
@@ -309,7 +293,6 @@
 
     <div class="satir">
       <button id="bildirimOkundu2">Tümünü okundu işaretle</button>
-    </div>
     <p class="hata" id="hataBildirim"></p>
     <div id="bildirimListe"></div>
 
@@ -362,7 +345,6 @@
     <div class="satir">
       <select id="adminHedefOyuncu"></select>
       <button id="adminEnvanterSifirla" class="sil">Seçili oyuncunun envanterini boşalt</button>
-    </div>
     <p class="hata" id="hataHediye"></p>
     <div id="adminKatalog"></div>
 
@@ -420,7 +402,6 @@
       Yeşil bol, sarı azalıyor, kırmızı tükeniyor demektir.</p>
     <div class="satir">
       <button id="madenDoldurBtn">Bütün kaynakları doldur</button>
-    </div>
     <div id="adminMadenler"></div>
     <p class="hata" id="hataMaden"></p>
 
@@ -441,7 +422,6 @@
     <div class="satir">
       <select id="silahUrun"></select>
       <button id="silahEkleBtn">Ekle</button>
-    </div>
 
         </details>
 
@@ -466,7 +446,6 @@
       <input id="tarifGuc" type="number" min="0" value="0" style="width:56px" placeholder="Güç">
       <input id="tarifZeka" type="number" min="0" value="0" style="width:56px" placeholder="Zeka">
       <button id="tarifKaydet">Kaydet</button>
-    </div>
 
         </details>
 
@@ -485,7 +464,6 @@
         <option value="defterdar">Defterdar</option>
       </select>
       <button id="gorevVerBtn">Görevi ver</button>
-    </div>
 
         </details>
 
@@ -510,7 +488,6 @@
     <div class="satir">
       <button id="gunSonuTikla">Gün sonunu elle çalıştır (test)</button>
       <button id="ilanSifirla" class="sil">Beyliğin iş ilanlarını sıfırla</button>
-    </div>
     <p class="hata" id="hataIlanSifirla"></p>
     </details>
   </section>
@@ -933,8 +910,7 @@ async function envanterYukle() {
          <div class="kart"><span class="etiket">Çadırım</span><strong>Kurulu</strong></div>
          <div class="kart"><span class="etiket">Bulunduğu beylik</span><strong>${d.cadir.beylik_ad}</strong></div>
          <div class="kart"><span class="etiket">Depo</span><strong>${Number(d.agirlik).toFixed(1)} / ${d.kapasite}</strong></div>
-       </div>
-       <div class="cubuk"><div style="width:${Math.min(100, d.doluluk)}%"></div></div>
+          <div class="cubuk"><div style="width:${Math.min(100, d.doluluk)}%"></div></div>
        ${d.urunler.length
          ? '<table><tr><th>Depodaki ürün</th><th>Adet</th><th>Ağırlık</th><th></th></tr>' +
            d.urunler.map(x => `<tr><td>${x.simge} ${x.ad}</td>
@@ -1272,16 +1248,14 @@ function islemPenceresi({ tetik, baslik, urun, elinde, min = 1, max = 20, fiyatV
              <button class="miniTamam">Satışa koy</button>
              <button type="button" class="miniVazgec">Vazgeç</button>
            </span>
-         </div>
-         <div class="hata miniHata"></div>`
+              <div class="hata miniHata"></div>`
       : `<div class="miniSatir">
            ${adetSatiri}
            <span class="miniDugmeler">
              <button class="miniTamam">Onayla</button>
              <button type="button" class="miniVazgec">Vazgeç</button>
            </span>
-         </div>
-         <div class="hata miniHata"></div>`;
+              <div class="hata miniHata"></div>`;
 
     // Düğmenin hemen yanına yerleştir: kutu, tetik düğmesinden sonra gelsin
     if (tetik && tetik.parentElement) {
@@ -1610,7 +1584,6 @@ async function tarlaYukle() {
       <div class="kart"><span class="etiket">Tarla fiyatı</span><strong>${v.fiyat} akçe</strong></div>
       <div class="kart"><span class="etiket">Buğday</span><strong>${v.sureler.ekme + v.sureler.bugday + v.sureler.bicme} gün</strong></div>
       <div class="kart"><span class="etiket">Mısır</span><strong>${v.sureler.ekme + v.sureler.misir + v.sureler.bicme} gün</strong></div>
-    </div>
     ${v.adet < v.limit
       ? '<button id="tarlaAl">Tarla al (beylikten)</button>'
       : '<p class="bos">Tarla hakkın doldu.</p>'}
@@ -1732,8 +1705,7 @@ async function agilYukle() {
       ? `Yerini yenile (${ucret} akçe)` : `Ağıl al (${ucret} akçe)`;
     $('#agilDurum').innerHTML = `<div class="kartlar">
         <div class="kart"><span class="etiket">${baslik}</span><strong>${ucret} akçe</strong></div>
-      </div>
-      ${v.agilYenilemeHak
+        ${v.agilYenilemeHak
         ? '<p class="bos">Ağılını yıktın; yeniden kurmak için yalnızca yenileme ücreti ödenir.</p>'
         : ''}
       <p class="bos">Kurduğun yerin türünü ilk aldığın hayvan belirler:
@@ -1814,7 +1786,6 @@ async function agilYukle() {
       <div class="kart"><span class="etiket">${v.yerAd === 'Kümes' ? 'Kümes' : 'Ağıl'}</span><strong>Açık</strong></div>
       <div class="kart"><span class="etiket">Beylik</span><strong>${v.beylik}</strong></div>
       <div class="kart"><span class="etiket">Güç ölçeği</span><strong>×${v.olcek}</strong></div>
-    </div>
     ${bekleyen ? `<p>Devam eden iş: <strong>${isAdi(bekleyen.tip)}</strong>
        <span class="bos">· kalan <span id="agilGeri">${kalanSure(bekleyen.bitis)}</span></span></p>
        <p class="bos">Süre dolunca ürün kendiliğinden envanterine eklenir.</p>`
@@ -2277,8 +2248,7 @@ async function hediyePenceresi(v) {
       <div class="hediyeDugmeler">
         <button id="hdGonder">Gönder</button>
         <button id="hdVazgec" class="sil">Vazgeç</button>
-      </div>
-    </div>`;
+      </div>`;
     document.body.appendChild(kutu);
 
     const kapat = (deger) => { kutu.remove(); cozum(deger); };
@@ -2307,8 +2277,7 @@ function kisiMenusu(hedefId, ad, mesajId) {
         <button id="kiArkadas">Arkadaş ekle</button>
         <button id="kiSikayet">Kadıya şikâyet et</button>
         <button id="kiKapat" class="sil">Kapat</button>
-      </div>
-      <p class="hata" id="kiHata"></p>
+        <p class="hata" id="kiHata"></p>
     </div>`;
     document.body.appendChild(kutu);
 
@@ -2366,8 +2335,7 @@ function sikayetPenceresi(yazan) {
       <div class="sikayetDugmeler">
         <button id="skGonder">Şikâyeti gönder</button>
         <button id="skVazgec" class="sil">Vazgeç</button>
-      </div>
-    </div>`;
+      </div>`;
     document.body.appendChild(kutu);
     const kapat = (deger) => {
       kutu.remove();
