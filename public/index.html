@@ -229,6 +229,8 @@
   </section>
 
   <section id="sayfaDivan" class="sayfa" hidden>
+    <h2>Divan Merkezi — <span id="divanAdUst"></span></h2>
+    <p class="bos" id="divanKimlikUst"></p>
     <div id="beyOzet">
       <h3>Beylik Durumu</h3>
       <div class="kartlar">
@@ -2430,10 +2432,14 @@ async function divanSayfaAc(v) {
   $$('.sayfa').forEach(s => s.hidden = true);
   $('#sayfaDivan').hidden = false;
 
-  $('#divanAd').textContent = v.beylik ? v.beylik.ad : '';
-  $('#divanKimlik').textContent = v.gorev === 'bey'
+  const divanAdYaz = v.beylik ? v.beylik.ad : '';
+  if ($('#divanAd')) $('#divanAd').textContent = divanAdYaz;
+  if ($('#divanAdUst')) $('#divanAdUst').textContent = divanAdYaz;
+  const divanKimlikYazi = v.gorev === 'bey'
     ? `Görevin: ${v.gorevAd}. Divanın önerilerini onaylar, divan görevlerini sen verirsin.`
     : (v.gorevAd ? `Görevin: ${v.gorevAd}. Yetkili olduğun işlemler aşağıda.` : '');
+  if ($('#divanKimlik')) $('#divanKimlik').textContent = divanKimlikYazi;
+  if ($('#divanKimlikUst')) $('#divanKimlikUst').textContent = divanKimlikYazi;
 
   // Bey: yönetim ve divan atama. Görevli: yalnızca kendi işlemleri.
   const beyMi = v.gorev === 'bey';
