@@ -84,17 +84,15 @@ async function durum(pool, playerId) {
       // Kalan sure dakika cinsinden: her asamanin kendi bitis alani var
       // Ekiliyor: olgun_beklenen = ekimBitis + olgunDk, yani ekimBitis
       // ekim suresi kadar geride kalir
-      const ekmeDkD = Number(t.ekme_dk || 0);
-      const hedef = asama === 'ekiliyor' && t.olgun_beklenen
-                      ? new Date(new Date(t.olgun_beklenen).getTime() - ekmeDkD * 60000)
-                  : asama === 'ekili' ? t.olgun_beklenen
-                  : asama === 'ekili'    ? t.olgun_beklenen   // olgunlasma
-                  : asama === 'biciliyor'? t.hasat_beklenen   // bicme bitisi
+      // Her asamanin kendi bitis ani var
+      const hedef = asama === 'ekiliyor'  ? t.olgun_beklenen
+                  : asama === 'ekili'     ? t.olgun_beklenen   // olgunlasma
+                  : asama === 'biciliyor' ? t.hasat_beklenen   // bicme bitisi
                   : null;
       const kalanDk = hedef
         ? Math.max(0, Math.ceil((new Date(hedef) - simdi) / 60000)) : 0;
-      // Olgun mu? ekili ve sure dolduysa hasat edilebilir
-      const olgunMu = asama === 'ekili' && kalanDk === 0;
+      // Hasat edilebilir mi? Sunucu 'olgun' dediyse ya da sure dolduysa
+      const olgunMu = asama === 'olgun' || (asama === 'ekili' && kalanDk === 0);
       // Buyume gostergesi: kalan sureye gore kacinci gun
       let gun = 0;
       if (asama === 'ekili' && t.ekim && t.olgun_beklenen) {
