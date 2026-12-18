@@ -158,7 +158,24 @@ async function bekleyenler(pool, playerId) {
       mesajlar = m.rows;
     }
 
+    // Sonuçlanmış son 30 işlem: bey tümünü, görevli kendi önerilerini görür
+    const { rows: gecmis } = await c.query(
+      `SELECT o.id, o.islem, o.veri, o.durum, o.at, o.karar_notu,
+              pl.username AS isteyen_ad, o.isteyen
+         FROM beylik_onay o JOIN players pl ON pl.id = o.isteyen
+        WHERE o.beylik_id=$1 AND o.durum <> 'bekliyor'
+        ORDER BY o.at DESC LIMIT 30`, [p.beylik_id])
+      .catch(e => { if (e.code === '42P01') return { rows: [] }; throw e; });
+
+    const gecmisListe = gecmis.filter(r =>
+      g === 'bey' ? Number(r.isteyen) !== Number(playerId) : Number(r.isteyen) === Number(playerId));
+
     return {
+      sonIslemler: gecmisListe.map(r => ({
+        id: r.id, islemAd: ISLEM_AD[r.islem] || r.islem,
+        isteyenAd: r.isteyen_ad, durum: r.durum,
+        at: r.at, kararNotu: r.karar_notu || '', veri: r.veri
+      })),
       gorev: g, gorevAd: g ? GOREV_AD[g] : null,
       yetkiler: g ? (YETKI[g] || []) : [],
       beyMi: g === 'bey',

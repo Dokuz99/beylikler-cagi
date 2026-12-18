@@ -250,6 +250,8 @@
       <h3>Talep edilen görevler <span class="bos">(divanın önerileri)</span></h3>
       <div id="beyTalepListe"></div>
       <p class="bos" id="beyTalepBos" hidden>Onay bekleyen öneri yok.</p>
+      <h4>Son işlemler <span class="bos">(son 30 · kaydırılabilir)</span></h4>
+      <div id="beyGecmis" style="max-height:220px;overflow:auto;border:1px solid #d9c9a8;border-radius:8px;padding:8px"></div>
     </div>
 
     <div id="beyDivan">
@@ -2248,6 +2250,21 @@ async function beyPanelKur(v) {
         </div>
       </div>`).join('');
     if (bos) bos.hidden = bekle.length > 0;
+
+    // Son işlemler listesi
+    const gecmis = (onayVeri.sonIslemler || []);
+    const gk = $('#beyGecmis');
+    if (gk) {
+      gk.innerHTML = gecmis.length
+        ? gecmis.map(x => `<div class="gvSatir" style="border-bottom:1px solid #eee6d4;padding:6px 0">
+            <b>${x.islemAd}</b>
+            <span class="bos">· ${x.isteyenAd}</span>
+            <span class="bos">· ${x.durum === 'onaylandi' ? 'onaylandı' : 'reddedildi'}</span>
+            <span class="bos">· ${new Date(x.at).toLocaleString('tr-TR')}</span>
+            ${x.kararNotu ? '<br><span class="bos">Not: ' + x.kararNotu + '</span>' : ''}
+          </div>`).join('')
+        : '<p class="bos">Henüz sonuçlanmış işlem yok.</p>';
+    }
     // Onayla / Reddet: karar notu ile birlikte gonderilir
     document.querySelectorAll('[data-beyonay]').forEach(b => b.onclick = async () => {
       const id = Number(b.dataset.beyonay);
