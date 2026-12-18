@@ -1914,7 +1914,12 @@ async function agilYukle() {
         body: JSON.stringify({ tur: b.dataset.hayvan }) });
       alert(`${out.tur} alındı (${out.adet}/${out.kapasite}). Ödenen: ${out.fiyat} akçe.`);
       await agilYukle(); await karakterYukle();
-    } catch (e) { $('#hataAgil').textContent = e.message; }
+    } catch (e) {
+      // Hata hem alt kutuya hem uyari kutusuna yazilsin
+      const h = $('#hataAgil');
+      if (h) { h.textContent = e.message; h.scrollIntoView({ block: 'center' }); }
+      alert('Alınamadı: ' + e.message);
+    }
   });
 
 }
