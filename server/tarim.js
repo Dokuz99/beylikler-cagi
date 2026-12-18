@@ -107,6 +107,7 @@ async function durum(pool, playerId) {
         id: t.id, urun: t.urun, asama, verim: Number(t.verim),
         gun, toplamGun,
         ekim: t.ekim, olgun_beklenen: t.olgun_beklenen, hasat_beklenen: t.hasat_beklenen,
+        ekim_bitis: asama === 'ekiliyor' ? t.olgun_beklenen : null,
         kalanDk, olgunMu,
         bilgi: URUN[t.urun] || null
       };

@@ -1578,6 +1578,26 @@ if (merkezSatForm) merkezSatForm.onsubmit = async (e) => {
 
 // --- BEYLİKLER --------------------------------------------------------------
 // --- TARLA ------------------------------------------------------------------
+// Tarla sayaclari: .sayac ogeleri kalan dakikayi kendiliginden gunceller
+function sayaclariKur() {
+  $$('.sayac').forEach(el => {
+    const son = new Date(el.dataset.son);
+    if (isNaN(son)) { el.textContent = '—'; return; }
+    const yaz = () => {
+      const kalan = Math.max(0, Math.ceil((son - Date.now()) / 60000));
+      const sn = Math.max(0, Math.floor((son - Date.now()) / 1000));
+      const dk = Math.floor(sn / 60), s2 = sn % 60;
+      el.textContent = kalan > 0
+        ? `${dk} dk ${String(s2).padStart(2, '0')} sn`
+        : 'bitti';
+      if (sn <= 0) el.classList.add('bitti');
+    };
+    yaz();
+    if (el._sayac) clearInterval(el._sayac);
+    el._sayac = setInterval(yaz, 1000);
+  });
+}
+
 async function tarlaYukle() {
   const v = await api('/tarim');
   const asamaAd = { bos: 'Boş', ekili: 'Ekilmiş', olgun: 'Olgun', toplandi: 'Biçildi' };
@@ -1634,8 +1654,18 @@ async function tarlaYukle() {
           : buyumeDe ? 'Büyüyor'
           : olgunMu ? 'Hasada hazır'
           : (asamaAd[asama] || asama);
-        const kalanYazi = (asama === 'ekili' || asama === 'olgun')
-          ? `${gun}/${ust}` : '—';
+        // Sayaç: ekim surerken ve buyurken kalan dakika canli sayilir
+        let kalanYazi = '—';
+        if (asama === 'ekiliyor') {
+          kalanYazi = `<span class="sayac" data-son="${t.ekim_bitis || t.olgun_beklenen}">…</span>`;
+        } else if (asama === 'biciliyor') {
+          kalanYazi = `<span class="sayac" data-son="${t.hasat_beklenen}">…</span>`;
+        } else if (asama === 'ekili') {
+          kalanYazi = `<span class="sayac" data-son="${t.olgun_beklenen}">…</span>`
+            + ` <span class="bos">${gun}/${ust}</span>`;
+        } else if (olgunMu) {
+          kalanYazi = `<span class="bos">${gun}/${ust}</span>`;
+        }
 
         return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
           <td>${t.bilgi ? t.bilgi.simge + ' ' + t.bilgi.ad : '—'}</td>
@@ -1663,6 +1693,9 @@ async function tarlaYukle() {
       await tarlaYukle(); await karakterYukle();
     } catch (e) { $('#hataTarla').textContent = e.message; }
   });
+
+  // Sayaclari kur: her saniye kalan sureyi yaz
+  sayaclariKur();
 
   $$('[data-bic]').forEach(b => b.onclick = async () => {
     try {
