@@ -95,7 +95,7 @@ async function sifirla(pool) {
   // Her tablo kendi baglantisinda silinir: biri yabanci anahtara takilsa
   // bile digerlerini durdurmaz.
   const tablolar = ['han_sohbet', 'yol_sohbet', 'beylik_onay_mesaj', 'beylik_onay',
-    'davalar', 'hukuk', 'bildirimler', 'han', 'haydutluk', 'sayginlik_log',
+    'davalar', 'hukuk', 'bildirimler', 'haydutluk', 'sayginlik_log',
     'admin_log', 'pazar', 'calismalar', 'hayvanlar', 'agillar', 'tarlalar',
     'inventory', 'beylik_hayvan', 'beylik_envanter'];
   const silinen = {}, hatalar = {};
@@ -108,11 +108,11 @@ async function sifirla(pool) {
     finally { c.release(); }
   }
 
-  // DEPO: satirlar silinmez (oyuncuya bagli). Stok sifirlanir.
+  // DEPO: adet > 0 kurali var; sifirlamak yerine kayitlari sil.
   {
     const c0 = await pool.connect();
     try {
-      const r = await c0.query('UPDATE depo SET adet = 0');
+      const r = await c0.query('DELETE FROM depo');
       silinen.depo = r.rowCount;
     } catch (e) { hatalar.depo = e.message; }
     finally { c0.release(); }
