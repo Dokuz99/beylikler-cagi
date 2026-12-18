@@ -692,7 +692,8 @@ async function karakterYukle() {
   const s2 = v.satisSiniri || { min: 1, max: 20 };
   // Sunucudan gelen değer metin olabilir; sayıya çevrilir.
   // limit 0 gelirse yonetici demektir (sinirsiz).
-  const envAgirlik = Number(v.envanter.agirlik) || 0;
+  const envAgirlik = (v.envanter.urunler || [])
+    .reduce((t, u) => t + (Number(u.toplam_agirlik) || 0), 0);
   const envLimitHam = v.envanter.limit;
   const envLimit = (envLimitHam === 0 || envLimitHam === '0')
     ? 0 : (Number(envLimitHam) || 50);
