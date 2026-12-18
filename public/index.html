@@ -231,12 +231,6 @@
 
     <!-- Yetkisiz oyuncuya gösterilen uyarı -->
     <p class="hata" id="askerUyari" hidden></p>
-    <div id="merkezAgil" hidden>
-      <h3>Merkez Ağılı <span class="bos">(yalnızca Bey ve Defterdar görür)</span></h3>
-      <p class="bos">Her gün sonunda her hayvandan +2 eklenir.</p>
-      <div id="merkezAgilStok"></div>
-      <p class="bos">Alınan hayvan beylik merkezi havuzuna eklenir; ücret beylik hazinesinden düşer.</p>
-    </div>
     <p class="hata" id="hataMerkez"></p>
   </section>
 
@@ -1936,43 +1930,6 @@ async function divanAgilYukle() {
   } catch (e) { ac.hidden = true; }
 }
 
-async function merkezAgilYukle() {
-  const kutu = $('#merkezAgil');
-  if (!kutu) return;
-  const stok = $('#merkezAgilStok');
-  try {
-    const v = await api('/beylik2/merkezagil');
-    if (!v.yetkili) { kutu.hidden = true; return; }
-    kutu.hidden = false;
-    // Liste bölümün içinde dogrudan görünür; gizli kap yok
-    if (stok) stok.hidden = false;
-    stok.innerHTML = v.stok.map(x => `
-      <div class="satir">
-        <span>${MERKEZ_HAYVAN[x.tur] || x.tur}</span>
-        <strong>${x.adet} adet</strong>
-        <span class="bos">· alış ${x.fiyat} akçe</span>
-        <span class="bos">· satış ${x.satisFiyat} akçe</span>
-        <span class="bos">· merkezde ${x.havuz} adet</span>
-        ${v.beyMi ? '<span class="bos">· yalnızca Defterdar satın alır</span>'
-                  : `<input type="number" min="1" max="${x.adet}" value="1" id="magilAdet-${x.tur}" class="adetKutu" style="width:60px">
-        <button data-magil="${x.tur}">Satın al</button>`}
-      </div>`).join('')
-      + `<p class="bos">Beylik hazinesi: ${v.hazine} akçe · Alınan hayvan beylik merkezi havuzuna eklenir</p>`;
-    document.querySelectorAll('[data-magil]').forEach(b => b.onclick = async () => {
-      const tur = b.dataset.magil;
-      const adet = Number($(`#magilAdet-${tur}`).value) || 1;
-      try {
-        const out = await api('/beylik2/merkezagil/al', { method: 'POST',
-          body: JSON.stringify({ tur, adet }) });
-        alert(`${out.adet} ${out.tur} alındı. Hazineden ${out.toplam} akçe düştü.`);
-        await merkezAgilYukle();
-      } catch (e) { $('#hataMerkez').textContent = e.message; }
-    });
-  } catch (e) {
-    kutu.hidden = true;
-  }
-}
-
 async function merkezYukle() {
   let v;
   try {
@@ -2106,7 +2063,6 @@ async function merkezYukle() {
   }
 
   // Merkez agili: bey ve defterdar gorur (bey degilse de cagrilir)
-  await merkezAgilYukle().catch(() => {});
 
   // Bey değil: yönetim verisi yüklenmez; #tahtaDugme gibi öğeler yok.
   if (!beyMi) return;
