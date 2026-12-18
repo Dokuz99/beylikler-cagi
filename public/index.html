@@ -2794,6 +2794,13 @@ function gorevPanelKur(v) {
   const kartGorunur = beyGorev || v.gorev === 'defterdar';
   const ozetKutu = $('#beyOzet');
   if (ozetKutu) ozetKutu.hidden = !kartGorunur;
+
+  // Bu dort bolum yalnizca Bey'de gorunur
+  const beyBloklar = ['beyTalepler', 'beyDivan', 'beyDuyuru'];
+  beyBloklar.forEach(id => { const e = $('#' + id); if (e) e.hidden = !beyGorev; });
+  const gecmisKutu = $('#beyGecmis');
+  if (gecmisKutu && gecmisKutu.parentElement) gecmisKutu.parentElement.hidden = !beyGorev;
+  if (gecmisKutu) gecmisKutu.hidden = !beyGorev;
   $('#gorevAciklama').textContent = beyGorev
     ? 'Sen beysin: divanın önerilerini onaylarsın, divan görevlerini sen verirsin.'
     : (yetkiler.length
