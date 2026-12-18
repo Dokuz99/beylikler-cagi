@@ -2222,7 +2222,7 @@ async function beyPanelKur(v) {
       <div class="gvKart">
         <div class="gvSatir"><b>${o.islemAd || o.islem}</b>
           <span class="bos">${o.isteyenAd || o.isteyen || ''}</span></div>
-        <div class="gvSatir">${o.ozet ? o.ozet : ''}</div>
+        <div class="gvSatir"><span class="bos">${o.veri ? JSON.stringify(o.veri) : ''}</span></div>
         <div class="gvSatir">
           <input id="beyNot-${o.id}" placeholder="Karar notu (sebep)" style="width:200px">
           <button data-beyonay="${o.id}">Onayla</button>
