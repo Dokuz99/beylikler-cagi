@@ -1612,14 +1612,6 @@ async function tarlaYukle() {
         const ekiliMi = t.asama === 'ekili' || t.asama === 'olgun';
         const buyumeDe = t.asama === 'ekili' && Number(t.kalanGun || 0) > 0;
         const olgunMu = t.asama === 'olgun' || (t.asama === 'ekili' && !buyumeDe);
-        // Buyume sirasinda hicbir is yapilamaz ve ilan da acilamaz
-        if (buyuyor) {
-          return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
-            <td>${t.bilgi ? t.bilgi.simge + ' ' + t.bilgi.ad : '—'}</td>
-            <td>${asamaAd[t.asama] || t.asama}</td>
-            <td>${t.kalanGun} iş günü</td>
-            <td class="islemHucresi"><span class="bos">Büyüyor · bekliyor</span></td></tr>`;
-        }
         const isSecenek = ekiliMi
           ? '<option value="hasat">Hasat</option>'
           : '<option value="ekim">Ekim</option><option value="hasat" disabled>Hasat (önce ekilmeli)</option>';
