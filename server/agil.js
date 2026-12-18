@@ -253,12 +253,6 @@ async function agilAl(pool, playerId, tur) {
 async function hayvanAl(pool, playerId, tur) {
   if (!TURLER[tur]) throw new Error('Geçersiz hayvan');
   return tx(pool, async c => {
-    // Baslamis bir is varsa yenisi baslamaz
-    const { rows: [mg] } = await c.query(
-      `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId]);
-    if (mg && mg.busy_until && new Date(mg.busy_until) > new Date())
-      throw new Error('Şu an meşgulsün: ' + (mg.busy_reason || 'bir iş yapıyorsun'));
-
     await yerKontrol(c, playerId);
     const { rows: [a] } = await c.query(
       `SELECT a.*, b.fiyatlar, b.ad AS beylik_ad
@@ -394,12 +388,6 @@ async function aralik(c, anahtar, yedek) {
 // Hayvan çeşidini değiştir: ağıl boşsa 50 akçe karşılığında çeşit sıfırlanır
 async function cesitDegistir(pool, playerId) {
   return tx(pool, async c => {
-    // Baslamis bir is varsa yenisi baslamaz
-    const { rows: [mg] } = await c.query(
-      `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId]);
-    if (mg && mg.busy_until && new Date(mg.busy_until) > new Date())
-      throw new Error('Şu an meşgulsün: ' + (mg.busy_reason || 'bir iş yapıyorsun'));
-
     await yerKontrol(c, playerId);
     const { rows: [a] } = await c.query(
       `SELECT * FROM agillar WHERE player_id=$1 FOR UPDATE`, [playerId]);
@@ -476,12 +464,6 @@ async function isBaslat(pool, playerId, tip, tur) {
     const bitis = (await adminMi(c, playerId))
       ? new Date(Date.now() + adminSn * 1000)
       : new Date(Date.now() + dk * 60 * 1000);
-    // Is baslarken oyuncuya kilit yazilir: sure boyunca baska is yapilamaz
-    const isAdi = tip === 'sut' ? 'Süt sağıyor'
-                : tip === 'kirpma' ? 'Yün kırpıyor'
-                : tip === 'kesim' ? 'Hayvan kesiyor' : 'Yumurta topluyor';
-    await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
-      [playerId, bitis, isAdi]).catch(() => {});
 
     // Araç yalnızca katalogda varsa yazılır; yumurta gibi araçsız işlerde
     // alan boş kalır (calismalar.arac_id NULL kabul eder).
@@ -600,12 +582,6 @@ async function bekleyenIs(c, playerId) {
 // Ağıl silinir ve yer açılır; oyuncu yeni ağıl kurup istediği hayvanı alabilir.
 async function agilYik(pool, playerId) {
   return tx(pool, async c => {
-    // Baslamis bir is varsa yenisi baslamaz
-    const { rows: [mg] } = await c.query(
-      `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId]);
-    if (mg && mg.busy_until && new Date(mg.busy_until) > new Date())
-      throw new Error('Şu an meşgulsün: ' + (mg.busy_reason || 'bir iş yapıyorsun'));
-
     await yerKontrol(c, playerId);
     const { rows: [a] } = await c.query(
       `SELECT * FROM agillar WHERE player_id=$1 FOR UPDATE`, [playerId]);

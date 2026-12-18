@@ -191,67 +191,9 @@ async function dogaBitir(c, cal) {
 
 // --- TARLA -------------------------------------------------------------------
 async function tarlaBitir(c, cal) {
-  // Tarla numarasi arac_id'de tutulur (urun_id urun kataloguna baglidir)
-  const tarlaNo = Number(cal.arac_id || cal.urun_id);
   const { rows: [t] } = await c.query(
-    `SELECT * FROM tarlalar WHERE id=$1 FOR UPDATE`, [tarlaNo]);
+    `SELECT * FROM tarlalar WHERE id=$1 FOR UPDATE`, [cal.urun_id]);
   if (!t) return 'tarla bulunamadı';
-
-  // Ekme suresi doldu: tarla artik 'ekili' ve olgunlasma sayaci baslar
-  if (t.asama === 'ekiliyor') {
-    await c.query(`UPDATE tarlalar SET asama='ekili' WHERE id=$1`, [t.id])
-      .catch(e => { if (e.code !== '42703') throw e; });
-    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
-    await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
-    await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Ekim tamamlandı',
-      mesaj: `${t.urun} ekildi · olgunlaşma ${new Date(t.olgun_beklenen).toLocaleString('tr-TR')}` });
-    return `ekim bitti → ekili`;
-  }
-
-  // Bicme suresi doldu: urun envantere duser, tarla bosa doner
-  if (t.asama === 'biciliyor') {
-    // Ekme suresi doldu: tarla 'ekili' olur, olgunlasma sayaci baslar
-  if (t.asama === 'ekiliyor') {
-    await c.query(`UPDATE tarlalar SET asama='ekili' WHERE id=$1`, [t.id])
-      .catch(e => { if (e.code !== '42703') throw e; });
-    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
-    await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
-    await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Ekim tamamlandi',
-      mesaj: `${t.urun} ekildi` });
-    return 'ekim bitti -> ekili';
-  }
-
-  // Bicme suresi doldu: urun envantere duser, tarla bosa doner
-  if (t.asama === 'biciliyor') {
-    const olcek2 = await gucOlcek(c, cal.player_id);
-    const mn = sayi(duz(await ayar(c, 'verim_min', 6)));
-    const mx = sayi(duz(await ayar(c, 'verim_max', 10)));
-    const n2 = Math.max(1, Math.round((mn + Math.random() * (mx - mn)) * olcek2));
-    await inv.ekle(c, cal.player_id, t.urun, n2);
-    await c.query(`UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now() WHERE id=$1`, [t.id])
-      .catch(e => { if (e.code !== '42703') throw e; });
-    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
-    await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
-    await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Hasat bitti',
-      mesaj: `${n2} adet ${t.urun} envanterine eklendi` });
-    return 'hasat bitti -> ' + n2;
-  }
-
-  const olcek = await gucOlcek(c, cal.player_id);
-    const min = sayi(duz(await ayar(c, 'verim_min', 6)));
-    const max = sayi(duz(await ayar(c, 'verim_max', 10)));
-    const n = Math.max(1, Math.round((min + Math.random() * (max - min)) * olcek));
-    await inv.ekle(c, cal.player_id, t.urun, n);
-    await c.query(
-      `UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now(), kilitli=FALSE WHERE id=$1`, [t.id])
-      .catch(e => { if (e.code !== '42703') throw e; });
-    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
-    await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
-    await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Hasat bitti',
-      mesaj: `${n} adet ${t.urun} envanterine eklendi` });
-    return `hasat bitti → ${n} ${t.urun}`;
-  }
-
   const olcek = await gucOlcek(c, cal.player_id);
   const min = sayi(duz(await ayar(c, 'verim_min', 6)));
   const max = sayi(duz(await ayar(c, 'verim_max', 10)));
@@ -459,77 +401,6 @@ async function seyahatBitir(pool) {
   } finally { c.release(); }
 }
 
-
-// Tarla: ekme ve bicme sureleri dolan tarlalari kendiliginden ilerletir.
-// Is kaydi acmaz; tarlanin kendi alanlarini kullanir.
-async function tarlaAsamalari(pool) {
-  const c = await pool.connect();
-  const rapor = [];
-  try {
-    // Ekim suresi ve olgunlasma ayni alanda tutulur (olgun_beklenen).
-    // Biçme bitisi hasat_beklenen'de.
-    const { rows } = await c.query(
-      `SELECT id, player_id, urun, asama, olgun_beklenen, hasat_beklenen
-         FROM tarlalar
-        WHERE (asama='ekiliyor'  AND olgun_beklenen IS NOT NULL AND olgun_beklenen <= now())
-           OR (asama='ekili'     AND olgun_beklenen IS NOT NULL AND olgun_beklenen <= now())
-           OR (asama='biciliyor' AND COALESCE(hasat_beklenen, now()) <= now())
-        LIMIT 100`);
-    for (const t of rows) {
-      await c.query('BEGIN');
-      try {
-        if (t.asama === 'ekiliyor') {
-          // Ekim suresi doldu: artik 'ekili' (buyuyor) ve olgunlasma isliyor
-          await c.query(`UPDATE tarlalar SET asama='ekili' WHERE id=$1`, [t.id]);
-          await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [t.player_id]);
-          await bildirim.ekle(c, { playerId: t.player_id, tur: 'islem',
-            baslik: 'Ekim tamamlandi', mesaj: `${t.urun} ekildi, olgunlaşmayı bekliyor` });
-          rapor.push('ekim ' + t.id);
-        } else if (t.asama === 'ekili') {
-          // Olgunlasma doldu: tarla hasada hazir
-          await c.query(`UPDATE tarlalar SET asama='olgun' WHERE id=$1`, [t.id]);
-          await bildirim.ekle(c, { playerId: t.player_id, tur: 'islem',
-            baslik: 'Ürün olgunlaştı', mesaj: `${t.urun} hasada hazır` });
-          rapor.push('olgun ' + t.id);
-        } else {
-          // Bicme suresi doldu: urun CADIRA gider, tarla bosa doner
-          const olcek = await gucOlcek(c, t.player_id);
-          const mn = sayi(duz(await ayar(c, 'verim_min', 6)));
-          const mx = sayi(duz(await ayar(c, 'verim_max', 10)));
-          const n2 = Math.max(1, Math.round((mn + Math.random() * (mx - mn)) * olcek));
-          let cadira = false;
-          try {
-            await c.query(
-              `INSERT INTO depo (player_id, item_id, adet) VALUES ($1,$2,$3)
-               ON CONFLICT (player_id, item_id) DO UPDATE SET adet = depo.adet + $3`,
-              [t.player_id, t.urun, n2]);
-            cadira = true;
-          } catch (e) {
-            // depo tablosunda player_id+item_id kisiti yoksa sade ekle
-            try {
-              await c.query(`INSERT INTO depo (player_id, item_id, adet) VALUES ($1,$2,$3)`,
-                [t.player_id, t.urun, n2]);
-              cadira = true;
-            } catch (e2) { cadira = false; }
-          }
-          if (!cadira) await inv.ekle(c, t.player_id, t.urun, n2);
-          await c.query(`UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now() WHERE id=$1`, [t.id]);
-          await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [t.player_id]);
-          await bildirim.ekle(c, { playerId: t.player_id, tur: 'islem', baslik: 'Hasat bitti',
-            mesaj: `${n2} adet ${t.urun} cadira eklendi` });
-          rapor.push('hasat ' + t.id + ' -> ' + n2);
-        }
-        await c.query('COMMIT');
-      } catch (e) {
-        await c.query('ROLLBACK').catch(() => {});
-        console.error('Tarla asama hatasi (' + t.id + '):', e.message);
-      }
-    }
-    return { islenen: rapor.length, rapor };
-  } finally { c.release(); }
-}
-
-
 // --- DÖNGÜ: süresi dolmuş her işi işle --------------------------------------
 async function calistir(pool) {
   const c = await pool.connect();
@@ -573,9 +444,6 @@ function baslat(pool) {
       const r = await calistir(pool);
       if (r.islenen)
         console.log('Otomatik teslim: ' + r.rapor.map(x => `${x.tip} (${x.sonuc})`).join(' | '));
-      const ta = await tarlaAsamalari(pool);
-      if (ta.islenen)
-        console.log('Tarla aşaması: ' + ta.rapor.join(' | '));
       const s = await seyahatBitir(pool);
       if (s.islenen)
         console.log('Otomatik varış: ' + s.rapor.map(x => `${x.oyuncu} → ${x.hedef}`).join(' | '));
@@ -591,4 +459,4 @@ function baslat(pool) {
   console.log('Otomatik teslim döngüsü kuruldu (3 saniyede bir).');
 }
 
-module.exports = { baslat, calistir, seyahatBitir, tarlaAsamalari };
+module.exports = { baslat, calistir, seyahatBitir };
