@@ -190,37 +190,6 @@
 
     <div id="beylikEnvanter"></div>
 
-    <div id="beyOzet">
-      <h3>Beylik Durumu</h3>
-      <div class="kartlar">
-        <div class="kart"><span class="etiket">Hazine</span><strong id="beyHazine">—</strong></div>
-        <div class="kart"><span class="etiket">Depo kalemi</span><strong id="beyKalem">—</strong></div>
-        <div class="kart"><span class="etiket">Oyuncu</span><strong id="beyOyuncu">—</strong></div>
-      </div>
-      <div id="beyStok"></div>
-    </div>
-
-    <div id="beyTalepler">
-      <h3>Talep edilen görevler <span class="bos">(divanın önerileri)</span></h3>
-      <div id="beyTalepListe"></div>
-      <p class="bos" id="beyTalepBos" hidden>Onay bekleyen öneri yok.</p>
-    </div>
-
-    <div id="beyDivan">
-      <h3>Divan görevleri ver</h3>
-      <p class="bos">Beyliğindeki oyuncuya görev verebilirsin. Görev değişince eskisi kapanır.</p>
-      <div id="beyDivanListe"></div>
-      <p class="hata" id="hataDivanVer"></p>
-    </div>
-
-    <div id="beyDuyuru">
-      <h3>Beyliğe duyuru gönder</h3>
-      <textarea id="beyDuyuruMetin" rows="3" maxlength="300"
-        placeholder="Beylik oyuncularına duyurmak istediğin metin" style="width:100%"></textarea>
-      <button id="beyDuyuruGonder">Duyuruyu gönder</button>
-      <p class="bos">Duyuru, beyliğindeki bütün oyunculara bildirim olarak gider.</p>
-      <p class="hata" id="hataDuyuru"></p>
-    </div>
   </section>
 
   <section id="sayfaPazar" class="sayfa" hidden>
@@ -260,6 +229,38 @@
   </section>
 
   <section id="sayfaDivan" class="sayfa" hidden>
+    <div id="beyOzet">
+      <h3>Beylik Durumu</h3>
+      <div class="kartlar">
+        <div class="kart"><span class="etiket">Hazine</span><strong id="beyHazine">—</strong></div>
+        <div class="kart"><span class="etiket">Depo kalemi</span><strong id="beyKalem">—</strong></div>
+        <div class="kart"><span class="etiket">Oyuncu</span><strong id="beyOyuncu">—</strong></div>
+      </div>
+      <div id="beyStok"></div>
+    </div>
+
+    <div id="beyTalepler">
+      <h3>Talep edilen görevler <span class="bos">(divanın önerileri)</span></h3>
+      <div id="beyTalepListe"></div>
+      <p class="bos" id="beyTalepBos" hidden>Onay bekleyen öneri yok.</p>
+    </div>
+
+    <div id="beyDivan">
+      <h3>Divan görevleri ver</h3>
+      <p class="bos">Beyliğindeki oyuncuya görev verebilirsin. Görev değişince eskisi kapanır.</p>
+      <div id="beyDivanListe"></div>
+      <p class="hata" id="hataDivanVer"></p>
+    </div>
+
+    <div id="beyDuyuru">
+      <h3>Beyliğe duyuru gönder</h3>
+      <textarea id="beyDuyuruMetin" rows="3" maxlength="300"
+        placeholder="Beylik oyuncularına duyurmak istediğin metin" style="width:100%"></textarea>
+      <button id="beyDuyuruGonder">Duyuruyu gönder</button>
+      <p class="bos">Duyuru, beyliğindeki bütün oyunculara bildirim olarak gider.</p>
+      <p class="hata" id="hataDuyuru"></p>
+    </div>
+
     <h2>Divan Merkezi — <span id="divanAd"></span></h2>
     <div id="magilKapisi">
       <button id="magilAc" class="buyuk">🐄 Merkez Ağılı</button>
@@ -302,6 +303,8 @@
 
       <h4>Beylik deposu</h4>
       <div id="beylikStok"></div>
+
+
 
   </section>
 
