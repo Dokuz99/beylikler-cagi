@@ -77,6 +77,7 @@ async function durum(pool, playerId) {
     const { rows: tarlalar } = await c.query(
       `SELECT * FROM tarlalar WHERE player_id=$1 ORDER BY id`, [playerId]);
 
+    const toplamGun = Math.max(1, sayi(duz(await ayar(c, 'tarla_gun_sayisi', 6))));
     const liste = tarlalar.map(t => {
       const simdi = new Date();
       const asama = t.asama;
@@ -94,8 +95,17 @@ async function durum(pool, playerId) {
         ? Math.max(0, Math.ceil((new Date(hedef) - simdi) / 60000)) : 0;
       // Olgun mu? ekili ve sure dolduysa hasat edilebilir
       const olgunMu = asama === 'ekili' && kalanDk === 0;
+      // Buyume gostergesi: kalan sureye gore kacinci gun
+      let gun = 0;
+      if (asama === 'ekili' && t.ekim && t.olgun_beklenen) {
+        const bas = new Date(t.ekim).getTime();
+        const bit = new Date(t.olgun_beklenen).getTime();
+        const gecen = Math.min(1, Math.max(0, (simdi.getTime() - bas) / Math.max(1, bit - bas)));
+        gun = Math.min(toplamGun, Math.max(1, Math.ceil(gecen * toplamGun)));
+      } else if (asama === 'olgun') gun = toplamGun;
       return {
         id: t.id, urun: t.urun, asama, verim: Number(t.verim),
+        gun, toplamGun,
         ekim: t.ekim, olgun_beklenen: t.olgun_beklenen, hasat_beklenen: t.hasat_beklenen,
         kalanDk, olgunMu,
         bilgi: URUN[t.urun] || null

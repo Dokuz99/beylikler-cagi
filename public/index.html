@@ -1596,19 +1596,17 @@ async function tarlaYukle() {
       v.tarlalar.map(t => {
         const asama = t.asama;
         const kalan = Number(t.kalanGun || 0);
+        const gun = Number(t.gun || 0), ust = Number(t.toplamGun || 6);
         const buyumeDe = asama === 'ekili' && kalan > 0;
-        // Sunucu 'olgun' dediyse ya da sure dolduysa hasat edilebilir
         const olgunMu = asama === 'olgun' || (asama === 'ekili' && !buyumeDe);
 
         let islem = '<span class="bos">—</span>';
         if (asama === 'ekiliyor') {
           islem = '<span class="bos">Ekiliyor · bekliyor</span>';
-        } else if (asama === 'biciliyor') {
-          islem = '<span class="bos">Biçiliyor · bekliyor</span>';
         } else if (buyumeDe) {
           islem = '<span class="bos">Büyüyor · bekliyor</span>';
         } else if (olgunMu) {
-          islem = `<button data-bic="${t.id}">Biç / Topla</button>`;
+          islem = `<button data-bic="${t.id}">Hasat et</button>`;
         } else if (asama === 'bos' || asama === 'toplandi') {
           islem = `<select id="ek-${t.id}" class="adetKutu">
               <option value="bugday">Buğday</option>
@@ -1616,7 +1614,7 @@ async function tarlaYukle() {
             <button data-ek="${t.id}">Ek</button>`;
         }
 
-        let ilan = '<span class="bos">İşçi ilanı: bekleme bitince</span>';
+        let ilan = '<span class="bos">İşçi ilanı: hasat hazır olunca</span>';
         if (olgunMu) {
           ilan = `<select id="ilantis-${t.id}" class="adetKutu">
               <option value="hasat">Hasat</option></select>
@@ -1633,12 +1631,11 @@ async function tarlaYukle() {
         }
 
         const asamaYazi = asama === 'ekiliyor' ? 'Ekiliyor'
-          : asama === 'biciliyor' ? 'Biçiliyor'
-          : olgunMu ? 'Olgun'
           : buyumeDe ? 'Büyüyor'
+          : olgunMu ? 'Hasada hazır'
           : (asamaAd[asama] || asama);
-        const kalanYazi = olgunMu ? 'hasada hazır'
-          : kalan > 0 ? kalan + ' dk' : '—';
+        const kalanYazi = (asama === 'ekili' || asama === 'olgun')
+          ? `${gun}/${ust}` : '—';
 
         return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
           <td>${t.bilgi ? t.bilgi.simge + ' ' + t.bilgi.ad : '—'}</td>
