@@ -234,8 +234,14 @@ async function merkezAgil(pool, playerId) {
     return {
       yetkili: !!(y.yetkili || beyMi), beyMi, gorev: y.gorev || null,
       beylik: b.ad, hazine: Number(b.hazine), fiyat,
-      stok: rows.map(r => ({ tur: r.hayvan_turu, ad: HAYVAN_AD[r.hayvan_turu] || r.hayvan_turu,
-                             adet: Number(r.adet), fiyat, havuz: havuzMap[r.hayvan_turu] || 0 }))
+      stok: await Promise.all(rows.map(async r => ({
+        tur: r.hayvan_turu,
+        ad: HAYVAN_AD[r.hayvan_turu] || r.hayvan_turu,
+        adet: Number(r.adet),
+        fiyat: sayi(duz(await ayar(c, 'merkez_fiyat_' + r.hayvan_turu, 100))),
+        satisFiyat: sayi(duz(await ayar(c, 'merkez_satis_' + r.hayvan_turu, 150))),
+        havuz: havuzMap[r.hayvan_turu] || 0
+      })))
     };
   } finally { c.release(); }
 }
