@@ -86,4 +86,39 @@ async function temizle(pool, playerId, key, yontem = 'sil') {
   return { tur: t.ad, yontem, etkilenen };
 }
 
-module.exports = { TURLER, durum, temizle };
+
+// OYUNU SIFIRLA: tum oyun kayitlarini siler, beylik ve oyuncular kalir.
+// Ardindan her beylige baslangic urunleri ve akce dagitilir.
+const BASLANGIC_URUNLER = ['bugday', 'misir', 'olta', 'kazma', 'balta', 'bicak', 'et', 'ekmek'];
+
+async function sifirla(pool) {
+  return tx(pool, async c => {
+    const tablolar = ['han_sohbet', 'yol_sohbet', 'beylik_onay_mesaj', 'beylik_onay',
+      'davalar', 'hukuk', 'bildirimler', 'han', 'haydutluk', 'sayginlik_log',
+      'admin_log', 'pazar', 'calismalar', 'hayvanlar', 'agillar', 'tarlalar',
+      'inventory', 'depo'];
+    const silinen = {};
+    for (const t of tablolar) {
+      try { const r = await c.query(`DELETE FROM ${t}`); silinen[t] = r.rowCount; }
+      catch (e) { silinen[t] = 0; }
+    }
+
+    // Beylik deposu: her beylige sekiz urunden 50'ser adet
+    const { rows: beylikler } = await c.query('SELECT id FROM beyliks');
+    for (const b of beylikler) {
+      for (const u of BASLANGIC_URUNLER) {
+        await c.query(
+          `INSERT INTO beylik_envanter (beylik_id, item_id, qty) VALUES ($1,$2,50)
+           ON CONFLICT (beylik_id, item_id) DO UPDATE SET qty = 50`,
+          [b.id, u]).catch(async () => {
+            await c.query(`INSERT INTO beylik_envanter (beylik_id, item_id, qty)
+              VALUES ($1,$2,50)`, [b.id, u]).catch(() => {});
+          });
+      }
+      await c.query('UPDATE beyliks SET hazine = 200 WHERE id=$1', [b.id]);
+    }
+    return { silinen, beylik: beylikler.length };
+  });
+}
+
+module.exports = { TURLER, durum, temizle, sifirla };

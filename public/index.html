@@ -533,6 +533,11 @@
       <summary>Kayıt temizliği · sohbet, dava, işlem</summary>
       <p class="bos">Seçtiğin kayıt türünü siler. <strong>Geri alınamaz.</strong></p>
       <div id="adminKayitlar"></div>
+      <div class="satir" style="margin-top:10px">
+        <button id="oyunSifirla" class="sil">Oyunu sıfırla</button>
+        <span class="bos">Tüm oyun kayıtlarını siler; beyliklere 8 üründen 50'şer adet
+          ve 200 akçe kalır. Geri alınamaz.</span>
+      </div>
       <p class="hata" id="hataKayitlar"></p>
 
         </details>
@@ -3254,6 +3259,21 @@ async function surelerYukle() {
         '<input type="number" min="0" value="' + s.deger + '" class="adetKutu sureKutu" data-key="' + s.key + '">' +
         '<span class="sureBirim">dk</span></div>').join('')).join('');
   } catch (e) { kutu.innerHTML = '<p class="hata">Süreler alınamadı</p>'; }
+}
+
+async function oyunSifirlaKur() {
+  const b = document.getElementById('oyunSifirla');
+  if (!b) return;
+  b.onclick = async () => {
+    const hata = document.getElementById('hataKayitlar');
+    if (!confirm('Oyun sıfırlanacak: tüm envanter, tarla, ağıl, bildirim ve kayıtlar silinecek. Geri alınamaz. Emin misin?')) return;
+    try {
+      const out = await api('/admin/sifirla', { method: 'POST', body: JSON.stringify({}) });
+      if (hata) hata.textContent = 'Sıfırlandı. Beylik sayısı: ' + (out.beylik || 0);
+      await kayitlarYukle();
+  oyunSifirlaKur();
+    } catch (e) { if (hata) hata.textContent = 'Sıfırlanamadı: ' + e.message; }
+  };
 }
 
 async function kayitlarYukle() {

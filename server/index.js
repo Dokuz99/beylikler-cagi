@@ -340,6 +340,15 @@ app.get('/api/kayitlar', wrap(async r => {
   return kayitlar.durum(pool);
 }));
 
+app.post('/api/admin/sifirla', wrap(async r => {
+  const c = await pool.connect();
+  try {
+    const { rows: [p] } = await c.query(`SELECT admin FROM players WHERE id=$1`, [uid(r)]);
+    if (!p || !p.admin) throw new Error('Bu işlem yalnızca yöneticiye açık');
+  } finally { c.release(); }
+  return kayitlar.sifirla(pool);
+}));
+
 app.post('/api/kayitlar/temizle', wrap(async r => {
   const c = await pool.connect();
   try {
