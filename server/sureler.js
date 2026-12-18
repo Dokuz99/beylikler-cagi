@@ -12,10 +12,10 @@ const SURELER = [
   { key: 'gun_dakika',  ad: 'Bir oyun günü',        yedek: 360,  grup: 'Genel' },
   { key: 'admin_is_sn', ad: 'Yönetici iş süresi (sn)', yedek: 3, grup: 'Genel' },
 
-  { key: 'ekme_dk',        ad: 'Tarla: ekme',            yedek: 60,  grup: 'Tarla' },
+  { key: 'ekme_dk',        ad: 'Tarla: ekme',            yedek: 1,   grup: 'Tarla' },
   { key: 'bugday_olgun_dk', ad: 'Tarla: buğday olgunlaşma', yedek: 360, grup: 'Tarla' },
   { key: 'misir_olgun_dk',  ad: 'Tarla: mısır olgunlaşma',  yedek: 300, grup: 'Tarla' },
-  { key: 'bicme_dk',        ad: 'Tarla: biçme',            yedek: 60,  grup: 'Tarla' },
+  { key: 'bicme_dk',        ad: 'Tarla: biçme',            yedek: 1,   grup: 'Tarla' },
 
   { key: 'yumurta_dk',   ad: 'Ağıl: yumurta',    yedek: 360, grup: 'Ağıl' },
   { key: 'sut_dk',       ad: 'Ağıl: süt',        yedek: 360, grup: 'Ağıl' },
