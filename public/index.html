@@ -2252,6 +2252,10 @@ async function beyPanelKur(v) {
       } catch (e) { $('#hataMerkez').textContent = e.message; }
     });
   }
+  console.log('BEY PANEL VERISI:', JSON.stringify({
+    beylik: v.beylik, envanter: (v.beylikEnvanter||[]).length,
+    oyuncu: (v.oyuncular||[]).length, sayi: v.sayi }));
+
 }
 
 async function beyDuyuruKur() {
