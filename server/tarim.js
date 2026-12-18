@@ -195,8 +195,11 @@ async function ek(pool, playerId, tarlaId, urun) {
 
     const yonetici = await adminMi(c, playerId);
     const ekmeDk = await sureler.dk(c, 'ekme_dk', 60);
-    const olgunDk = await sureler.dk(c, urun === 'misir' ? 'misir_olgun_dk' : 'bugday_olgun_dk',
-                                     urun === 'misir' ? 300 : 360);
+    // Olgunlasma = gun sayisi x bir gunun dakikasi.
+    // Admin "gun sayisi" ve "bir gun" ayarini degistirir; sure ikisinden turer.
+    const gunSayisi = Math.max(1, sayi(duz(await ayar(c, 'tarla_gun_sayisi', 6))));
+    const birGunDk = await sureler.gunDk(c);
+    const olgunDk = gunSayisi * birGunDk;
     // Ekme suresi ayri bir asama: once 'ekiliyor', sure dolunca 'ekili' olur
     // ve olgunlasma sayaci O ZAMAN baslar. Iki sure ust uste binmez.
     // Ekim suresi hasat_beklenen'de tutulur; olgunlasma bitisi olgun_beklenen'de
@@ -221,7 +224,8 @@ async function topla(pool, playerId, tarlaId) {
     const { rows: [t] } = await c.query(
       `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [tarlaId, playerId]);
     if (!t) throw new Error('Tarla bulunamadı');
-    if (t.asama !== 'ekili') throw new Error('Toplanacak olgun ürün yok');
+    if (t.asama !== 'ekili' && t.asama !== 'olgun')
+      throw new Error('Toplanacak olgun ürün yok');
     const yonetici2 = await adminMi(c, playerId);
     if (!yonetici2 && new Date(t.olgun_beklenen) > new Date())
       throw new Error('Ürün henüz olgunlaşmadı');
