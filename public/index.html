@@ -1613,8 +1613,14 @@ async function tarlaYukle() {
     ${v.tarlalar.length ? '<h3>Tarlalarım</h3><table><tr><th>Tarla</th><th>Ürün</th><th>Aşama</th><th>Kalan</th><th>İşlem</th></tr>' +
       v.tarlalar.map(t => {
         const bitti = t.kalanGun === 0;
+        // Ekili ve henuz olgunlasmamis tarlada hicbir islem yapilamaz:
+        // ne ekim ne bicme. Yalnizca beklenir.
+        const buyuyor = (t.asama === 'ekili' || t.asama === 'misir_ekili')
+          && Number(t.kalanGun || 0) > 0;
         let islem = '';
-        if (t.asama === 'bos' || t.asama === 'toplandi') {
+        if (buyuyor) {
+          islem = '<span class="bos">Büyüyor · bekliyor</span>';
+        } else if (t.asama === 'bos' || t.asama === 'toplandi') {
           islem = `<select id="ek-${t.id}" class="adetKutu">
               <option value="bugday">Buğday</option>
               <option value="misir">Mısır</option></select>
@@ -1631,7 +1637,7 @@ async function tarlaYukle() {
         const buyumeDe = t.asama === 'ekili' && Number(t.kalanGun || 0) > 0;
         const olgunMu = t.asama === 'olgun' || (t.asama === 'ekili' && !buyumeDe);
         const isSecenek = buyumeDe
-          ? '<option value="hasat" disabled>Hasat (büyüme aşamasında)</option>'
+          ? '<option value="" disabled>Büyüyor · ilan açılamaz</option>'
           : (ekiliMi
             ? '<option value="hasat">Hasat</option>'
             : '<option value="ekim">Ekim</option><option value="hasat">Hasat</option>');
