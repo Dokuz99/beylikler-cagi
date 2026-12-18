@@ -46,12 +46,12 @@ async function register(pool, username, password, beylikId, cinsiyet = 'erkek') 
     if (!b.rowCount) throw new Error('Beylik bulunamadı');
 
     // Başlangıç akçesi ayarlardan okunur (varsayılan 50)
-    let akce = 50;
+    let akce = 60;
     try {
       const { rows: a } = await c.query(
         `SELECT value FROM game_config WHERE key = 'baslangic_akce'`);
-      if (a.length) akce = Number(String(a[0].value).replace(/^"|"$/g, '')) || 50;
-    } catch { akce = 50; }
+      if (a.length) akce = Number(String(a[0].value).replace(/^"|"$/g, '')) || 60;
+    } catch { akce = 60; }
 
     // Cinsiyet: kayıt sırasında seçilir; karakter figürü buna göre çizilir
     const cin = ['erkek', 'kadin'].includes(String(cinsiyet)) ? String(cinsiyet) : 'erkek';
@@ -77,12 +77,12 @@ async function register(pool, username, password, beylikId, cinsiyet = 'erkek') 
     // bulunur ve beylik ilanlarıyla ödünç alınır.
 
     // Yiyecek ve konut
-    let ekmek = 2;
+    let ekmek = 3;
     try {
       const { rows: e } = await c.query(
         `SELECT value FROM game_config WHERE key = 'baslangic_ekmek'`);
-      if (e.length) ekmek = Number(String(e[0].value).replace(/^"|"$/g, '')) || 2;
-    } catch { ekmek = 2; }
+      if (e.length) ekmek = Number(String(e[0].value).replace(/^"|"$/g, '')) || 3;
+    } catch { ekmek = 3; }
 
     await c.query(
       `INSERT INTO inventory (player_id, item_id, qty) VALUES ($1,'ekmek',$2)
