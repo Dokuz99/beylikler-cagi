@@ -3102,13 +3102,16 @@ async function adminYukle() {
 
   // Beylikler
   $('#adminBeylikler').innerHTML = '<table><tr><th>Beylik</th><th>Hazine</th><th>Saygınlık</th>' +
-    '<th>Vergi %</th><th>Sur</th><th>Kıtlık</th><th>Hastalık</th><th>Savaş</th><th></th></tr>' +
+    '<th>Vergi %</th><th>Sur (1=var)</th><th>Kıtlık</th><th>Hastalık</th><th>Savaş</th><th></th></tr>' +
     v.beylikler.map(b => `<tr>
       <td>${b.ad}</td>
       <td><input id="bh-${b.id}" value="${b.hazine}" style="width:90px"></td>
       <td><input id="bs-${b.id}" value="${Number(b.sayginlik).toFixed(0)}" style="width:70px"></td>
       <td><input id="bv-${b.id}" value="${b.vergi_oran}" style="width:60px"></td>
-      <td><input id="bsur-${b.id}" value="${Number(b.sur || 0)}" style="width:70px"></td>
+      <td><select id="bsur-${b.id}" style="width:70px">
+        <option value="0"${Number(b.sur || 0) === 0 ? ' selected' : ''}>0 · yok</option>
+        <option value="1"${Number(b.sur || 0) > 0 ? ' selected' : ''}>1 · var</option>
+      </select></td>
       <td><input type="checkbox" id="bk-${b.id}"${b.kutluk ? ' checked' : ''}></td>
       <td><input type="checkbox" id="bha-${b.id}"${b.hastalik ? ' checked' : ''}></td>
       <td><input type="checkbox" id="bsv-${b.id}"${b.savas ? ' checked' : ''}></td>
@@ -3120,7 +3123,8 @@ async function adminYukle() {
       await api('/admin/beylik', { method: 'POST', body: JSON.stringify({
         hedef: Number(id), alanlar: {
           hazine: $(`#bh-${id}`).value, sayginlik: $(`#bs-${id}`).value,
-          vergi_oran: $(`#bv-${id}`).value, sur: $(`#bsur-${id}`).value,
+          vergi_oran: $(`#bv-${id}`).value,
+          sur: $(`#bsur-${id}`).value === '1' ? 'var' : '0',
           kutluk: $(`#bk-${id}`).checked,
           hastalik: $(`#bha-${id}`).checked, savas: $(`#bsv-${id}`).checked } }) });
       $('#hataBeylikAdmin').textContent = 'Beylik güncellendi.';

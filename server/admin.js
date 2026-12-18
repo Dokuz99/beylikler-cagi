@@ -498,6 +498,16 @@ async function beylikDuzenle(pool, playerId, beylikId, alanlar) {
     for (const [k, v] of Object.entries(alanlar)) {
       if (!izinli.includes(k)) continue;
       setler.push(`${k} = $${setler.length + 1}`);
+      if (k === 'sur') {
+        // 'var' -> ayardaki savunma degeri, aksi halde 0
+        if (v === 'var' || v === true || v === 'true') {
+          const { rows: [ay] } = await c.query(
+            `SELECT value FROM game_config WHERE key='sur_savunma'`);
+          const ham = ay && ay.value;
+          degerler.push(Number(typeof ham === 'object' ? ham : JSON.parse(ham || '100')) || 100);
+        } else degerler.push(0);
+        continue;
+      }
       degerler.push(['kutluk', 'hastalik', 'savas'].includes(k)
         ? (v === true || v === 'true') : Number(v));
     }
