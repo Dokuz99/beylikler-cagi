@@ -308,6 +308,10 @@ async function hayvanAl(pool, playerId, tur) {
       `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [fiyat, playerId]);
     if (!rowCount) throw new Error(`Fiyat ${fiyat} akçe, akçen yetmiyor`);
 
+    // Once beylik havuzundan dus; orada yoksa satis yine gecer
+    await c.query(
+      `UPDATE beylik_hayvan SET adet = adet - 1
+        WHERE beylik_id=$1 AND tur=$2 AND adet > 0`, [a.beylik_id, tur]).catch(() => {});
     await c.query(`INSERT INTO hayvanlar (agil_id, tur) VALUES ($1,$2)`, [a.id, tur]);
     await merkez.satisKaydet(c, a.beylik_id, tur);
     return { tur, fiyat, adet: Number(mevcut.n) + 1, kapasite };

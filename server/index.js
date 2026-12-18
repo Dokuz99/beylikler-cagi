@@ -233,6 +233,10 @@ app.post('/api/beylik2/istifa', wrap(async r => beylik.istifa(pool, uid(r))));
 app.post('/api/beylik2/durum', wrap(async r =>
   beylik.durumAyarla(pool, uid(r), String(r.body.alan || ''), r.body.deger)));
 // Gün sonunu elle çalıştır (test için)
+// Merkez agili: yalnizca Bey ve Defterdar gorur
+app.get('/api/beylik2/merkezagil', wrap(async r => beylik.merkezAgil(pool, uid(r))));
+app.post('/api/beylik2/merkezagil/al', wrap(async r =>
+  beylik.merkezAgilAl(pool, uid(r), String(r.body.tur || ''), Number(r.body.adet || 1))));
 app.post('/api/beylik2/gunsonu', wrap(async () => beylik.gunSonu(pool)));
 
 // --- MESLEK VE ATOLYE -------------------------------------------------------

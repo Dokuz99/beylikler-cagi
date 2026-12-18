@@ -25,6 +25,11 @@ async function dongu(pool) {
   } catch (e) { console.error('Karakter gün sonu hatası:', e.message); }
 
   try {
+    try {
+      const ma = await beylik.merkezAgilGun(pool);
+      console.log('Gün sonu — merkez ağılı: ' + ma.islenen + ' beylik');
+    } catch (e) { console.error('Merkez ağılı hatası:', e.message); }
+
     const s = await secim.secimGunSonu(pool);
     if (s.rapor.length)
       console.log('Gün sonu — seçim: ' +

@@ -197,6 +197,99 @@ async function durumAyarla(pool, playerId, alan, deger) {
 }
 
 // Gün sonu: vergi topla ve saygınlığı güncelle
+
+// --- MERKEZ AGILI: yalnizca Bey ve Defterdar gorur ---------------------------
+const HAYVANLAR = ['tavuk', 'koyun', 'inek', 'dana'];
+const HAYVAN_AD = { tavuk: 'Tavuk', koyun: 'Koyun', inek: 'İnek', dana: 'Dana' };
+
+// Merkez agilindaki stogu getir; kayit yoksa 100 ile baslat
+async function merkezAgil(pool, playerId) {
+  const c = await pool.connect();
+  try {
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    const onay = require('./onay');
+    const y = await onay.yetkili(c, p.beylik_id, playerId, 'merkezagil').catch(() => ({ yetkili: false }));
+    const { rows: [b] } = await c.query(
+      `SELECT id, ad, hazine FROM beyliks WHERE id=$1`, [p.beylik_id]);
+
+    for (const t of HAYVANLAR) {
+      await c.query(
+        `INSERT INTO beylik_agil (beylik_id, hayvan_turu, adet) VALUES ($1,$2,100)
+         ON CONFLICT (beylik_id, hayvan_turu) DO NOTHING`, [p.beylik_id, t]);
+    }
+    const { rows } = await c.query(
+      `SELECT hayvan_turu, adet FROM beylik_agil WHERE beylik_id=$1`, [p.beylik_id]);
+    return {
+      yetkili: !!y.yetkili, gorev: y.gorev || null,
+      beylik: b.ad, hazine: b.hazine,
+      stok: rows.map(r => ({ tur: r.hayvan_turu, ad: HAYVAN_AD[r.hayvan_turu] || r.hayvan_turu,
+                             adet: Number(r.adet) }))
+    };
+  } finally { c.release(); }
+}
+
+// Defterdar merkez agilindan hayvan alir: hazineden duser, merkez stogu azalir
+async function merkezAgilAl(pool, playerId, tur, adet) {
+  adet = Number(adet);
+  if (!HAYVANLAR.includes(tur)) throw new Error('Geçersiz hayvan');
+  if (!Number.isInteger(adet) || adet < 1) throw new Error('Adet en az 1 olmalı');
+  return tx(pool, async c => {
+    const { rows: [p] } = await c.query(
+      `SELECT beylik_id FROM players WHERE id=$1`, [playerId]);
+    if (!p) throw new Error('Oyuncu bulunamadı');
+    const onay = require('./onay');
+    const y = await onay.yetkili(c, p.beylik_id, playerId, 'merkezagil');
+    if (!y.yetkili)
+      throw new Error('Merkez ağılından hayvan almaya yetkin yok');
+
+    const { rows: [stok] } = await c.query(
+      `SELECT adet FROM beylik_agil WHERE beylik_id=$1 AND hayvan_turu=$2 FOR UPDATE`,
+      [p.beylik_id, tur]);
+    if (!stok || Number(stok.adet) < adet)
+      throw new Error(`Merkez ağılında yeterli ${HAYVAN_AD[tur]} yok`);
+
+    const fiyat = sayi(duz(await ayar(c, 'merkez_hayvan_fiyat', 100)));
+    const toplam = fiyat * adet;
+    const { rows: [b] } = await c.query(
+      `SELECT hazine FROM beyliks WHERE id=$1 FOR UPDATE`, [p.beylik_id]);
+    if (Number(b.hazine) < toplam)
+      throw new Error(`Beylik hazinesi yetersiz: ${toplam} akçe gerekiyor, hazinede ${b.hazine}`);
+
+    await c.query(`UPDATE beyliks SET hazine = hazine - $1 WHERE id=$2`, [toplam, p.beylik_id]);
+    await c.query(
+      `UPDATE beylik_agil SET adet = adet - $1 WHERE beylik_id=$2 AND hayvan_turu=$3`,
+      [adet, p.beylik_id, tur]);
+    // Beylik merkezinin havuzuna ekle (beylik_hayvan): oyuncular buradan alir
+    await c.query(
+      `INSERT INTO beylik_hayvan (beylik_id, tur, adet) VALUES ($1,$2,$3)
+       ON CONFLICT (beylik_id, tur) DO UPDATE SET adet = beylik_hayvan.adet + $3`,
+      [p.beylik_id, tur, adet]);
+    await bildirim.ekle(c, { beylikId: p.beylik_id, tur: 'beylik', baslik: 'Merkez ağılından hayvan alındı',
+      mesaj: `${adet} ${HAYVAN_AD[tur]} · ${toplam} akçe hazineden düştü` });
+    return { tur, adet, toplam, fiyat };
+  });
+}
+
+// Gun sonu: merkez agilina her turden +2
+async function merkezAgilGun(pool) {
+  const c = await pool.connect();
+  try {
+    const artis = sayi(duz(await ayar(c, 'merkez_hayvan_gunluk', 2)));
+    const { rows: beylikler } = await c.query(`SELECT id FROM beyliks`);
+    for (const b of beylikler) {
+      for (const t of HAYVANLAR) {
+        await c.query(
+          `INSERT INTO beylik_agil (beylik_id, hayvan_turu, adet) VALUES ($1,$2,100)
+           ON CONFLICT (beylik_id, hayvan_turu) DO UPDATE SET adet = beylik_agil.adet + $3`,
+          [b.id, t, artis]).catch(() => {});
+      }
+    }
+    return { islenen: beylikler.length };
+  } finally { c.release(); }
+}
+
 async function gunSonu(pool) {
   const c = await pool.connect();
   try {
@@ -239,5 +332,5 @@ async function gunSonu(pool) {
   } finally { c.release(); }
 }
 
-module.exports = { durum, vergiAyarla, tahtaOtur, istifa, durumAyarla, sayginlikDegistir,
+module.exports = { merkezAgil, merkezAgilAl, merkezAgilGun, durum, vergiAyarla, tahtaOtur, istifa, durumAyarla, sayginlikDegistir,
   gunSonu, ayarlar };

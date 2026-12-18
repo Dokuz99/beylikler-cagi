@@ -231,6 +231,12 @@
 
     <!-- Yetkisiz oyuncuya gösterilen uyarı -->
     <p class="hata" id="askerUyari" hidden></p>
+    <div id="merkezAgil" hidden>
+      <h3>Merkez Ağılı <span class="bos">(yalnızca Bey ve Defterdar görür)</span></h3>
+      <p class="bos">Her gün sonunda her hayvandan +2 eklenir.</p>
+      <div id="merkezAgilStok"></div>
+      <p class="bos">Alınan hayvan beylik merkezi havuzuna eklenir; ücret beylik hazinesinden düşer.</p>
+    </div>
     <p class="hata" id="hataMerkez"></p>
   </section>
 
@@ -1888,6 +1894,39 @@ async function agilYukle() {
 }
 
 // --- BEYLİK MERKEZİ ---------------------------------------------------------
+// Merkez agili: yalnizca Bey ve Defterdar gorur
+const MERKEZ_HAYVAN = { tavuk: '🐔 Tavuk', koyun: '🐑 Koyun', inek: '🐄 İnek', dana: '🐂 Dana' };
+async function merkezAgilYukle() {
+  const kutu = $('#merkezAgil');
+  if (!kutu) return;
+  const stok = $('#merkezAgilStok');
+  try {
+    const v = await api('/beylik2/merkezagil');
+    if (!v.yetkili) { kutu.hidden = true; return; }
+    kutu.hidden = false;
+    stok.innerHTML = v.stok.map(x => `
+      <div class="satir">
+        <span>${MERKEZ_HAYVAN[x.tur] || x.tur}</span>
+        <strong>${x.adet} adet</strong>
+        <input type="number" min="1" value="1" id="magilAdet-${x.tur}" class="adetKutu" style="width:60px">
+        <button data-magil="${x.tur}">Al</button>
+      </div>`).join('')
+      + `<p class="bos">Hazine: ${v.hazine} akçe · Hayvan fiyatı panelden ayarlanır</p>`;
+    document.querySelectorAll('[data-magil]').forEach(b => b.onclick = async () => {
+      const tur = b.dataset.magil;
+      const adet = Number($(`#magilAdet-${tur}`).value) || 1;
+      try {
+        const out = await api('/beylik2/merkezagil/al', { method: 'POST',
+          body: JSON.stringify({ tur, adet }) });
+        alert(`${out.adet} ${out.tur} alındı. Hazineden ${out.toplam} akçe düştü.`);
+        await merkezAgilYukle();
+      } catch (e) { $('#hataMerkez').textContent = e.message; }
+    });
+  } catch (e) {
+    kutu.hidden = true;
+  }
+}
+
 async function merkezYukle() {
   let v;
   try {
@@ -2041,6 +2080,7 @@ async function merkezYukle() {
   $('#merkezIlan').querySelector('button').disabled = !maden.length;
   await beylikYukle();
   await onayYukle();
+  await merkezAgilYukle().catch(() => {});
 }
 
 // --- ONAY BEKLEYEN İŞLEMLER -------------------------------------------------
