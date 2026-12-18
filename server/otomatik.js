@@ -194,6 +194,62 @@ async function tarlaBitir(c, cal) {
   const { rows: [t] } = await c.query(
     `SELECT * FROM tarlalar WHERE id=$1 FOR UPDATE`, [cal.urun_id]);
   if (!t) return 'tarla bulunamadı';
+
+  // Ekme suresi doldu: tarla artik 'ekili' ve olgunlasma sayaci baslar
+  if (t.asama === 'ekiliyor') {
+    await c.query(`UPDATE tarlalar SET asama='ekili' WHERE id=$1`, [t.id])
+      .catch(e => { if (e.code !== '42703') throw e; });
+    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+    await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
+    await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Ekim tamamlandı',
+      mesaj: `${t.urun} ekildi · olgunlaşma ${new Date(t.olgun_beklenen).toLocaleString('tr-TR')}` });
+    return `ekim bitti → ekili`;
+  }
+
+  // Bicme suresi doldu: urun envantere duser, tarla bosa doner
+  if (t.asama === 'biciliyor') {
+    // Ekme suresi doldu: tarla 'ekili' olur, olgunlasma sayaci baslar
+  if (t.asama === 'ekiliyor') {
+    await c.query(`UPDATE tarlalar SET asama='ekili' WHERE id=$1`, [t.id])
+      .catch(e => { if (e.code !== '42703') throw e; });
+    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+    await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
+    await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Ekim tamamlandi',
+      mesaj: `${t.urun} ekildi` });
+    return 'ekim bitti -> ekili';
+  }
+
+  // Bicme suresi doldu: urun envantere duser, tarla bosa doner
+  if (t.asama === 'biciliyor') {
+    const olcek2 = await gucOlcek(c, cal.player_id);
+    const mn = sayi(duz(await ayar(c, 'verim_min', 6)));
+    const mx = sayi(duz(await ayar(c, 'verim_max', 10)));
+    const n2 = Math.max(1, Math.round((mn + Math.random() * (mx - mn)) * olcek2));
+    await inv.ekle(c, cal.player_id, t.urun, n2);
+    await c.query(`UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now() WHERE id=$1`, [t.id])
+      .catch(e => { if (e.code !== '42703') throw e; });
+    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+    await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
+    await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Hasat bitti',
+      mesaj: `${n2} adet ${t.urun} envanterine eklendi` });
+    return 'hasat bitti -> ' + n2;
+  }
+
+  const olcek = await gucOlcek(c, cal.player_id);
+    const min = sayi(duz(await ayar(c, 'verim_min', 6)));
+    const max = sayi(duz(await ayar(c, 'verim_max', 10)));
+    const n = Math.max(1, Math.round((min + Math.random() * (max - min)) * olcek));
+    await inv.ekle(c, cal.player_id, t.urun, n);
+    await c.query(
+      `UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now(), kilitli=FALSE WHERE id=$1`, [t.id])
+      .catch(e => { if (e.code !== '42703') throw e; });
+    await c.query(`UPDATE calismalar SET bitti=TRUE, teslim=TRUE WHERE id=$1`, [cal.id]);
+    await c.query(`UPDATE players SET busy_until=NULL, busy_reason=NULL WHERE id=$1`, [cal.player_id]);
+    await bildirim.ekle(c, { playerId: cal.player_id, tur: 'islem', baslik: 'Hasat bitti',
+      mesaj: `${n} adet ${t.urun} envanterine eklendi` });
+    return `hasat bitti → ${n} ${t.urun}`;
+  }
+
   const olcek = await gucOlcek(c, cal.player_id);
   const min = sayi(duz(await ayar(c, 'verim_min', 6)));
   const max = sayi(duz(await ayar(c, 'verim_max', 10)));

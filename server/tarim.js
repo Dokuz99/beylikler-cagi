@@ -171,17 +171,22 @@ async function ek(pool, playerId, tarlaId, urun) {
     }
 
     const yonetici = await adminMi(c, playerId);
-    const olgun = yonetici
-      ? new Date(Date.now() + 1000)
-      : dkEkle(await sureler.dk(c, 'ekme_dk', 60)
-               + await sureler.dk(c, urun === 'misir' ? 'misir_olgun_dk' : 'bugday_olgun_dk',
-                                  urun === 'misir' ? 300 : 360));
+    const ekmeDk = await sureler.dk(c, 'ekme_dk', 60);
+    const olgunDk = await sureler.dk(c, urun === 'misir' ? 'misir_olgun_dk' : 'bugday_olgun_dk',
+                                     urun === 'misir' ? 300 : 360);
+    // Ekme suresi ayri bir asama: once 'ekiliyor', sure dolunca 'ekili' olur
+    // ve olgunlasma sayaci O ZAMAN baslar. Iki sure ust uste binmez.
+    const ekimBitis = yonetici ? new Date(Date.now() + 1000) : dkEkle(ekmeDk);
+    const olgun = yonetici ? new Date(Date.now() + 1000) : dkEkle(ekmeDk + olgunDk);
     await c.query(
-      `UPDATE tarlalar SET urun=$2, asama='ekili', ekim=now(), olgun_beklenen=$3,
+      `UPDATE tarlalar SET urun=$2, asama='ekiliyor', ekim=now(), olgun_beklenen=$3,
               hasat_beklenen=NULL WHERE id=$1`, [tarlaId, urun, olgun]);
-    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Tarla ekildi',
-      mesaj: `${URUN[urun].ad} · olgunlaşma ${new Date(olgun).toLocaleString('tr-TR')}` });
-    return { tarlaId, urun, olgun_beklenen: olgun };
+    await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
+      [playerId, ekimBitis, `${URUN[urun].ad} ekiyor`]).catch(() => {});
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Tarla ekiliyor',
+      mesaj: `${URUN[urun].ad} · ekim ${new Date(ekimBitis).toLocaleString('tr-TR')} ·
+        olgunlaşma ${new Date(olgun).toLocaleString('tr-TR')}` });
+    return { tarlaId, urun, olgun_beklenen: olgun, ekim_bitis: ekimBitis };
   });
 }
 
@@ -205,12 +210,17 @@ async function topla(pool, playerId, tarlaId) {
     const oran = 0.5 * Number(t.verim) + 0.5 * (Number(p.guc) / 250);
     const miktar = Math.max(min, Math.round(min + (max - min) * oran));
 
-    await inv.ekle(c, playerId, t.urun, miktar);
+    // Bicme de sure alir: once 'biciliyor', sure dolunca urun envantere duser.
+    const bicmeDk = await sureler.dk(c, 'bicme_dk', 60);
+    const bicBitis = yonetici2 ? new Date(Date.now() + 1000) : dkEkle(bicmeDk);
     await c.query(
-      `UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now() WHERE id=$1`, [tarlaId]);
-    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Hasat yapıldı',
-      mesaj: `${miktar} adet ${t.urun} envanterine eklendi` });
-    return { urun: t.urun, miktar };
+      `UPDATE tarlalar SET asama='biciliyor', hasat_beklenen=$2 WHERE id=$1`,
+      [tarlaId, bicBitis]);
+    await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
+      [playerId, bicBitis, 'Hasat yapıyor']).catch(() => {});
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Hasat başladı',
+      mesaj: `${t.urun} · biçme ${new Date(bicBitis).toLocaleString('tr-TR')}` });
+    return { urun: t.urun, miktar, bicme_bitis: bicBitis };
   });
 }
 
