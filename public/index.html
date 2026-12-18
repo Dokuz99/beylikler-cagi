@@ -938,10 +938,15 @@ async function envanterYukle() {
     : `<p class="bos">Çadırın henüz kurulu değil. Envanter listesinden
        "Çadırı kur" dersen ${d.kapasite} birimlik depo açılır.</p>`;
 
-  // Agirlik: /envanter ucundan gelen deger kullanilir
-  { const a = Number(v.envanter && v.envanter.agirlik) || 0;
-    const limHam = v.envanter && v.envanter.limit;
-    const lim = (limHam === 0 || limHam === '0') ? 0 : (Number(limHam) || 50);
+  // Agirlik: urun listesinden toplanir. Boylece cadir kurulu olsun
+  // ya da olmasin ayni deger yazilir.
+  { let a = 0, lim = 50;
+    try {
+      const ev = await api('/karakter');
+      a = Number(ev.envanter && ev.envanter.agirlik) || 0;
+      const lh = ev.envanter && ev.envanter.limit;
+      if (lh === 0 || lh === '0') lim = 0; else lim = Number(lh) || 50;
+    } catch {}
     $('#envDoluluk').style.width = lim > 0
       ? Math.min(100, (a / lim) * 100) + '%' : '100%';
     $('#envYazi').textContent = lim > 0
