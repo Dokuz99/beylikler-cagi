@@ -1093,7 +1093,7 @@ async function envanterYukle() {
 async function dogaYukle() {
   const v = await api('/doga');
   $('#dogaYer').textContent = v.beylik + (v.kendi_beyligim ? ' (kendi beyliğin)' : '');
-  if ($('#dogaBilgi')) $('#dogaBilgi').innerHTML =
+  if ($('#dogaBilgi')) if ($('#dogaBilgi')) $('#dogaBilgi').innerHTML =
     `Deniz: ${v.deniz ? 'var' : 'yok'} · Orman: ${v.orman ? 'var' : 'yok'}`
     + ` · Baltan: ${v.balta} · Kazman: ${v.kazma}`
     + (v.balikRenk
@@ -1153,13 +1153,13 @@ async function dogaYukle() {
   if (v.calisma) {
     const bitti = new Date(v.calisma.bitis) <= new Date();
     geriSayimBaslat([['dogaGeri', v.calisma.bitis]]);
-    if ($('#dogaCalisma')) $('#dogaCalisma').innerHTML = `<p>Devam eden iş: <strong>${v.calisma.urun_id || v.calisma.tip}</strong>
+    if ($('#dogaCalisma')) if ($('#dogaCalisma')) $('#dogaCalisma').innerHTML = `<p>Devam eden iş: <strong>${v.calisma.urun_id || v.calisma.tip}</strong>
       <span class="bos">· kalan <span id="dogaGeri">${kalanSure(v.calisma.bitis)}</span></span></p>
       ${bitti
         ? '<p class="bos">İş bitti; ürün kendiliğinden envanterine eklenir.</p>'
         : '<p class="bos">Süre dolunca ürün kendiliğinden envanterine eklenir.</p>'}`;
   } else {
-    if ($('#dogaCalisma')) $('#dogaCalisma').innerHTML = '';
+    if ($('#dogaCalisma')) if ($('#dogaCalisma')) $('#dogaCalisma').innerHTML = '';
   }
 }
 
