@@ -2615,7 +2615,10 @@ function gorevPanelKur(v) {
       + '<option value="tarla_fiyat">Tarla</option><option value="agil_fiyat">Ağıl</option>'
       + '<option value="tavuk">Tavuk</option><option value="koyun">Koyun</option>'
       + '<option value="inek">İnek</option><option value="dana">Dana</option></select>'
-      + ' <input id="gv-deger" type="number" min="1" value="100" style="width:80px"> akçe',
+      + ' <input id="gv-deger" type="number" min="1" value="100" style="width:80px"> akçe'
+      + ' <span id="gv-adetKutu"><b>Adet:</b>'
+      + ' <input id="gv-adet" type="number" min="0" value="0" style="width:60px">'
+      + ' <span class="bos">yalnızca hayvanda; Bey onaylayınca beylik stoğuna eklenir</span></span>',
     savas: () => '<b>Savaş:</b> <select id="gv-tur"><option value="toplama">Asker toplama çağrısı</option>'
       + '<option value="baslat">Savaş ilan et</option><option value="bitir">Savaşı bitir</option></select>'
       + ' <input id="gv-adet" type="number" min="1" value="10" style="width:70px" placeholder="Asker">'
@@ -2650,12 +2653,23 @@ function gorevPanelKur(v) {
       </div>`).join('')
     : '<p class="bos">Yetkili işlem yok.</p>';
 
+  // Tarla/agil fiyatinda adet gerekmez; yalnizca hayvanda gorunur
+  const magilAlan = $('#gv-alan'), magilKutu = $('#gv-adetKutu');
+  if (magilAlan && magilKutu) {
+    const magilGizle = () => {
+      const hayvanMi = !['tarla_fiyat', 'agil_fiyat'].includes(magilAlan.value);
+      magilKutu.style.display = hayvanMi ? '' : 'none';
+    };
+    magilAlan.onchange = magilGizle; magilGizle();
+  }
+
   $$('[data-gorev-gonder]').forEach(b => b.onclick = async () => {
     const islem = b.dataset.gorevGonder;
     const deger = (id) => { const e = $(`#${id}`); return e ? e.value : undefined; };
     let veri = {};
     if (islem === 'vergi') veri = { oran: Number(deger('gv-oran')) };
-    if (islem === 'fiyat') veri = { alan: deger('gv-alan'), deger: Number(deger('gv-deger')) };
+    if (islem === 'fiyat') veri = { alan: deger('gv-alan'), deger: Number(deger('gv-deger')),
+      adet: Number(deger('gv-adet') || 0) };
     if (islem === 'savas') veri = { tur: deger('gv-tur'), adet: Number(deger('gv-adet')),
       hedefId: deger('gv-hedef') ? Number(deger('gv-hedef')) : null };
     if (islem === 'nobet') veri = { kisi: Number(deger('gv-kisi')) };

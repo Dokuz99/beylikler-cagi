@@ -365,12 +365,42 @@ async function uygula(c, beylikId, islem, veri) {
       throw new Error('Fiyat 1-5000 arasında olmalı');
     if (alan === 'tarla_fiyat' || alan === 'agil_fiyat') {
       await c.query(`UPDATE beyliks SET ${alan}=$1 WHERE id=$2`, [v, beylikId]);
-    } else {
-      await c.query(
-        `UPDATE beyliks SET fiyatlar = jsonb_set(fiyatlar, ARRAY[$1], to_jsonb($2::int))
-          WHERE id=$3`, [alan, v, beylikId]);
+      return { ozet: `${alan} = ${v} akçe` };
     }
-    return { ozet: `${alan} = ${v} akçe` };
+
+    // Hayvan fiyati: hem satis fiyati yazilir hem stok eklenir
+    await c.query(
+      `UPDATE beyliks SET fiyatlar = jsonb_set(fiyatlar, ARRAY[$1], to_jsonb($2::int))
+        WHERE id=$3`, [alan, v, beylikId]);
+
+    const adet = Math.max(0, Number(veri.adet || 0));
+    if (adet > 0) {
+      // Once merkez agilindan dus
+      const { rows: [stok] } = await c.query(
+        `SELECT adet FROM beylik_agil WHERE beylik_id=$1 AND hayvan_turu=$2`,
+        [beylikId, alan]).catch(() => ({ rows: [null] }));
+      if (!stok || Number(stok.adet) < adet)
+        throw new Error(`Merkez agilinda yeterli ${alan} yok (istenen ${adet})`);
+
+      const birim = sayi(duz(await ayar(c, 'merkez_fiyat_' + alan, 100)));
+      const toplam = birim * adet;
+      const { rows: [b] } = await c.query(
+        `SELECT hazine FROM beyliks WHERE id=$1 FOR UPDATE`, [beylikId]);
+      if (Number(b.hazine) < toplam)
+        throw new Error(`Beylik hazinesi yetersiz: ${toplam} akçe gerekiyor, hazinede ${b.hazine}`);
+
+      await c.query(`UPDATE beyliks SET hazine = hazine - $1 WHERE id=$2`, [toplam, beylikId]);
+      await c.query(
+        `UPDATE beylik_agil SET adet = adet - $1 WHERE beylik_id=$2 AND hayvan_turu=$3`,
+        [adet, beylikId, alan]);
+      // Beylik merkezi havuzuna ekle: oyuncular buradan alir
+      await c.query(
+        `INSERT INTO beylik_hayvan (beylik_id, tur, adet) VALUES ($1,$2,$3)
+         ON CONFLICT (beylik_id, tur) DO UPDATE SET adet = beylik_hayvan.adet + $3`,
+        [beylikId, alan, adet]);
+      return { ozet: `${adet} ${alan} · satış ${v} akçe · hazineden ${toplam} akçe` };
+    }
+    return { ozet: `${alan} = ${v} akçe (stok eklenmedi)` };
   }
 
   if (islem === 'savas') {
