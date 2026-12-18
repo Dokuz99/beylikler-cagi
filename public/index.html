@@ -2387,9 +2387,9 @@ async function divanSayfaAc(v) {
   $('#sayfaDivan').hidden = false;
 
   $('#divanAd').textContent = v.beylik ? v.beylik.ad : '';
-  $('#divanKimlik').textContent = v.gorevAd
-    ? `Görevin: ${v.gorevAd}. Yetkili olduğun işlemler aşağıda.`
-    : '';
+  $('#divanKimlik').textContent = v.gorev === 'bey'
+    ? `Görevin: ${v.gorevAd}. Divanın önerilerini onaylar, divan görevlerini sen verirsin.`
+    : (v.gorevAd ? `Görevin: ${v.gorevAd}. Yetkili olduğun işlemler aşağıda.` : '');
 
   // Bey: yönetim ve divan atama. Görevli: yalnızca kendi işlemleri.
   const beyMi = v.gorev === 'bey';
