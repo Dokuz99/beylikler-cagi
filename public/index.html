@@ -189,6 +189,31 @@
     <div id="uzakIlanlar"></div>
 
     <div id="beylikEnvanter"></div>
+
+    <div id="beyOzet">
+      <h3>Beylik Durumu</h3>
+      <div class="kartlar">
+        <div class="kart"><span class="etiket">Hazine</span><strong id="beyHazine">—</strong></div>
+        <div class="kart"><span class="etiket">Depo kalemi</span><strong id="beyKalem">—</strong></div>
+        <div class="kart"><span class="etiket">Oyuncu</span><strong id="beyOyuncu">—</strong></div>
+      </div>
+      <div id="beyStok"></div>
+    </div>
+
+    <div id="beyTalepler">
+      <h3>Talep edilen görevler <span class="bos">(divanın önerileri)</span></h3>
+      <div id="beyTalepListe"></div>
+      <p class="bos" id="beyTalepBos" hidden>Onay bekleyen öneri yok.</p>
+    </div>
+
+    <div id="beyDuyuru">
+      <h3>Beyliğe duyuru gönder</h3>
+      <textarea id="beyDuyuruMetin" rows="3" maxlength="300"
+        placeholder="Beylik oyuncularına duyurmak istediğin metin" style="width:100%"></textarea>
+      <button id="beyDuyuruGonder">Duyuruyu gönder</button>
+      <p class="bos">Duyuru, beyliğindeki bütün oyunculara bildirim olarak gider.</p>
+      <p class="hata" id="hataDuyuru"></p>
+    </div>
   </section>
 
   <section id="sayfaPazar" class="sayfa" hidden>
@@ -2124,9 +2149,82 @@ async function merkezYukle() {
   $('#merkezIlan').querySelector('button').disabled = !maden.length;
   await beylikYukle();
   await onayYukle();
+  await beyPanelKur(v).catch(() => {});
+  beyDuyuruKur();
 }
 
 // --- ONAY BEKLEYEN İŞLEMLER -------------------------------------------------
+// Bey: beylik ozeti, talepler ve duyuru
+async function beyPanelKur(v) {
+  const haz = $('#beyHazine');
+  if (haz) haz.textContent = `${v.hazine} akçe`;
+  const kal = $('#beyKalem');
+  if (kal) kal.textContent = `${(v.beylikEnvanter || []).length} kalem`;
+  const oy = $('#beyOyuncu');
+  if (oy) oy.textContent = `${v.sayi || '—'} oyuncu`;
+
+  const stok = $('#beyStok');
+  if (stok) {
+    stok.innerHTML = (v.beylikEnvanter || []).length
+      ? '<table><tr><th>Ürün</th><th>Adet</th></tr>'
+        + v.beylikEnvanter.map(a => `<tr><td>${a.ad}</td><td>${a.qty}</td></tr>`).join('')
+        + '</table>'
+      : '<p class="bos">Beylik deposu boş.</p>';
+  }
+
+  const liste = $('#beyTalepListe'), bos = $('#beyTalepBos');
+  if (liste) {
+    // Talepler /onay ucundan gelir; /merkez yanitinda bekleyen yoktur
+    const onayVeri = await api('/onay').catch(() => ({ bekleyen: [] }));
+    const bekle = (onayVeri.bekleyen || []);
+    liste.innerHTML = bekle.map(o => `
+      <div class="gvKart">
+        <div class="gvSatir"><b>${o.islemAd || o.islem}</b>
+          <span class="bos">${o.isteyenAd || o.isteyen || ''}</span></div>
+        <div class="gvSatir">${o.ozet ? o.ozet : ''}</div>
+        <div class="gvSatir">
+          <input id="beyNot-${o.id}" placeholder="Karar notu (sebep)" style="width:200px">
+          <button data-beyonay="${o.id}">Onayla</button>
+          <button data-beyred="${o.id}">Reddet</button>
+        </div>
+      </div>`).join('');
+    if (bos) bos.hidden = bekle.length > 0;
+    document.querySelectorAll('[data-beyonay]').forEach(b => b.onclick = async () => {
+      try {
+        await api('/onay/karar', { method: 'POST',
+          body: JSON.stringify({ onayId: Number(b.dataset.beyonay), kabul: true,
+            not: $('#beyNot-' + b.dataset.beyonay)?.value || '' }) });
+        await beylikYukle(); await onayYukle();
+      } catch (e) { $('#hataMerkez').textContent = e.message; }
+    });
+    document.querySelectorAll('[data-beyred]').forEach(b => b.onclick = async () => {
+      try {
+        await api('/onay/karar', { method: 'POST',
+          body: JSON.stringify({ onayId: Number(b.dataset.beyred), kabul: false,
+            not: $('#beyNot-' + b.dataset.beyred)?.value || '' }) });
+        await beylikYukle(); await onayYukle();
+      } catch (e) { $('#hataMerkez').textContent = e.message; }
+    });
+  }
+}
+
+async function beyDuyuruKur() {
+  const b = $('#beyDuyuruGonder');
+  if (!b) return;
+  b.onclick = async () => {
+    const metin = ($('#beyDuyuruMetin')?.value || '').trim();
+    const hata = $('#hataDuyuru');
+    if (hata) hata.textContent = '';
+    if (metin.length < 3) { if (hata) hata.textContent = 'Duyuru en az 3 karakter olmalı'; return; }
+    try {
+      const out = await api('/bildirimler/duyuru', { method: 'POST',
+        body: JSON.stringify({ baslik: 'Beylik duyurusu', mesaj: metin }) });
+      alert(`Duyuru gönderildi${out.kisi ? ': ' + out.kisi + ' oyuncuya ulaştı' : ''}.`);
+      $('#beyDuyuruMetin').value = '';
+    } catch (e) { if (hata) hata.textContent = e.message; }
+  };
+}
+
 async function onayYukle() {
   const v = await api('/onay');
   const kutu = $('#onayKutu');
