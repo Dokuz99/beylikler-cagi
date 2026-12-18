@@ -48,6 +48,11 @@ async function gorevi(c, beylikId, playerId) {
 
 // Bu oyuncu bu işlemi yapmaya yetkili mi?
 async function yetkili(c, beylikId, playerId, islem) {
+  // Yonetici her islemi yapar: gorev kaydi gerekmez
+  const { rows: [adm] } = await c.query(
+    `SELECT admin FROM players WHERE id=$1`, [playerId]).catch(() => ({ rows: [null] }));
+  if (adm && adm.admin) return { yetkili: true, gorev: 'admin', bey: false, admin: true };
+
   const g = await gorevi(c, beylikId, playerId);
   if (!g) return { yetkili: false, gorev: null, bey: false };
   return { yetkili: (YETKI[g] || []).includes(islem), gorev: g, bey: g === 'bey' };
