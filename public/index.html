@@ -2241,7 +2241,7 @@ async function beyPanelKur(v) {
         <div class="gvSatir"><span class="gvEtiket">İsteyen</span>
           <span>${o.isteyenAd || o.isteyen || '—'}</span></div>
         <div class="gvSatir"><span class="gvEtiket">Talep</span>
-          <span>${onayOzet(o) || '—'}</span></div>
+          <span>${onayOzet(o, o.veri) || '—'}</span></div>
         <div class="gvSatir"><span class="gvEtiket">Neden</span>
           <input id="beyNot-${o.id}" placeholder="Karar nedenini yaz" style="width:220px"></div>
         <div class="gvSatir">
