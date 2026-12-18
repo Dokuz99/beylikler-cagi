@@ -13,6 +13,7 @@
     <button data-sayfa="karakter" class="aktif">Karakter</button>
     <button data-sayfa="harita">Harita</button>
     <button data-sayfa="cadir">Çadır</button>
+    <button data-sayfa="doga">Doğa</button>
     <button data-sayfa="ilanlar">İş İlanları</button>
     <button data-sayfa="pazar">Pazar</button>
     <button data-sayfa="merkez">Beylik Merkezi</button>
@@ -75,22 +76,22 @@
     <p class="bos" id="beylikOzet"></p>
     <p class="hata" id="seyahatBilgi"></p>
 
+    <h3>Envanter</h3>
+    <div class="cubuk"><div id="envDoluluk"></div></div>
+    <p class="etiket" id="envYazi"></p>
     <h3>Karakterin</h3>
     <div class="figurKutu">
       <div id="karakterFigur"></div>
       <div class="figurYan">
-        <p class="bos adminNot">Cinsiyet kayıtta seçilir ve oyun içinde değişmez.</p>
+        <p class="bos">Cinsiyet kayıtta seçilir ve oyun içinde değişmez.</p>
         <h4>Giyilenler</h4>
         <div id="giyilenListe"></div>
       </div>
     </div>
 
-    <h4>Envanter · <span id="envYazi"></span></h4>
-    <div class="cubuk"><div id="envDoluluk"></div></div>
-
     <div id="envListe"></div>
     <p class="hata" id="hataIslem"></p>
-    <p class="bos adminNot">Yalnızca üzerinde taşıdığın ürünler görünür; depoya bıraktıkların burada çıkmaz.
+    <p class="bos">Yalnızca üzerinde taşıdığın ürünler görünür; depoya bıraktıkların burada çıkmaz.
       Sat: birim fiyat 1-20 akçe arasıdır, elinde birden fazla varsa adet seçersin.</p>
 
     <h3>Karın</h3>
@@ -98,7 +99,7 @@
     <p class="etiket" id="karinYazi"></p>
     <p class="bos" id="karinNot"></p>
 
-    <p class="bos adminNot">Karın 3 birimde doyar. Yiyecekler envanter listesindeki "Ye" düğmesiyle yenir.
+    <p class="bos">Karın 3 birimde doyar. Yiyecekler envanter listesindeki "Ye" düğmesiyle yenir.
       Gün sonunda karın dolmamışsa rastgele iki özellikten 2'şer puan kaybedersin.</p>
   </section>
 
@@ -119,7 +120,7 @@
       <div id="yolYoldakiler"></div>
 
       <h4>Yol Sohbeti</h4>
-      <p class="bos adminNot">Aynı güzergâhta olanlar burada konuşur. Gidiş ve dönüş aynı odadır.</p>
+      <p class="bos">Aynı güzergâhta olanlar burada konuşur. Gidiş ve dönüş aynı odadır.</p>
       <div id="yolSohbet" class="kutu"></div>
       <div class="satir">
         <input id="yolMesaj" maxlength="300" placeholder="Mesaj yaz">
@@ -127,30 +128,11 @@
       </div>
 
       <h4>Haydutluk</h4>
-      <p class="bos adminNot">Yolda olduğun için aynı güzergâhtaki bir yolcuya saldırabilirsin.
+      <p class="bos">Yolda olduğun için aynı güzergâhtaki bir yolcuya saldırabilirsin.
         Kazanırsan soyulandan pay alırsın; kaybedersen hiçbir şey alamazsın.</p>
       <div id="yolHaydut"></div>
       <p class="hata" id="hataHaydut"></p>
     </div>
-  
-
-  <div id="dogaBolum">
-    <h3>Doğa — <span id="dogaYer"></span></h2>
-    <p class="bos" id="dogaBilgi"></p>
-    <div class="satir" id="dogaDugmeler">
-      <button id="balikBtn">Oltayla balık tut</button>
-      <button id="kayikBtn">Kayıkla balık tut</button>
-      <button id="odunBtn">Odun kes (1 iş günü)</button>
-    </div>
-    <p class="bos" id="dogaYok"></p>
-    <div id="madenKutu"></div>
-    <p class="hata" id="hataDoga"></p>
-    <div id="dogaCalisma"></div>
-    <p class="bos adminNot">Bu işler bulunduğun beyliğe göredir. Maden çıkarma doğada yok; beylik iş ilanıyla yapılır. Balık yalnızca deniz kıyısındaki beyliğin
-      içindeyken tutulur, odun yalnızca ormanı olan beyliğin içindeyken kesilir, maden yalnızca
-      o beyliğin kendi madeninde çıkarılır. Çıkan ürün senin envanterinde kalır.
-      Başka beyliğin kaynağını kullanmak için oraya seyahat etmelisin.</p>
-  </div>
   </section>
 
   <section id="sayfaCadir" class="sayfa" hidden>
@@ -158,20 +140,20 @@
     <div id="cadirDurum"></div>
     <p class="hata" id="hataDepo"></p>
 
-    <p class="bos adminNot">Üzerindeki ve depondaki ürünler Karakter sekmesinde görünür.
+    <p class="bos">Üzerindeki ve depondaki ürünler Karakter sekmesinde görünür.
       Burada çadırın, deposu, tarlan ve ağılın yer alır.</p>
 
     <h3>Tarla</h3>
     <div id="tarlaDurum"></div>
     <p class="hata" id="hataTarla"></p>
-    <p class="bos adminNot">Buğday: 1 gün ekme, 6 gün olgunlaşma, 1 gün biçme.
+    <p class="bos">Buğday: 1 gün ekme, 6 gün olgunlaşma, 1 gün biçme.
       Mısır: 1 gün ekme, 5 gün olgunlaşma, 1 gün toplama.
       Tohum envanterinde olmalı; pazarda 1 akçeye satılır.</p>
 
     <h3>Ağıl</h3>
     <div id="agilDurum"></div>
     <p class="hata" id="hataAgil"></p>
-    <p class="bos adminNot">Ağılda 6 tavuk, 4 koyun, 4 inek ve 4 dana beslenir.
+    <p class="bos">Ağılda 6 tavuk, 4 koyun, 4 inek ve 4 dana beslenir.
       Tavuk her gün yumurta, koyun her gün süt ve 3 günde bir yün, inek her gün süt verir.
       Kesim: koyun 1-2 deri, inek 1 kg et + 1-2 deri, dana 1-3 kg et + 1-3 deri.</p>
 
@@ -183,11 +165,27 @@
     <div id="atolyeUretimler"></div>
   </section>
 
-
+  <section id="sayfaDoga" class="sayfa" hidden>
+    <h2>Doğa — <span id="dogaYer"></span></h2>
+    <p class="bos" id="dogaBilgi"></p>
+    <div class="satir" id="dogaDugmeler">
+      <button id="balikBtn">Oltayla balık tut</button>
+      <button id="kayikBtn">Kayıkla balık tut</button>
+      <button id="odunBtn">Odun kes (1 iş günü)</button>
+    </div>
+    <p class="bos" id="dogaYok"></p>
+    <div id="madenKutu"></div>
+    <p class="hata" id="hataDoga"></p>
+    <div id="dogaCalisma"></div>
+    <p class="bos">Bu işler bulunduğun beyliğe göredir. Maden çıkarma doğada yok; beylik iş ilanıyla yapılır. Balık yalnızca deniz kıyısındaki beyliğin
+      içindeyken tutulur, odun yalnızca ormanı olan beyliğin içindeyken kesilir, maden yalnızca
+      o beyliğin kendi madeninde çıkarılır. Çıkan ürün senin envanterinde kalır.
+      Başka beyliğin kaynağını kullanmak için oraya seyahat etmelisin.</p>
+  </section>
 
   <section id="sayfaIlanlar" class="sayfa" hidden>
     <h2>İş İlanları — <span id="ilanYer"></span></h2>
-    <p class="bos adminNot">Bu ilanlar yalnızca bulunduğun beyliğin ilanlarıdır. Ücret beyliğin kasasından
+    <p class="bos">Bu ilanlar yalnızca bulunduğun beyliğin ilanlarıdır. Ücret beyliğin kasasından
       ödenir; iş boyunca balta ya da kazma sende durur, iş bitince araç ve çıkan ürün beyliğe döner.</p>
     <div id="ilanListe"></div>
     <p class="hata" id="hataIlan"></p>
@@ -199,10 +197,10 @@
 
   <section id="sayfaPazar" class="sayfa" hidden>
     <h2>Pazar — <span id="pazarYer"></span></h2>
-    <p class="bos adminNot">Pazar yalnızca bulunduğun beyliğin ilanlarını gösterir. Beylikler arası
+    <p class="bos">Pazar yalnızca bulunduğun beyliğin ilanlarını gösterir. Beylikler arası
       ticaret, ticaret yolları açıldığında başlayacak.</p>
     <div id="pazarListe"></div>
-    <p class="bos adminNot">Ürününü satmak için Karakter sekmesindeki envanter listesinden "Sat" düğmesini kullan.
+    <p class="bos">Ürününü satmak için Karakter sekmesindeki envanter listesinden "Sat" düğmesini kullan.
       Birim fiyat 1-20 akçe arasıdır; aynı ürün ve aynı fiyattaki ilanlar tek satırda toplanır.</p>
 
 
@@ -226,8 +224,8 @@
       <button id="divanKapisi" class="buyuk">⚜️ Divan Merkezi</button>
       <button id="kadiKapisi" class="buyuk">⚖️ Kadı Makamı</button>
     </div>
-    <p class="bos adminNot">Divan görevleri, onay işleri ve beylik yönetimi burada.</p>
-    <p class="bos adminNot">Kadı Makamı'na herkes girebilir: süren davalar ve verilen cezalar açıktır.</p>
+    <p class="bos">Divan görevleri, onay işleri ve beylik yönetimi burada.</p>
+    <p class="bos">Kadı Makamı'na herkes girebilir: süren davalar ve verilen cezalar açıktır.</p>
 
     <!-- Yetkisiz oyuncuya gösterilen uyarı -->
     <p class="hata" id="askerUyari" hidden></p>
@@ -262,7 +260,7 @@
       <div id="divanYonetim"></div>
 
       <h4>Son divan işlemleri</h4>
-      <p class="bos adminNot">Beylik adına yapılan son 50 işlem: kim önerdi, bey ne karar verdi.</p>
+      <p class="bos">Beylik adına yapılan son 50 işlem: kim önerdi, bey ne karar verdi.</p>
       <div id="divanIslemler" class="kutu kaydir"></div>
 
       <h4>Beylik deposu</h4>
@@ -273,7 +271,7 @@
 
   <section id="sayfaKadi" class="sayfa" hidden>
     <h2>⚖️ Kadı Makamı — <span id="kadiBeylik"></span></h2>
-    <p class="bos adminNot">Buraya herkes girebilir. Süren davalar ve verilen cezalar açıktır.
+    <p class="bos">Buraya herkes girebilir. Süren davalar ve verilen cezalar açıktır.
       Şikâyet etmek için Han sekmesindeki sohbette bir mesajın yanındaki
       "Kadıya şikâyet et" düğmesini kullan.</p>
 
@@ -286,7 +284,7 @@
 
   <section id="sayfaHan" class="sayfa" hidden>
     <h2>🏠 Han — <span id="hanBeylik"></span></h2>
-    <p class="bos adminNot">Han, yolcuların ve beylik halkının buluştuğu yerdir. Herkes yazar.
+    <p class="bos">Han, yolcuların ve beylik halkının buluştuğu yerdir. Herkes yazar.
       Rahatsız edici bir mesaj olursa yanındaki <strong>Kadıya şikâyet et</strong>
       düğmesini kullan; şikâyet kadıya ve beyliğin divanına rapor edilir.</p>
 
@@ -300,7 +298,7 @@
 
   <section id="sayfaBildirim" class="sayfa" hidden>
     <h2>Bildirimler</h2>
-    <p class="bos adminNot">Bildirimler kişiye özeldir: yalnızca sana gelenler görünür.</p>
+    <p class="bos">Bildirimler kişiye özeldir: yalnızca sana gelenler görünür.</p>
 
     <div class="satir">
       <button id="bildirimOkundu2">Tümünü okundu işaretle</button>
@@ -310,14 +308,17 @@
 
   </section>
 
-
+  <section id="sayfaBeylikler" class="sayfa" hidden>
+    <h2>Beylikler ve Doğa Yapısı</h2>
+    <div id="beylikListe"></div>
+  </section>
 
   <section id="sayfaAtolye" class="sayfa" hidden>
     <h2>Atölye Meslek — <span id="atolyeMeslek"></span></h2>
     <div id="atolyeOzet"></div>
 
     <h3>Atölye Meslek</h3>
-    <p class="bos adminNot">Mesleğini buradan seç. Gereksinim ve ücret tutmuyorsa düğme kapalıdır.</p>
+    <p class="bos">Mesleğini buradan seç. Gereksinim ve ücret tutmuyorsa düğme kapalıdır.</p>
     <div id="atolyeMeslekler"></div>
     <p class="hata" id="hataMeslek"></p>
   </section>
@@ -337,8 +338,6 @@
       <div id="adminAyarlar"></div>
       <p class="hata" id="hataAyar"></p>
     </details>
-
-        
 
 <details id="adBolumDuyuru">
       <summary>Duyuru gönder</summary>
@@ -378,8 +377,10 @@
         </details>
 
 <details id="adBolumSureler">
-      <summary>Süreler · tüm işler (dakika)</summary>
-      <p class="bos">Değerler dakika cinsindendir; kaydete basınca geçerli olur.</p>
+      <summary>⏱️ Süreler · tüm işler (dakika)</summary>
+      <p class="bos">Oyun günü ve bütün işlerin süresi buradan ayarlanır.
+        Değerler <strong>dakika</strong> cinsindendir; kaydete basınca anında geçerli olur.
+        Yönetici işleri ayrıca "Yönetici iş süresi" ile saniye cinsinden çalışır.</p>
       <div id="adminSureler"></div>
       <button id="sureleriKaydet" class="buyuk">Süreleri kaydet</button>
       <p class="hata" id="hataSureler"></p>
@@ -491,8 +492,9 @@
         </details>
 
 <details id="adBolumKayitlar">
-      <summary>Kayıt temizliği · sohbet, dava, işlem</summary>
-      <p class="bos">Seçtiğin kayıt türünü siler. <strong>Geri alınamaz.</strong></p>
+      <summary>🗑️ Kayıt temizliği · sohbet, dava, işlem</summary>
+      <p class="bos">Seçtiğin kayıt türünü siler. <strong>Silme geri alınamaz.</strong>
+        Yanında o türden kaç kayıt olduğu yazılıdır.</p>
       <div id="adminKayitlar"></div>
       <p class="hata" id="hataKayitlar"></p>
 
@@ -535,14 +537,17 @@ async function api(yol, secenekler = {}) {
   return veri;
 }
 
+// Süreleri kaydet
 { const b = document.getElementById('sureleriKaydet');
   if (b) b.onclick = async () => {
+    const hata = document.getElementById('hataSureler');
     const gelen = {};
     document.querySelectorAll('#adminSureler input[data-key]').forEach(x => {
-      gelen[x.dataset.key] = Number(x.value); });
-    const hata = document.getElementById('hataSureler');
+      gelen[x.dataset.key] = Number(x.value);
+    });
     try {
-      const out = await api('/sureler', { method: 'POST', body: JSON.stringify({ sureler: gelen }) });
+      const out = await api('/sureler', { method: 'POST',
+        body: JSON.stringify({ sureler: gelen }) });
       if (hata) hata.textContent = 'Kaydedildi: ' + out.kaydedilen + ' ayar.';
       await surelerYukle();
     } catch (e) { if (hata) hata.textContent = e.message; }
@@ -559,7 +564,6 @@ function goster(oturumVar) {
   $('#panelGiris').hidden = oturumVar;
   $('#panelKayit').hidden = true;
   if (!oturumVar) $('#panelGiris').hidden = false;
-  if (!oturumVar) document.body.classList.remove('yonetici');
   $('#sekmeler').hidden = !oturumVar;
   $$('.sayfa').forEach(s => s.hidden = true);
   $('#oturum').innerHTML = oturumVar ? '<button id="cikis">Çıkış</button>' : '';
@@ -570,11 +574,7 @@ function goster(oturumVar) {
       const yonetici = !!(v && v.player && v.player.admin);
       const sa = $('#sekmeAdmin');
       if (sa) sa.hidden = !yonetici;
-      document.body.classList.toggle('yonetici', yonetici);
-    }).catch(() => {
-      const sa = $('#sekmeAdmin'); if (sa) sa.hidden = true;
-      document.body.classList.remove('yonetici');
-    });
+    }).catch(() => { const sa = $('#sekmeAdmin'); if (sa) sa.hidden = true; });
     // Yolda mıyız? Karakter'i açmadan ÖNCE bak: sayfa boş açılıp sonra
     // yer değiştirmesin. Cevap gelince doğru sayfa bir kez açılır.
     api('/yol/sohbet').then(v => {
@@ -614,14 +614,14 @@ function sayfaAc(ad) {
   else if (ad !== 'yol') return;
   if (ad === 'karakter') karakterYukle();
   bildirimYukle();
-  if (ad === 'harita') { haritaYukle(); yolPaneliKur(); dogaYukle(); }
+  if (ad === 'harita') { haritaYukle(); yolPaneliKur(); }
   if (ad === 'cadir') {
     envanterYukle();
     tarlaYukle();
     agilYukle();
     atolyeYukle();
   }
-  // Doga artik Harita icinde: harita acilinca yuklenir
+  if (ad === 'doga') dogaYukle();
   if (ad === 'ilanlar') ilanYukle();
   if (ad === 'pazar') pazarYukle();
   if (ad === 'yol') {
@@ -641,6 +641,7 @@ function sayfaAc(ad) {
     const uy = $('#askerUyari'); if (uy) { uy.hidden = true; uy.textContent = ''; }
     merkezYukle();
   }
+  if (ad === 'beylikler') beylikleriYukle();
   if (ad === 'atolye') atolyeYukle();
   if (ad === 'admin') adminYukle();
 }
@@ -694,8 +695,7 @@ async function karakterYukle() {
   const s2 = v.satisSiniri || { min: 1, max: 20 };
   // Sunucudan gelen değer metin olabilir; sayıya çevrilir.
   // limit 0 gelirse yonetici demektir (sinirsiz).
-  const envAgirlik = (v.envanter.urunler || [])
-    .reduce((t, u) => t + (Number(u.toplam_agirlik) || 0), 0);
+  const envAgirlik = Number(v.envanter.agirlik) || 0;
   const envLimitHam = v.envanter.limit;
   const envLimit = (envLimitHam === 0 || envLimitHam === '0')
     ? 0 : (Number(envLimitHam) || 50);
@@ -941,16 +941,8 @@ async function envanterYukle() {
     : `<p class="bos">Çadırın henüz kurulu değil. Envanter listesinden
        "Çadırı kur" dersen ${d.kapasite} birimlik depo açılır.</p>`;
 
-  // Agirlik: eldeki urunlerin toplam agirligi (cadir kurulu olsun olmasin ayni)
-  { const liste = v.urunler || [];
-    const a = liste.reduce((t, u) => t + (Number(u.toplam_agirlik) || 0), 0);
-    const limHam = v.limit;
-    const lim = (limHam === 0 || limHam === '0') ? 0 : (Number(limHam) || 50);
-    $('#envDoluluk').style.width = lim > 0
-      ? Math.min(100, (a / lim) * 100) + '%' : '100%';
-    $('#envYazi').textContent = lim > 0
-      ? `${a.toFixed(1)} / ${lim} birim`
-      : `${a.toFixed(1)} birim · sınırsız (yönetici)`; }
+  $('#envDoluluk').style.width = Math.min(100, (v.agirlik / v.limit) * 100) + '%';
+  $('#envYazi').textContent = `${v.agirlik.toFixed(1)} / ${v.limit} birim`;
 
   const s = v.satisSiniri || { min: 1, max: 20 };
   // Yalnızca elinde olan ürünler listelenir (sunucu zaten öyle döndürüyor)
@@ -961,8 +953,6 @@ async function envanterYukle() {
         <td class="islemHucresi">
           ${u.cadir_esya && !v.cadirKurulu ? `<button data-kur="1">Çadırı kur</button>` : ''}
           ${u.yenilebilir ? `<button data-ye2="${u.item_id}">Ye</button>` : ''}
-          <button data-sat="${u.item_id}" data-adet="${u.qty}">Sat</button>
-          ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}" data-adet="${u.qty}">Eve bırak</button>`}
         </td></tr>`).join('') +
       '</table>'
     : '<p class="bos">Envanterin boş.</p>';
@@ -1445,15 +1435,16 @@ async function ilanYukle() {
             ? `<button data-kaldir="${i.id}" class="sil">Kaldır</button>` : ''}</td></tr>`).join('') + '</table>'
     : '';
 
-  $('#calismaListe').innerHTML = v.calismalar.length
-    ? '<h3>Çalışmaların</h3><table><tr><th>İş</th><th>Ürün</th><th>Bitiş</th><th></th></tr>' +
-      v.calismalar.map(c => {
-        const bitti = new Date(c.bitis) <= new Date();
-        return `<tr><td>${c.tip}</td><td>${c.urun_id}</td>
-          <td>${new Date(c.bitis).toLocaleString('tr-TR')}</td>
-          <td>${c.teslim ? 'Teslim edildi' : bitti ? `<button data-bitir="${c.id}">Bitir ve teslim et</button>` : 'Sürüyor'}</td></tr>`;
-      }).join('') + '</table>'
-    : '';
+  // Çalışmalar listesi kaldırıldı: iş bitince sonucu bildirim olarak gelir.
+  // Suren iş varsa yalnızca ince bir satır bırakılır.
+  { const suren = (v.calismalar || []).filter(c => !c.teslim && new Date(c.bitis) > new Date());
+    $('#calismaListe').innerHTML = suren.length
+      ? '<p class="bos">' + suren.map(c => {
+          const kalan = Math.max(0, Math.ceil((new Date(c.bitis) - new Date()) / 60000));
+          return `${c.tip} · ${kalan} dk kaldı`;
+        }).join(' · ')
+        + ' — iş bitince sonucu <strong>Bildirimler</strong> sekmesinde görürsün.</p>'
+      : ''; }
 
   $$('[data-gir]').forEach(b => b.onclick = async () => {
     try {
@@ -1476,16 +1467,7 @@ async function ilanYukle() {
       await ilanYukle();
     } catch (e) { $('#hataIlan').textContent = e.message; }
   });
-  $$('[data-bitir]').forEach(b => b.onclick = async () => {
-    try {
-      const out = await api('/ilanlar/bitir', { method: 'POST',
-        body: JSON.stringify({ calismaId: Number(b.dataset.bitir) }) });
-      const yanYazi = (out.yan && out.yanAdet)
-        ? ` Ayrıca yan ürün olarak ${out.yanAdet} ${out.yanAd || out.yan} çıktı.` : '';
-      alert(`İş bitti. ${out.cikti} adet ürün ve ${out.arac} beyliğe teslim edildi. ${out.ucret} akçe ödendi.${yanYazi}`);
-      await ilanYukle(); await envanterYukle(); await karakterYukle();
-    } catch (e) { $('#hataIlan').textContent = e.message; }
-  });
+  // data-bitir kaldırıldı: işler sunucuda kendiliğinden tamamlanır.
 }
 
 // Beylik adına ilan açma: Beylik Merkezi'ndeki form (varsa)
@@ -1613,14 +1595,8 @@ async function tarlaYukle() {
     ${v.tarlalar.length ? '<h3>Tarlalarım</h3><table><tr><th>Tarla</th><th>Ürün</th><th>Aşama</th><th>Kalan</th><th>İşlem</th></tr>' +
       v.tarlalar.map(t => {
         const bitti = t.kalanGun === 0;
-        // Ekili ve henuz olgunlasmamis tarlada hicbir islem yapilamaz:
-        // ne ekim ne bicme. Yalnizca beklenir.
-        const buyuyor = (t.asama === 'ekili' || t.asama === 'misir_ekili')
-          && Number(t.kalanGun || 0) > 0;
         let islem = '';
-        if (buyuyor) {
-          islem = '<span class="bos">Büyüyor · bekliyor</span>';
-        } else if (t.asama === 'bos' || t.asama === 'toplandi') {
+        if (t.asama === 'bos' || t.asama === 'toplandi') {
           islem = `<select id="ek-${t.id}" class="adetKutu">
               <option value="bugday">Buğday</option>
               <option value="misir">Mısır</option></select>
@@ -1637,7 +1613,7 @@ async function tarlaYukle() {
         const buyumeDe = t.asama === 'ekili' && Number(t.kalanGun || 0) > 0;
         const olgunMu = t.asama === 'olgun' || (t.asama === 'ekili' && !buyumeDe);
         const isSecenek = buyumeDe
-          ? '<option value="" disabled>Büyüyor · ilan açılamaz</option>'
+          ? '<option value="hasat" disabled>Hasat (büyüme aşamasında)</option>'
           : (ekiliMi
             ? '<option value="hasat">Hasat</option>'
             : '<option value="ekim">Ekim</option><option value="hasat">Hasat</option>');
@@ -2912,44 +2888,57 @@ async function secimYukle() {
 const gAd = { bey: 'Bey', kadi: 'Kadı',
   beylerbeyi: 'Beylerbeyi', defterdar: 'Defterdar' };
 
-async function surelerYukle() {
-  const kutu = document.getElementById('adminSureler');
-  if (!kutu) return;
-  try {
-    const v = await api('/sureler');
-    const gruplar = {};
-    for (const s of ((v && v.sureler) || [])) (gruplar[s.grup] = gruplar[s.grup] || []).push(s);
-    kutu.innerHTML = Object.entries(gruplar).map(([g, xs]) => '<h4>' + g + '</h4>' +
-      xs.map(s => '<div class="sureSatir"><span class="sureAd">' + s.ad + '</span>' +
-        '<input type="number" min="0" value="' + s.deger + '" class="adetKutu sureKutu" data-key="' + s.key + '">' +
-        '<span class="sureBirim">dk</span></div>').join('')).join('');
-  } catch (e) { kutu.innerHTML = '<p class="hata">Süreler alınamadı</p>'; }
-}
-
+// Süreler bölümü: /api/sureler ucundan okunur, aynı uca kaydedilir
+// Kayıt temizliği: hangi türden kaç kayıt var, tek tuşla temizle
 async function kayitlarYukle() {
   const kutu = document.getElementById('adminKayitlar');
   if (!kutu) return;
   try {
     const v = await api('/kayitlar');
-    kutu.innerHTML = ((v && v.turler) || []).map(t =>
+    const liste = (v && v.turler) || [];
+    kutu.innerHTML = liste.map(t =>
       '<div class="kayitSatir"><span class="kayitAd">' + t.ad +
       ' <b class="kayitSayi">' + t.adet + '</b></span>' +
       '<button class="sil" data-temizle="' + t.key + '">Sil</button></div>').join('');
     document.querySelectorAll('#adminKayitlar [data-temizle]').forEach(b => {
       b.onclick = async () => {
         const hata = document.getElementById('hataKayitlar');
+        const key = b.dataset.temizle;
         const satir = b.closest('.kayitSatir');
-        const ad = satir ? satir.querySelector('.kayitAd').textContent.trim() : b.dataset.temizle;
-        if (!confirm(ad + ' kayıtları silinsin mi? Geri alınamaz.')) return;
+        const ad = satir ? satir.querySelector('.kayitAd').textContent.trim() : key;
+        if (!confirm(ad + ' kayıtları silinsin mi? Bu işlem geri alınamaz.')) return;
         try {
           const out = await api('/kayitlar/temizle', { method: 'POST',
-            body: JSON.stringify({ tur: b.dataset.temizle, yontem: 'sil' }) });
+            body: JSON.stringify({ tur: key, yontem: 'sil' }) });
           if (hata) hata.textContent = out.tur + ': ' + out.etkilenen + ' kayıt silindi.';
           await kayitlarYukle();
-        } catch (e) { if (hata) hata.textContent = 'Silinemedi: ' + e.message; }
+        } catch (e) { if (hata) hata.textContent = e.message; }
       };
     });
-  } catch (e) { kutu.innerHTML = '<p class="hata">Kayıtlar alınamadı</p>'; }
+  } catch (e) {
+    kutu.innerHTML = '<p class="hata">Kayıtlar alınamadı: ' + e.message + '</p>';
+  }
+}
+
+async function surelerYukle() {
+  const kutu = document.getElementById('adminSureler');
+  if (!kutu) return;
+  try {
+    const v = await api('/sureler');
+    const liste = (v && v.sureler) || [];
+    const gruplar = {};
+    for (const s of liste) (gruplar[s.grup] = gruplar[s.grup] || []).push(s);
+    kutu.innerHTML = Object.entries(gruplar).map(([grup, items]) =>
+      '<h4>' + grup + '</h4>' +
+      items.map(s =>
+        '<div class="sureSatir"><span class="sureAd">' + s.ad + '</span>' +
+        '<input type="number" min="0" step="1" value="' + s.deger +
+        '" id="sure-' + s.key + '" class="adetKutu sureKutu" data-key="' + s.key + '">' +
+        '<span class="sureBirim">dk</span></div>').join('')
+    ).join('');
+  } catch (e) {
+    kutu.innerHTML = '<p class="hata">Süreler alınamadı: ' + e.message + '</p>';
+  }
 }
 
 async function adminYukle() {
@@ -3108,16 +3097,12 @@ async function adminYukle() {
 
   // Beylikler
   $('#adminBeylikler').innerHTML = '<table><tr><th>Beylik</th><th>Hazine</th><th>Saygınlık</th>' +
-    '<th>Vergi %</th><th>Sur (1=var)</th><th>Kıtlık</th><th>Hastalık</th><th>Savaş</th><th></th></tr>' +
+    '<th>Vergi %</th><th>Kıtlık</th><th>Hastalık</th><th>Savaş</th><th></th></tr>' +
     v.beylikler.map(b => `<tr>
       <td>${b.ad}</td>
       <td><input id="bh-${b.id}" value="${b.hazine}" style="width:90px"></td>
       <td><input id="bs-${b.id}" value="${Number(b.sayginlik).toFixed(0)}" style="width:70px"></td>
       <td><input id="bv-${b.id}" value="${b.vergi_oran}" style="width:60px"></td>
-      <td><select id="bsur-${b.id}" style="width:70px">
-        <option value="0"${Number(b.sur || 0) === 0 ? ' selected' : ''}>0 · yok</option>
-        <option value="1"${Number(b.sur || 0) > 0 ? ' selected' : ''}>1 · var</option>
-      </select></td>
       <td><input type="checkbox" id="bk-${b.id}"${b.kutluk ? ' checked' : ''}></td>
       <td><input type="checkbox" id="bha-${b.id}"${b.hastalik ? ' checked' : ''}></td>
       <td><input type="checkbox" id="bsv-${b.id}"${b.savas ? ' checked' : ''}></td>
@@ -3129,9 +3114,7 @@ async function adminYukle() {
       await api('/admin/beylik', { method: 'POST', body: JSON.stringify({
         hedef: Number(id), alanlar: {
           hazine: $(`#bh-${id}`).value, sayginlik: $(`#bs-${id}`).value,
-          vergi_oran: $(`#bv-${id}`).value,
-          sur: $(`#bsur-${id}`).value === '1' ? 'var' : '0',
-          kutluk: $(`#bk-${id}`).checked,
+          vergi_oran: $(`#bv-${id}`).value, kutluk: $(`#bk-${id}`).checked,
           hastalik: $(`#bha-${id}`).checked, savas: $(`#bsv-${id}`).checked } }) });
       $('#hataBeylikAdmin').textContent = 'Beylik güncellendi.';
       await adminYukle();
