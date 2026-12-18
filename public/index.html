@@ -233,10 +233,17 @@
       <h3>Beylik Durumu</h3>
       <div class="kartlar">
         <div class="kart"><span class="etiket">Hazine</span><strong id="beyHazine">—</strong></div>
-        <div class="kart"><span class="etiket">Depo kalemi</span><strong id="beyKalem">—</strong></div>
+        <div class="kart" id="beyKalemKart" style="cursor:pointer"><span class="etiket">Depo kalemi</span><strong id="beyKalem">—</strong><span class="bos">detay için tıkla</span></div>
         <div class="kart"><span class="etiket">Oyuncu</span><strong id="beyOyuncu">—</strong></div>
       </div>
       <div id="beyStok"></div>
+      <div id="beyStokPencere" hidden>
+        <div class="pencereBaslik">
+          <strong>Beylik Deposu</strong>
+          <button id="beyStokKapat">✕ Kapat</button>
+        </div>
+        <div id="beyStokDetay"></div>
+      </div>
     </div>
 
     <div id="beyTalepler">
