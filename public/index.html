@@ -2166,12 +2166,14 @@ async function merkezYukle() {
 // --- ONAY BEKLEYEN İŞLEMLER -------------------------------------------------
 // Bey: beylik ozeti, talepler ve duyuru
 async function beyPanelKur(v) {
+  // /merkez yanitinda hazine beylik.hazine icinde gelir
+  const bey = v.beylik || v;
   const haz = $('#beyHazine');
-  if (haz) haz.textContent = `${v.hazine} akçe`;
+  if (haz) haz.textContent = `${bey.hazine ?? '—'} akçe`;
   const kal = $('#beyKalem');
   if (kal) kal.textContent = `${(v.beylikEnvanter || []).length} kalem`;
   const oy = $('#beyOyuncu');
-  if (oy) oy.textContent = `${v.sayi || '—'} oyuncu`;
+  if (oy) oy.textContent = `${(v.oyuncular || []).length || v.sayi || '—'} oyuncu`;
 
   const stok = $('#beyStok');
   if (stok) {
