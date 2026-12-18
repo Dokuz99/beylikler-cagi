@@ -2157,7 +2157,8 @@ async function merkezYukle() {
   if ($('#merkezIlanUrun')) $('#merkezIlanUrun').innerHTML = maden.length
     ? maden.map(m => `<option value="${m.kod}">${m.simge} ${m.ad}</option>`).join('')
     : '<option value="">beyliğin madeni yok</option>';
-  $('#merkezIlan').querySelector('button').disabled = !maden.length;
+  const mform = $('#merkezIlan');
+  if (mform && mform.querySelector('button')) mform.querySelector('button').disabled = !maden.length;
   await beylikYukle();
   await onayYukle();
   await beyPanelKur(v).catch(() => {});
