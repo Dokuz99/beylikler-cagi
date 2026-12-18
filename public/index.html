@@ -1601,7 +1601,7 @@ async function tarlaYukle() {
               <option value="bugday">Buğday</option>
               <option value="misir">Mısır</option></select>
             <button data-ek="${t.id}">Ek</button>`;
-        } else if (bitti) {
+        } else if (bitti || olgunMu) {
           islem = `<button data-bic="${t.id}">Biç / Topla</button>`;
         } else {
           islem = '<span class="bos">Bekliyor</span>';
@@ -1627,7 +1627,7 @@ async function tarlaYukle() {
         return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
           <td>${t.bilgi ? t.bilgi.simge + ' ' + t.bilgi.ad : '—'}</td>
           <td>${asamaAd[t.asama] || t.asama}${buyumeDe ? ' <span class="bos">(büyüyor)</span>' : ''}</td>
-          <td>${t.kalanGun} iş günü</td>
+          <td>${olgunMu ? 'hasada hazır' : (Number(t.kalanGun || 0) > 0 ? t.kalanGun + ' dk' : '—')}</td>
           <td class="islemHucresi">${islem}${ilanKutu}</td></tr>`;
       }).join('') + '</table>' : '<p class="bos">Henüz tarlan yok.</p>'}`;
 
