@@ -2062,6 +2062,9 @@ async function merkezYukle() {
     panel.hidden = false;
   }
 
+  // Merkez agili: bey ve defterdar gorur (bey degilse de cagrilir)
+  await merkezAgilYukle().catch(() => {});
+
   // Bey değil: yönetim verisi yüklenmez; #tahtaDugme gibi öğeler yok.
   if (!beyMi) return;
   $('#merkezFiyat').innerHTML = '<p class="bos">Fiyatlar divanın (defterdar) önerisiyle '
@@ -2084,7 +2087,6 @@ async function merkezYukle() {
   $('#merkezIlan').querySelector('button').disabled = !maden.length;
   await beylikYukle();
   await onayYukle();
-  await merkezAgilYukle().catch(() => {});
 }
 
 // --- ONAY BEKLEYEN İŞLEMLER -------------------------------------------------
