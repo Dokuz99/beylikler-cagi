@@ -301,20 +301,6 @@ async function hayvanAl(pool, playerId, tur) {
       throw new Error(`${yerAd(tur) === 'kümes' ? 'Kümeste' : 'Ağılda'} en fazla ${kapasite
         } ${TURLER[tur].ad.toLowerCase()} beslenir`);
 
-    // Beylik merkezinden alim: once onay kaydi acilir, stok onayda duser
-    await merkez.adetKontrol(c, a.beylik_id, tur);
-    const { rows: [havuz] } = await c.query(
-      `SELECT adet FROM beylik_hayvan WHERE beylik_id=$1 AND tur=$2`, [a.beylik_id, tur])
-      .catch(() => ({ rows: [null] }));
-    if (!havuz || Number(havuz.adet) < 1)
-      throw new Error(`Beylik merkezinde ${TURLER[tur].ad.toLowerCase()} yok`);
-    const f0 = a.fiyatlar || {};
-    const fiyat0 = Number(f0[tur] || 0);
-    const { rows: [o] } = await c.query(
-      `INSERT INTO beylik_onay (beylik_id, islem, veri, isteyen)
-       VALUES ($1,'hayvanal', $2::jsonb, $3) RETURNING id`,
-      [a.beylik_id, JSON.stringify({ tur, fiyat: fiyat0, oyuncu: playerId }), playerId]);
-    return { onayBekliyor: true, onayId: o.id, tur, fiyat: fiyat0 };
     const f = a.fiyatlar || {};
     const fiyat = Number(f[tur] || 0);
     const { rowCount } = await c.query(
