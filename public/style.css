@@ -362,3 +362,29 @@ body.girisModu {
   box-shadow: 0 2px 6px rgba(0,0,0,.25);
 }
 .girisPaneli button[type="submit"]:active { transform: scale(.98); }
+
+/* SEKME CUBUGU: kaydirilabilir serit, altin vurgu, dokununca kuculur */
+#sekmeler {
+  display: flex; gap: 4px; overflow-x: auto; padding: 4px 2px;
+  scrollbar-width: none; align-items: center;
+}
+#sekmeler::-webkit-scrollbar { display: none; }
+#sekmeler button {
+  flex: 0 0 auto; display: flex; flex-direction: column; align-items: center;
+  gap: 2px; padding: 6px 11px; font-size: 12px; line-height: 1.15;
+  background: transparent; color: var(--parsomen);
+  border: 1px solid transparent; border-radius: 10px; cursor: pointer;
+  white-space: nowrap; transition: background .12s, transform .1s;
+}
+#sekmeler button:hover { background: rgba(181,139,60,.18); }
+#sekmeler button:active { transform: scale(.96); }
+#sekmeler button.aktif {
+  background: rgba(181,139,60,.26); border-color: var(--altin);
+  box-shadow: inset 0 -2px 0 var(--altin);
+}
+.sekmeIkon { font-size: 15px; line-height: 1; }
+@media (max-width: 640px) {
+  header { flex-wrap: wrap; gap: 6px; padding: 10px 12px; }
+  #sekmeler { width: 100%; order: 3; }
+  #sekmeler button { padding: 6px 9px; font-size: 11px; }
+}
