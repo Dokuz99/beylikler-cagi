@@ -476,7 +476,8 @@ async function tarlaAsamalari(pool) {
             await c.query(`UPDATE depo SET adet = adet + $1 WHERE id=$2`, [n2, mevcut.id]);
           } else {
             await c.query(
-              `INSERT INTO depo (player_id, item_id, adet) VALUES ($1,$2,$3)`,
+              `INSERT INTO depo (player_id, beylik_id, item_id, adet)
+               VALUES ($1, (SELECT beylik_id FROM players WHERE id=$1), $2, $3)`,
               [t.player_id, t.urun, n2]);
           }
           await c.query(`UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now() WHERE id=$1`, [t.id]);
