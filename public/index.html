@@ -2611,14 +2611,18 @@ function gorevPanelKur(v) {
 
   const alanlar = {
     vergi: () => '<b>Vergi oranı:</b> <input id="gv-oran" type="number" min="0" max="100" value="10" style="width:70px"> %',
-    fiyat: () => '<b>Fiyat:</b> <select id="gv-alan">'
-      + '<option value="tarla_fiyat">Tarla</option><option value="agil_fiyat">Ağıl</option>'
-      + '<option value="tavuk">Tavuk</option><option value="koyun">Koyun</option>'
-      + '<option value="inek">İnek</option><option value="dana">Dana</option></select>'
-      + ' <input id="gv-deger" type="number" min="1" value="100" style="width:80px"> akçe'
-      + ' <span id="gv-adetKutu"><b>Adet:</b>'
-      + ' <input id="gv-adet" type="number" min="0" value="0" style="width:60px">'
-      + ' <span class="bos">yalnızca hayvanda; Bey onaylayınca beylik stoğuna eklenir</span></span>',
+    fiyat: () => '<div class="gvKart">'
+      + '<div class="gvSatir"><span class="gvEtiket">Kalem</span> <select id="gv-alan">'
+      + '<option value="tarla_fiyat">Tarla fiyatı</option><option value="agil_fiyat">Ağıl fiyatı</option>'
+      + '<option value="tavuk">Tavuk (hayvan)</option><option value="koyun">Koyun (hayvan)</option>'
+      + '<option value="inek">İnek (hayvan)</option><option value="dana">Dana (hayvan)</option></select></div>'
+      + '<div class="gvSatir"><span class="gvEtiket">Satış fiyatı</span>'
+      + ' <input id="gv-deger" type="number" min="1" value="100" style="width:90px"> akçe'
+      + ' <span class="bos">oyuncular bu fiyattan alır</span></div>'
+      + '<div class="gvSatir" id="gv-adetKutu"><span class="gvEtiket">Alınacak adet</span>'
+      + ' <input id="gv-adet" type="number" min="0" value="0" style="width:80px"> adet'
+      + ' <span class="bos">merkez ağılından düşer · ücret hazineden çıkar</span></div>'
+      + '<div class="bos gvNot">Yalnızca hayvanlarda adet girilir; tarla ve ağılda adet sorulmaz.</div></div>',
     savas: () => '<b>Savaş:</b> <select id="gv-tur"><option value="toplama">Asker toplama çağrısı</option>'
       + '<option value="baslat">Savaş ilan et</option><option value="bitir">Savaşı bitir</option></select>'
       + ' <input id="gv-adet" type="number" min="1" value="10" style="width:70px" placeholder="Asker">'
@@ -2661,6 +2665,16 @@ function gorevPanelKur(v) {
       magilKutu.style.display = hayvanMi ? '' : 'none';
     };
     magilAlan.onchange = magilGizle; magilGizle();
+  }
+
+  // Adet kutusu yalnizca hayvanda gorunur
+  const gvAlan = $('#gv-alan'), gvAdet = $('#gv-adetKutu');
+  if (gvAlan && gvAdet) {
+    const gvAdetGizle = () => {
+      const hayvanMi = !['tarla_fiyat', 'agil_fiyat'].includes(gvAlan.value);
+      gvAdet.style.display = hayvanMi ? '' : 'none';
+    };
+    gvAlan.onchange = gvAdetGizle; gvAdetGizle();
   }
 
   $$('[data-gorev-gonder]').forEach(b => b.onclick = async () => {

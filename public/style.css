@@ -325,3 +325,14 @@ body.yonetici .adminNot { display: block; }
   .magilAlt { gap: 6px; }
   .magilAlt button { width: 100%; }
 }
+
+/* Divan gorev kartlari: defterdar ekrani */
+.gvKart { border: 1px solid #d9c9a8; border-radius: 8px; padding: 10px 12px; margin: 6px 0; background: #fffdf7; }
+.gvSatir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0; }
+.gvEtiket { min-width: 110px; font-weight: 600; }
+.gvNot { font-size: 0.9em; margin-top: 4px; }
+@media (max-width: 640px) {
+  .gvSatir { gap: 6px; }
+  .gvEtiket { min-width: 100%; }
+  .gvSatir input[type="number"], .gvSatir select { flex: 1; }
+}
