@@ -250,6 +250,37 @@ async function agilAl(pool, playerId, tur) {
 }
 
 // Beylikten hayvan satın al
+// BEYLIK MERKEZINDEN alim: beylik havuzundan duser, oyuncunun kesesinden oder
+async function merkezdenAl(pool, playerId, tur) {
+  if (!TURLER[tur]) throw new Error('Geçersiz hayvan');
+  return tx(pool, async c => {
+    await yerKontrol(c, playerId);
+    const { rows: [a] } = await c.query(
+      `SELECT a.*, b.fiyatlar FROM agillar a JOIN beyliks b ON b.id=a.beylik_id
+        WHERE a.player_id=$1 FOR UPDATE`, [playerId]);
+    if (!a) throw new Error('Önce ağıl ya da kümes almalısın');
+
+    const { rows: [havuz] } = await c.query(
+      `SELECT adet FROM beylik_hayvan WHERE beylik_id=$1 AND tur=$2 FOR UPDATE`,
+      [a.beylik_id, tur]);
+    if (!havuz || Number(havuz.adet) < 1)
+      throw new Error(`Beylik merkezinde ${TURLER[tur].ad.toLowerCase()} kalmadı`);
+
+    const f = a.fiyatlar || {};
+    const fiyat = Number(f[tur] || 0);
+    const { rowCount } = await c.query(
+      `UPDATE players SET akce = akce - $1 WHERE id=$2 AND akce >= $1`, [fiyat, playerId]);
+    if (!rowCount) throw new Error(`Fiyat ${fiyat} akçe, akçen yetmiyor`);
+
+    await c.query(
+      `UPDATE beylik_hayvan SET adet = adet - 1 WHERE beylik_id=$1 AND tur=$2`,
+      [a.beylik_id, tur]);
+    await c.query(`INSERT INTO hayvanlar (agil_id, tur) VALUES ($1,$2)`, [a.id, tur]);
+    await merkez.satisKaydet(c, a.beylik_id, tur);
+    return { tur, fiyat, kaynak: 'merkez' };
+  });
+}
+
 async function hayvanAl(pool, playerId, tur) {
   if (!TURLER[tur]) throw new Error('Geçersiz hayvan');
   return tx(pool, async c => {
@@ -625,5 +656,5 @@ async function agilYik(pool, playerId) {
   });
 }
 
-module.exports = { durum, agilAl, agilYik, hayvanAl, cesitDegistir, isBaslat, isBitir, bekleyenIs,
+module.exports = { durum, agilAl, agilYik, hayvanAl, merkezdenAl, cesitDegistir, isBaslat, isBitir, bekleyenIs,
   gucOlcek, TURLER };

@@ -460,6 +460,8 @@ app.post('/api/secim/bey', wrap(async r => secim.dogrudanBey(pool, uid(r))));
 app.get('/api/merkez', wrap(async r => merkez.durum(pool, uid(r))));
 app.post('/api/merkez/fiyat', wrap(async r =>
   merkez.fiyatAyarla(pool, uid(r), String(r.body.alan || ''), r.body.deger)));
+app.post('/api/merkez/hayvan', wrap(async r =>
+  agil.merkezdenAl(pool, uid(r), String(r.body.tur || ''))));
 app.post('/api/merkez/adet', wrap(async r =>
   merkez.adetAyarla(pool, uid(r), String(r.body.alan || ''), r.body.deger)));
 
