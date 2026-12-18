@@ -13,7 +13,6 @@
     <button data-sayfa="karakter" class="aktif">Karakter</button>
     <button data-sayfa="harita">Harita</button>
     <button data-sayfa="cadir">Çadır</button>
-    <button data-sayfa="doga">Doğa</button>
     <button data-sayfa="ilanlar">İş İlanları</button>
     <button data-sayfa="pazar">Pazar</button>
     <button data-sayfa="merkez">Beylik Merkezi</button>
@@ -133,6 +132,25 @@
       <div id="yolHaydut"></div>
       <p class="hata" id="hataHaydut"></p>
     </div>
+  
+
+  <div id="dogaBolum">
+    <h3>Doğa — <span id="dogaYer"></span></h2>
+    <p class="bos" id="dogaBilgi"></p>
+    <div class="satir" id="dogaDugmeler">
+      <button id="balikBtn">Oltayla balık tut</button>
+      <button id="kayikBtn">Kayıkla balık tut</button>
+      <button id="odunBtn">Odun kes (1 iş günü)</button>
+    </div>
+    <p class="bos" id="dogaYok"></p>
+    <div id="madenKutu"></div>
+    <p class="hata" id="hataDoga"></p>
+    <div id="dogaCalisma"></div>
+    <p class="bos adminNot">Bu işler bulunduğun beyliğe göredir. Maden çıkarma doğada yok; beylik iş ilanıyla yapılır. Balık yalnızca deniz kıyısındaki beyliğin
+      içindeyken tutulur, odun yalnızca ormanı olan beyliğin içindeyken kesilir, maden yalnızca
+      o beyliğin kendi madeninde çıkarılır. Çıkan ürün senin envanterinde kalır.
+      Başka beyliğin kaynağını kullanmak için oraya seyahat etmelisin.</p>
+  </div>
   </section>
 
   <section id="sayfaCadir" class="sayfa" hidden>
@@ -165,23 +183,7 @@
     <div id="atolyeUretimler"></div>
   </section>
 
-  <section id="sayfaDoga" class="sayfa" hidden>
-    <h2>Doğa — <span id="dogaYer"></span></h2>
-    <p class="bos" id="dogaBilgi"></p>
-    <div class="satir" id="dogaDugmeler">
-      <button id="balikBtn">Oltayla balık tut</button>
-      <button id="kayikBtn">Kayıkla balık tut</button>
-      <button id="odunBtn">Odun kes (1 iş günü)</button>
-    </div>
-    <p class="bos" id="dogaYok"></p>
-    <div id="madenKutu"></div>
-    <p class="hata" id="hataDoga"></p>
-    <div id="dogaCalisma"></div>
-    <p class="bos adminNot">Bu işler bulunduğun beyliğe göredir. Maden çıkarma doğada yok; beylik iş ilanıyla yapılır. Balık yalnızca deniz kıyısındaki beyliğin
-      içindeyken tutulur, odun yalnızca ormanı olan beyliğin içindeyken kesilir, maden yalnızca
-      o beyliğin kendi madeninde çıkarılır. Çıkan ürün senin envanterinde kalır.
-      Başka beyliğin kaynağını kullanmak için oraya seyahat etmelisin.</p>
-  </section>
+
 
   <section id="sayfaIlanlar" class="sayfa" hidden>
     <h2>İş İlanları — <span id="ilanYer"></span></h2>
@@ -619,7 +621,7 @@ function sayfaAc(ad) {
     agilYukle();
     atolyeYukle();
   }
-  if (ad === 'doga') dogaYukle();
+  // Doga artik Harita icinde: harita acilinca yuklenir
   if (ad === 'ilanlar') ilanYukle();
   if (ad === 'pazar') pazarYukle();
   if (ad === 'yol') {
