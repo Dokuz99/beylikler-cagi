@@ -388,3 +388,22 @@ body.girisModu {
   #sekmeler { width: 100%; order: 3; }
   #sekmeler button { padding: 6px 9px; font-size: 11px; }
 }
+
+/* CADIR: parsomen kartlar ve altin bolum basliklari */
+#sayfaCadir section, #sayfaCadir .cadirKart { border-radius: 10px; }
+#sayfaCadir h3 {
+  margin: 18px 0 8px; font-size: 17px; letter-spacing: .3px;
+  color: var(--kahve); border-bottom: 1px solid var(--altin); padding-bottom: 4px;
+}
+#sayfaCadir .adminNot {
+  background: rgba(209,181,132,.22); border-left: 3px solid var(--altin);
+  padding: 8px 10px; border-radius: 0 6px 6px 0; font-size: 13px;
+}
+#sayfaCadir button {
+  border-radius: 8px; transition: transform .1s, background .12s;
+}
+#sayfaCadir button:active { transform: scale(.97); }
+@media (max-width: 640px) {
+  #sayfaCadir h3 { font-size: 15px; }
+  #sayfaCadir .adminNot { font-size: 12px; }
+}
