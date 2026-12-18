@@ -36,9 +36,7 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
     const { rows: [p] } = await c.query(
       `SELECT id, beylik_id, akce, busy_until, busy_reason FROM players WHERE id=$1 FOR UPDATE`, [playerId]);
     if (!p) throw new Error('Oyuncu bulunamadı');
-    // Calisirken ilan verilemez
-    if (p.busy_until && new Date(p.busy_until) > new Date())
-      throw new Error('Şu an meşgulsün: ' + (p.busy_reason || 'bir iş yapıyorsun'));
+    // Calisirken de ilan verilebilir: meşguliyet ilani engellemez.
     if (Number(p.akce) < ucret)
       throw new Error(`Ücret için ${ucret} akçe gerekiyor, akçen ${p.akce}`);
 
