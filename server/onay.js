@@ -15,6 +15,7 @@ const GOREV_AD = {
 // Hangi görev hangi işlemi yapabilir (schema_v58 ile aynı).
 // Bey hiçbir işlemi doğrudan yapmaz: yalnızca gelen talebe onay ya da red verir.
 const YETKI = {
+  bey:        ['gorev'],
   defterdar:  ['vergi', 'fiyat', 'envanter', 'ilan', 'surilan', 'merkezagil'],
   beylerbeyi: ['savas', 'nobet', 'sur'],
   kadi:       ['hukuk']
