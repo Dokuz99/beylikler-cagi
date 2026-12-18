@@ -1594,41 +1594,61 @@ async function tarlaYukle() {
 
     ${v.tarlalar.length ? '<h3>Tarlalarım</h3><table><tr><th>Tarla</th><th>Ürün</th><th>Aşama</th><th>Kalan</th><th>İşlem</th></tr>' +
       v.tarlalar.map(t => {
-        const bitti = t.kalanGun === 0;
-        let islem = '';
-        if (t.asama === 'bos' || t.asama === 'toplandi') {
+        const asama = t.asama;
+        const kalan = Number(t.kalanGun || 0);
+        // Buyuyor mu? ekili ve sure henuz dolmadi
+        const buyumeDe = asama === 'ekili' && kalan > 0;
+        // Olgun mu? ekili ve sure doldu, ya da sunucu olgun dedi
+        const olgunMu = asama === 'olgun' || (asama === 'ekili' && !buyumeDe);
+
+        // Islem: asama ne ise yalnizca o yapilir
+        let islem = '<span class="bos">—</span>';
+        if (asama === 'ekiliyor') {
+          islem = '<span class="bos">Ekiliyor · bekliyor</span>';
+        } else if (asama === 'biciliyor') {
+          islem = '<span class="bos">Biçiliyor · bekliyor</span>';
+        } else if (buyumeDe) {
+          islem = '<span class="bos">Büyüyor · bekliyor</span>';
+        } else if (olgunMu) {
+          islem = `<button data-bic="${t.id}">Biç / Topla</button>`;
+        } else if (asama === 'bos' || asama === 'toplandi') {
           islem = `<select id="ek-${t.id}" class="adetKutu">
               <option value="bugday">Buğday</option>
               <option value="misir">Mısır</option></select>
             <button data-ek="${t.id}">Ek</button>`;
-        } else if (bitti || olgunMu) {
-          islem = `<button data-bic="${t.id}">Biç / Topla</button>`;
-        } else {
-          islem = '<span class="bos">Bekliyor</span>';
         }
-        // İşçi ilanı: ekim ve hasat için ayrı ayrı, en fazla 50 akçe
-        // İşlem kutusunda ne seçilirse o iş yapılır: ekim ya da hasat
-        // HASAT: ürün 6 günü doldurmadan hasat ilanı açılamaz.
-        const ekiliMi = t.asama === 'ekili' || t.asama === 'olgun';
-        const buyumeDe = t.asama === 'ekili' && Number(t.kalanGun || 0) > 0;
-        const olgunMu = t.asama === 'olgun' || (t.asama === 'ekili' && !buyumeDe);
-        const isSecenek = buyumeDe
-          ? '<option value="hasat" disabled>Hasat (büyüme aşamasında)</option>'
-          : (ekiliMi
-            ? '<option value="hasat">Hasat</option>'
-            : '<option value="ekim">Ekim</option><option value="hasat">Hasat</option>');
-        const ilanKutu = `<select id="ilantis-${t.id}" class="adetKutu">
-            ${isSecenek}
-          </select>
-          <input type="number" min="1" max="${v.isciUcretUst || 50}"
-            value="30" id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
-          <button data-tilan="${t.id}"${buyumeDe ? ' disabled' : ''}
-            title="${buyumeDe ? `Tarla büyüme aşamasında; ${t.kalanGun} iş günü sonra hasat ilanı açılabilir` : ''}">İşçi ilanı aç</button>`;
+
+        // Isci ilani: bekleme suresince acilmaz
+        let ilan = '<span class="bos">İşçi ilanı: bekleme bitince</span>';
+        if (olgunMu) {
+          ilan = `<select id="ilantis-${t.id}" class="adetKutu">
+              <option value="hasat">Hasat</option></select>
+            <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
+              id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
+            <button data-tilan="${t.id}">İşçi ilanı aç</button>`;
+        } else if (asama === 'bos' || asama === 'toplandi') {
+          ilan = `<select id="ilantis-${t.id}" class="adetKutu">
+              <option value="ekim">Ekim</option>
+              <option value="hasat" disabled>Hasat (önce ekilmeli)</option></select>
+            <input type="number" min="1" max="${v.isciUcretUst || 50}" value="30"
+              id="ilanucret-${t.id}" class="adetKutu" style="width:60px">
+            <button data-tilan="${t.id}">İşçi ilanı aç</button>`;
+        }
+
+        const asamaYazi = asama === 'ekiliyor' ? 'Ekiliyor'
+          : asama === 'biciliyor' ? 'Biçiliyor'
+          : olgunMu ? 'Olgun'
+          : buyumeDe ? 'Büyüyor'
+          : (asamaAd[asama] || asama);
+        const kalanYazi = olgunMu ? 'hasada hazır'
+          : asama === 'ekiliyor' ? 'ekim sürüyor'
+          : kalan > 0 ? kalan + ' dk' : '—';
+
         return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
           <td>${t.bilgi ? t.bilgi.simge + ' ' + t.bilgi.ad : '—'}</td>
-          <td>${asamaAd[t.asama] || t.asama}${buyumeDe ? ' <span class="bos">(büyüyor)</span>' : ''}</td>
-          <td>${olgunMu ? 'hasada hazır' : (Number(t.kalanGun || 0) > 0 ? t.kalanGun + ' dk' : '—')}</td>
-          <td class="islemHucresi">${islem}${ilanKutu}</td></tr>`;
+          <td>${asamaYazi}</td>
+          <td>${kalanYazi}</td>
+          <td class="islemHucresi">${islem}${ilan}</td></tr>`;
       }).join('') + '</table>' : '<p class="bos">Henüz tarlan yok.</p>'}`;
 
   const alBtn = $('#tarlaAl');
