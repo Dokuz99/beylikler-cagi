@@ -86,10 +86,10 @@ async function register(pool, username, password, beylikId, cinsiyet = 'erkek') 
 
     await c.query(
       `INSERT INTO inventory (player_id, item_id, qty) VALUES ($1,'ekmek',$2)
-       ON CONFLICT (player_id, item_id) DO NOTHING`, [p.id, ekmek]);
+       ON CONFLICT (player_id, item_id) DO UPDATE SET qty = EXCLUDED.qty`, [p.id, ekmek]);
     await c.query(
       `INSERT INTO inventory (player_id, item_id, qty) VALUES ($1,'cadir_esya',1)
-       ON CONFLICT (player_id, item_id) DO NOTHING`, [p.id]);
+       ON CONFLICT (player_id, item_id) DO UPDATE SET qty = 1`, [p.id]);
 
     // Pazar boş başlar; ürünler oyuncuların satışlarıyla dolar.
 
