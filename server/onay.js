@@ -185,6 +185,7 @@ async function bekleyenler(pool, playerId) {
       bekleyen: liste.map(r => ({
         ...r,
         islemAd: ISLEM_AD[r.islem] || r.islem,
+        isteyenGorevAd: GOREV_AD[r.isteyen_gorev] || null,
         yazisma: mesajlar.filter(m => Number(m.onay_id) === Number(r.id))
       }))
     };
