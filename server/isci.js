@@ -67,6 +67,9 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
       }
     }
 
+    // Is turu burada belirlenir; asagidaki kontroller onu kullanir
+    const isTuru = String(body.isTuru || (tip === 'tarla' ? 'ekim' : 'toplam'));
+
     // HASAT OLGUNLUK: tarla henuz buyume asamasindaysa hasat ilani acilamaz.
     // Ekim ilani bu sarta takilmaz; yalnizca hasat icin gecerli.
     if (tip === 'tarla' && isTuru === 'hasat') {
@@ -74,7 +77,7 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
         `SELECT id, asama, olgun_beklenen FROM tarlalar
           WHERE id=$1 AND player_id=$2`, [Number(body.tarlaId), playerId]);
       if (!t) throw new Error('Tarla bulunamadı');
-      if (t.asama === 'ekili' && t.olgun_beklenen
+      if ((t.asama === 'ekili' || t.asama === 'olgun') && t.olgun_beklenen
           && new Date(t.olgun_beklenen) > new Date()) {
         const kalanMs = new Date(t.olgun_beklenen) - new Date();
         const kalanDk = Math.max(0, Math.ceil(kalanMs / (60 * 1000)));
@@ -92,6 +95,9 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
         [Number(body.tarlaId), playerId]);
       if (!t) throw new Error('Tarla bulunamadı');
       if (t.kilitli) throw new Error('Bu tarla şu an başka bir iş için kilitli');
+      // Ekim ya da hasat surerken ilan acilamaz; kendi isin bitmesini bekle
+      if (t.asama === 'ekiliyor' || t.asama === 'biciliyor')
+        throw new Error('Tarla şu an çalışıyor; iş bitince ilan açılabilir');
       yerId = t.id; kilitli = 'tarlalar';
     } else {
       const { rows: [a] } = await c.query(
@@ -104,7 +110,6 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
 
     // İş türü ve hedef ürün kaydedilir:
     // tarla: ekim/hasat + buğday|mısır · ağıl: yumurta|sut|kirpma|kesim + hayvan
-    const isTuru = String(body.isTuru || (tip === 'tarla' ? 'ekim' : 'toplam'));
     const hedefUrun = String(body.hedefUrun || body.urun || '');
 
     const { rows: [i] } = await c.query(

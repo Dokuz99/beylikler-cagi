@@ -56,9 +56,10 @@ const URUN = {
 async function ayarlar(c) {
   return {
     limit: sayi(duz(await ayar(c, 'tarla_limit', 2))),
-    ekme: sayi(duz(await ayar(c, 'ekme_gun', 1))),
-    bicme: sayi(duz(await ayar(c, 'bicme_gun', 1))),
-    saat: sayi(duz(await ayar(c, 'is_gunu_saat', 6)))
+    ekme: await sureler.dk(c, 'ekme_dk', 60),
+    bicme: await sureler.dk(c, 'bicme_dk', 60),
+    gunSayisi: Math.max(1, sayi(duz(await ayar(c, 'tarla_gun_sayisi', 3)))),
+    birGun: await sureler.gunDk(c)
   };
 }
 
@@ -76,16 +77,29 @@ async function durum(pool, playerId) {
     const { rows: tarlalar } = await c.query(
       `SELECT * FROM tarlalar WHERE player_id=$1 ORDER BY id`, [playerId]);
 
+    const ust = a.gunSayisi;
     const liste = tarlalar.map(t => {
       const simdi = new Date();
-      let kalanGun = 0, asama = t.asama;
-      const hedef = asama === 'ekili' ? t.olgun_beklenen
-                  : asama === 'olgun' ? t.hasat_beklenen : null;
-      if (hedef) kalanGun = Math.max(0, Math.ceil((new Date(hedef) - simdi) / (60 * 1000)));
+      const asama = t.asama;
+      // Hasat edilebilir mi? ekili ve olgunlasma dolduysa
+      const olgunMu = asama === 'olgun' ||
+        (asama === 'ekili' && t.olgun_beklenen && new Date(t.olgun_beklenen) <= simdi);
+      // Kacinci gun: ekimden bu yana gecen sure / bir gun
+      let gun = 0;
+      if (asama === 'ekili' || asama === 'olgun') {
+        const bas = t.ekim ? new Date(t.ekim).getTime() : null;
+        const bit = t.olgun_beklenen ? new Date(t.olgun_beklenen).getTime() : null;
+        if (bas && bit && bit > bas) {
+          const gecen = Math.min(1, Math.max(0, (simdi.getTime() - bas) / (bit - bas)));
+          gun = Math.min(ust, Math.max(1, Math.ceil(gecen * ust)));
+        } else gun = ust;
+      }
+      const kalanDk = (asama === 'ekili' && t.olgun_beklenen)
+        ? Math.max(0, Math.ceil((new Date(t.olgun_beklenen) - simdi) / 60000)) : 0;
       return {
         id: t.id, urun: t.urun, asama, verim: Number(t.verim),
         ekim: t.ekim, olgun_beklenen: t.olgun_beklenen, hasat_beklenen: t.hasat_beklenen,
-        kalanGun,
+        gun, ust, kalanDk, olgunMu,
         bilgi: URUN[t.urun] || null
       };
     });
@@ -143,6 +157,12 @@ async function ek(pool, playerId, tarlaId, urun) {
   if (!URUN[urun]) throw new Error('Yalnızca buğday ya da mısır ekilebilir');
   return tx(pool, async c => {
     await yerKontrol(c, playerId);
+    // Ayni anda tek is: baska bir is surerken ekim yapilamaz
+    const { rows: [mg] } = await c.query(
+      `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId]);
+    if (mg && mg.busy_until && new Date(mg.busy_until) > new Date())
+      throw new Error('Şu an meşgulsün: ' + (mg.busy_reason || 'bir iş yapıyorsun'));
+
     const a = await ayarlar(c);
     const { rows: [t] } = await c.query(
       `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [tarlaId, playerId]);
@@ -171,17 +191,20 @@ async function ek(pool, playerId, tarlaId, urun) {
     }
 
     const yonetici = await adminMi(c, playerId);
-    const olgun = yonetici
-      ? new Date(Date.now() + 1000)
-      : dkEkle(await sureler.dk(c, 'ekme_dk', 60)
-               + await sureler.dk(c, urun === 'misir' ? 'misir_olgun_dk' : 'bugday_olgun_dk',
-                                  urun === 'misir' ? 300 : 360));
+    const ekmeDk = await sureler.dk(c, 'ekme_dk', 60);
+    // Olgunlasma = gun sayisi x bir gun
+    const olgunDk = a.gunSayisi * a.birGun;
+    const ekimBitis = yonetici ? new Date(Date.now() + 1000) : dkEkle(ekmeDk);
+    const olgun = yonetici ? new Date(Date.now() + 1000) : dkEkle(ekmeDk + olgunDk);
     await c.query(
-      `UPDATE tarlalar SET urun=$2, asama='ekili', ekim=now(), olgun_beklenen=$3,
+      `UPDATE tarlalar SET urun=$2, asama='ekiliyor', ekim=now(), olgun_beklenen=$3,
               hasat_beklenen=NULL WHERE id=$1`, [tarlaId, urun, olgun]);
-    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Tarla ekildi',
-      mesaj: `${URUN[urun].ad} · olgunlaşma ${new Date(olgun).toLocaleString('tr-TR')}` });
-    return { tarlaId, urun, olgun_beklenen: olgun };
+    // Ekim suresince oyuncu mesgul
+    await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
+      [playerId, ekimBitis, `${URUN[urun].ad} ekiyor`]).catch(() => {});
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Tarla ekiliyor',
+      mesaj: `${URUN[urun].ad} · ekim ${new Date(ekimBitis).toLocaleString('tr-TR')} · olgunlaşma ${new Date(olgun).toLocaleString('tr-TR')}` });
+    return { tarlaId, urun, olgun_beklenen: olgun, ekim_bitis: ekimBitis };
   });
 }
 
@@ -189,10 +212,16 @@ async function ek(pool, playerId, tarlaId, urun) {
 async function topla(pool, playerId, tarlaId) {
   return tx(pool, async c => {
     await yerKontrol(c, playerId);
+    const { rows: [mg] } = await c.query(
+      `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId]);
+    if (mg && mg.busy_until && new Date(mg.busy_until) > new Date())
+      throw new Error('Şu an meşgulsün: ' + (mg.busy_reason || 'bir iş yapıyorsun'));
+
     const { rows: [t] } = await c.query(
       `SELECT * FROM tarlalar WHERE id=$1 AND player_id=$2 FOR UPDATE`, [tarlaId, playerId]);
     if (!t) throw new Error('Tarla bulunamadı');
-    if (t.asama !== 'ekili') throw new Error('Toplanacak olgun ürün yok');
+    if (t.asama !== 'ekili' && t.asama !== 'olgun')
+      throw new Error('Toplanacak olgun ürün yok');
     const yonetici2 = await adminMi(c, playerId);
     if (!yonetici2 && new Date(t.olgun_beklenen) > new Date())
       throw new Error('Ürün henüz olgunlaşmadı');
@@ -205,12 +234,23 @@ async function topla(pool, playerId, tarlaId) {
     const oran = 0.5 * Number(t.verim) + 0.5 * (Number(p.guc) / 250);
     const miktar = Math.max(min, Math.round(min + (max - min) * oran));
 
-    await inv.ekle(c, playerId, t.urun, miktar);
+    // Hasat da sure alir: once 'biciliyor', sure dolunca urun CADIRA duser
+    const bicmeDk = await sureler.dk(c, 'bicme_dk', 60);
+    const bicBitis = yonetici2 ? new Date(Date.now() + 1000) : dkEkle(bicmeDk);
     await c.query(
-      `UPDATE tarlalar SET asama='toplandi', hasat_beklenen=now() WHERE id=$1`, [tarlaId]);
-    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Hasat yapıldı',
-      mesaj: `${miktar} adet ${t.urun} envanterine eklendi` });
-    return { urun: t.urun, miktar };
+      `UPDATE tarlalar SET asama='biciliyor', hasat_beklenen=$2 WHERE id=$1`,
+      [tarlaId, bicBitis]);
+    await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
+      [playerId, bicBitis, 'Hasat yapıyor']).catch(() => {});
+    await c.query(
+      `INSERT INTO depo (player_id, item_id, adet) VALUES ($1,$2,$3)
+       ON CONFLICT (player_id, item_id) DO UPDATE SET adet = depo.adet + $3`,
+      [playerId, t.urun, miktar]).catch(async () => {
+        await inv.ekle(c, playerId, t.urun, miktar);
+      });
+    await bildirim.ekle(c, { playerId, tur: 'islem', baslik: 'Hasat sürüyor',
+      mesaj: `${t.urun} · biçme ${new Date(bicBitis).toLocaleString('tr-TR')}` });
+    return { urun: t.urun, miktar, bicme_bitis: bicBitis };
   });
 }
 
