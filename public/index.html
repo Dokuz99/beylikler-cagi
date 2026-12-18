@@ -1596,12 +1596,10 @@ async function tarlaYukle() {
       v.tarlalar.map(t => {
         const asama = t.asama;
         const kalan = Number(t.kalanGun || 0);
-        // Buyuyor mu? ekili ve sure henuz dolmadi
         const buyumeDe = asama === 'ekili' && kalan > 0;
-        // Olgun mu? ekili ve sure doldu, ya da sunucu olgun dedi
+        // Sunucu 'olgun' dediyse ya da sure dolduysa hasat edilebilir
         const olgunMu = asama === 'olgun' || (asama === 'ekili' && !buyumeDe);
 
-        // Islem: asama ne ise yalnizca o yapilir
         let islem = '<span class="bos">—</span>';
         if (asama === 'ekiliyor') {
           islem = '<span class="bos">Ekiliyor · bekliyor</span>';
@@ -1618,7 +1616,6 @@ async function tarlaYukle() {
             <button data-ek="${t.id}">Ek</button>`;
         }
 
-        // Isci ilani: bekleme suresince acilmaz
         let ilan = '<span class="bos">İşçi ilanı: bekleme bitince</span>';
         if (olgunMu) {
           ilan = `<select id="ilantis-${t.id}" class="adetKutu">
@@ -1641,7 +1638,6 @@ async function tarlaYukle() {
           : buyumeDe ? 'Büyüyor'
           : (asamaAd[asama] || asama);
         const kalanYazi = olgunMu ? 'hasada hazır'
-          : asama === 'ekiliyor' ? 'ekim sürüyor'
           : kalan > 0 ? kalan + ' dk' : '—';
 
         return `<tr><td>#${t.id} (verim %${Math.round(t.verim * 100)})</td>
