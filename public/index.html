@@ -938,8 +938,15 @@ async function envanterYukle() {
     : `<p class="bos">Çadırın henüz kurulu değil. Envanter listesinden
        "Çadırı kur" dersen ${d.kapasite} birimlik depo açılır.</p>`;
 
-  $('#envDoluluk').style.width = Math.min(100, (v.agirlik / v.limit) * 100) + '%';
-  $('#envYazi').textContent = `${v.agirlik.toFixed(1)} / ${v.limit} birim`;
+  // Agirlik: /envanter ucundan gelen deger kullanilir
+  { const a = Number(v.envanter && v.envanter.agirlik) || 0;
+    const limHam = v.envanter && v.envanter.limit;
+    const lim = (limHam === 0 || limHam === '0') ? 0 : (Number(limHam) || 50);
+    $('#envDoluluk').style.width = lim > 0
+      ? Math.min(100, (a / lim) * 100) + '%' : '100%';
+    $('#envYazi').textContent = lim > 0
+      ? `${a.toFixed(1)} / ${lim} birim`
+      : `${a.toFixed(1)} birim · sınırsız (yönetici)`; }
 
   const s = v.satisSiniri || { min: 1, max: 20 };
   // Yalnızca elinde olan ürünler listelenir (sunucu zaten öyle döndürüyor)
