@@ -1908,7 +1908,8 @@ async function merkezAgilYukle() {
       <div class="satir">
         <span>${MERKEZ_HAYVAN[x.tur] || x.tur}</span>
         <strong>${x.adet} adet</strong>
-        <span class="bos">· ${x.fiyat} akçe/adet</span>
+        <span class="bos">· alış ${x.fiyat} akçe</span>
+        <span class="bos">· satış ${x.satisFiyat} akçe</span>
         <span class="bos">· merkezde ${x.havuz} adet</span>
         <input type="number" min="1" max="${x.adet}" value="1" id="magilAdet-${x.tur}" class="adetKutu" style="width:60px">
         <button data-magil="${x.tur}">Satın al</button>
