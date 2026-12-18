@@ -396,7 +396,9 @@ async function uygula(c, beylikId, islem, veri) {
         WHERE id=$3`, [alan, v, beylikId]);
 
     const adet = Math.max(0, Number(veri.madet || 0));
-    if (adet > 0) {
+    // Satis onayi: stok eklenmez, hazineden akce cikmaz.
+    // Yalnizca fiyat yazilir; oyuncular o fiyattan alir.
+    if (false) {
       // Once merkez agilindan dus
       const { rows: [stok] } = await c.query(
         `SELECT adet FROM beylik_agil WHERE beylik_id=$1 AND hayvan_turu=$2`,

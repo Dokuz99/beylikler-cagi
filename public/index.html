@@ -2821,9 +2821,9 @@ function gorevPanelKur(v) {
       + '<div class="gvSatir"><span class="gvEtiket">Satış fiyatı</span>'
       + ' <input id="gv-deger" type="number" min="1" value="100" style="width:90px"> akçe'
       + ' <span class="bos">oyuncular bu fiyattan alır</span></div>'
-      + '<div class="gvSatir" id="gv-adetKutu"><span class="gvEtiket">Alınacak adet</span>'
+      + '<div class="gvSatir" id="gv-adetKutu"><span class="gvEtiket">Satılacak adet</span>'
       + ' <input id="gv-adet" type="number" min="0" value="0" style="width:80px"> adet'
-      + ' <span class="bos">merkez ağılından düşer · ücret hazineden çıkar</span></div>'
+      + ' <span class="bos">yalnızca satış onayı için · hazineden akçe çıkmaz</span></div>'
       + '<div class="bos gvNot">Yalnızca hayvanlarda adet girilir; tarla ve ağılda adet sorulmaz.</div></div>',
     savas: () => '<b>Savaş:</b> <select id="gv-tur"><option value="toplama">Asker toplama çağrısı</option>'
       + '<option value="baslat">Savaş ilan et</option><option value="bitir">Savaşı bitir</option></select>'
@@ -2886,6 +2886,7 @@ function gorevPanelKur(v) {
     if (islem === 'vergi') veri = { oran: Number(deger('gv-oran')) };
     if (islem === 'fiyat') veri = { alan: deger('gv-alan'),
       deger: Number(deger('gv-deger')), madet: Number(deger('gv-adet') || 0) };
+    // Tarla/agil disindaki kalemler satis onayidir: stok ya da hazine islemi yok
     if (islem === 'savas') veri = { tur: deger('gv-tur'), adet: Number(deger('gv-adet')),
       hedefId: deger('gv-hedef') ? Number(deger('gv-hedef')) : null };
     if (islem === 'nobet') veri = { kisi: Number(deger('gv-kisi')) };
