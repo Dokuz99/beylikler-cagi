@@ -94,8 +94,10 @@ async function durum(pool, playerId) {
           gun = Math.min(ust, Math.max(1, Math.ceil(gecen * ust)));
         } else gun = ust;
       }
-      const kalanDk = (asama === 'ekili' && t.olgun_beklenen)
-        ? Math.max(0, Math.ceil((new Date(t.olgun_beklenen) - simdi) / 60000)) : 0;
+      const hedefDk = asama === 'ekiliyor' ? t.hasat_beklenen
+                    : asama === 'ekili' ? t.olgun_beklenen : null;
+      const kalanDk = hedefDk
+        ? Math.max(0, Math.ceil((new Date(hedefDk) - simdi) / 60000)) : 0;
       return {
         id: t.id, urun: t.urun, asama, verim: Number(t.verim),
         ekim: t.ekim, olgun_beklenen: t.olgun_beklenen, hasat_beklenen: t.hasat_beklenen,
@@ -198,7 +200,7 @@ async function ek(pool, playerId, tarlaId, urun) {
     const olgun = yonetici ? new Date(Date.now() + 1000) : dkEkle(ekmeDk + olgunDk);
     await c.query(
       `UPDATE tarlalar SET urun=$2, asama='ekiliyor', ekim=now(), olgun_beklenen=$3,
-              hasat_beklenen=NULL WHERE id=$1`, [tarlaId, urun, olgun]);
+              hasat_beklenen=$4 WHERE id=$1`, [tarlaId, urun, olgun, ekimBitis]);
     // Ekim suresince oyuncu mesgul
     await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
       [playerId, ekimBitis, `${URUN[urun].ad} ekiyor`]).catch(() => {});
