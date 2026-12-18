@@ -2668,8 +2668,8 @@ function gorevPanelKur(v) {
     const deger = (id) => { const e = $(`#${id}`); return e ? e.value : undefined; };
     let veri = {};
     if (islem === 'vergi') veri = { oran: Number(deger('gv-oran')) };
-    if (islem === 'fiyat') veri = { alan: deger('gv-alan'), deger: Number(deger('gv-deger')),
-      adet: Number(deger('gv-adet') || 0) };
+    if (islem === 'fiyat') veri = { alan: deger('gv-alan'),
+      deger: Number(deger('gv-deger')), madet: Number(deger('gv-adet') || 0) };
     if (islem === 'savas') veri = { tur: deger('gv-tur'), adet: Number(deger('gv-adet')),
       hedefId: deger('gv-hedef') ? Number(deger('gv-hedef')) : null };
     if (islem === 'nobet') veri = { kisi: Number(deger('gv-kisi')) };

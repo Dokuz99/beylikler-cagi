@@ -373,7 +373,7 @@ async function uygula(c, beylikId, islem, veri) {
       `UPDATE beyliks SET fiyatlar = jsonb_set(fiyatlar, ARRAY[$1], to_jsonb($2::int))
         WHERE id=$3`, [alan, v, beylikId]);
 
-    const adet = Math.max(0, Number(veri.adet || 0));
+    const adet = Math.max(0, Number(veri.madet || 0));
     if (adet > 0) {
       // Once merkez agilindan dus
       const { rows: [stok] } = await c.query(
