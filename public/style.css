@@ -294,5 +294,18 @@ button.mini:hover { opacity: 1; }
 #yolSohbet div:last-child { border-bottom: none; }
 #yolSohbet b { color: var(--kahve); }
 
+.sureSatir { display: grid; grid-template-columns: 1fr 90px 34px; align-items: center;
+  gap: 10px; padding: 6px 0; border-bottom: 1px dotted #d9c9a6; }
+.sureKutu { width: 100%; min-height: 38px; text-align: center; font: 700 15px Arial; }
+.sureBirim { font: 700 11px Arial; color: #9a773f; }
+#adminKayitlar { display: flex; flex-direction: column; gap: 6px; }
+.kayitSatir { display: grid; grid-template-columns: 1fr 88px; align-items: center;
+  gap: 10px; padding: 7px 0; border-bottom: 1px dotted #d9c9a6; }
+.kayitSayi { display: inline-block; min-width: 26px; margin-left: 6px;
+  font: 700 12px Arial; color: #9a773f; text-align: center;
+  background: #e3d6bc; border: 1px solid #c8b895; border-radius: 8px; padding: 2px 7px; }
+.kayitSatir .sil { min-height: 36px; background: #904d42; border-color: #7a3f36;
+  color: #fff; font-size: 13px; font-weight: 700; border-radius: 9px; }
+
 .adminNot { display: none; }
 body.yonetici .adminNot { display: block; }
