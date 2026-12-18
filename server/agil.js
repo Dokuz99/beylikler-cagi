@@ -482,6 +482,12 @@ async function isBaslat(pool, playerId, tip, tur) {
     const bitis = (await adminMi(c, playerId))
       ? new Date(Date.now() + adminSn * 1000)
       : new Date(Date.now() + dk * 60 * 1000);
+    // Is baslarken oyuncuya kilit yazilir: sure boyunca baska is yapilamaz
+    const isAdi = tip === 'sut' ? 'Süt sağıyor'
+                : tip === 'kirpma' ? 'Yün kırpıyor'
+                : tip === 'kesim' ? 'Hayvan kesiyor' : 'Yumurta topluyor';
+    await c.query(`UPDATE players SET busy_until=$2, busy_reason=$3 WHERE id=$1`,
+      [playerId, bitis, isAdi]).catch(() => {});
 
     // Araç yalnızca katalogda varsa yazılır; yumurta gibi araçsız işlerde
     // alan boş kalır (calismalar.arac_id NULL kabul eder).
