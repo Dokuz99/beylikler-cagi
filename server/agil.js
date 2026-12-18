@@ -278,9 +278,15 @@ async function hayvanAl(pool, playerId, tur) {
               ORDER BY id LIMIT 1`, [a.id])).rows[0].tur
         : null);
 
-    if (yerTur && yerTur !== tur) {
+    // Agil BOSSA tur kaydi serbest birakilir: oyuncu istedigi hayvani alabilir
+    if (yerTur && Number(canli.n) === 0) {
+      await c.query(`UPDATE agillar SET hayvan_turu=NULL WHERE id=$1`, [a.id]);
+      a.hayvan_turu = null;
+    }
+    const yerTur2 = Number(canli.n) > 0 ? yerTur : null;
+    if (yerTur2 && yerTur2 !== tur) {
       const kalan = Number(canli.n);
-      throw new Error(`Bu ${yerAd(yerTur)}de yalnızca ${TURLER[yerTur].ad.toLowerCase()} beslenir. `
+      throw new Error(`Bu ${yerAd(yerTur2)}de yalnızca ${TURLER[yerTur2].ad.toLowerCase()} beslenir. `
         + (kalan > 0
           ? `Ağılda ${kalan} adet sağ ${TURLER[yerTur].ad.toLowerCase()} var; `
             + 'çeşidi değiştirmek için önce hepsini kesmelisin.'
