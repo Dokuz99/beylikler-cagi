@@ -10,16 +10,16 @@
 <header>
   <h1>Beylikler Çağı</h1>
   <nav id="sekmeler" hidden>
-    <button data-sayfa="karakter" class="aktif"><span class="sekmeIkon">♙</span>Karakter</button>
-    <button data-sayfa="harita"><span class="sekmeIkon">⌖</span>Harita</button>
-    <button data-sayfa="cadir"><span class="sekmeIkon">⛺</span>Çadır</button>
-    <button data-sayfa="ilanlar"><span class="sekmeIkon">📜</span>İlanlar</button>
-    <button data-sayfa="pazar"><span class="sekmeIkon">⚖️</span>Pazar</button>
-    <button data-sayfa="merkez"><span class="sekmeIkon">🏰</span>Beylik</button>
-    <button data-sayfa="atolye"><span class="sekmeIkon">⚒️</span>Atölye</button>
-    <button data-sayfa="han"><span class="sekmeIkon">🍵</span>Han</button>
-    <button data-sayfa="bildirim"><span class="sekmeIkon">✉️</span>Bildirim</button>
-    <button data-sayfa="admin" id="sekmeAdmin" hidden><span class="sekmeIkon">🛠️</span>Admin</button>
+    <button data-sayfa="karakter" class="aktif">Karakter</button>
+    <button data-sayfa="harita">Harita</button>
+    <button data-sayfa="cadir">Çadır</button>
+    <button data-sayfa="ilanlar">İş İlanları</button>
+    <button data-sayfa="pazar">Pazar</button>
+    <button data-sayfa="merkez">Beylik Merkezi</button>
+    <button data-sayfa="atolye">Atölye</button>
+    <button data-sayfa="han">Han</button>
+    <button data-sayfa="bildirim">Bildirimler</button>
+    <button data-sayfa="admin" id="sekmeAdmin" hidden>Admin</button>
   </nav>
   <div id="sagUst">
     <span id="konumEtiket"></span>
@@ -29,10 +29,7 @@
 
 <main>
   <section id="panelGiris" class="girisPaneli">
-    <div class="girisArma">⚔️</div>
-    <h2 class="girisBaslik">Beylikler Çağı</h2>
-    <p class="girisSlogan">Anadolu'da bir beylik kur, üret, yönet.</p>
-    <h3>Giriş</h3>
+    <h2>Giriş</h2>
     <form id="formGiris">
       <label>Kullanıcı adı <input name="username" autocomplete="username" required></label>
       <label>Şifre <input name="password" type="password" autocomplete="current-password" required></label>
@@ -43,10 +40,7 @@
   </section>
 
   <section id="panelKayit" class="girisPaneli" hidden>
-    <div class="girisArma">🏰</div>
-    <h2 class="girisBaslik">Yeni Beylik</h2>
-    <p class="girisSlogan">Adını seç, beyliğini seç, yola çık.</p>
-    <h3>Kayıt ol</h3>
+    <h2>Kayıt ol</h2>
     <form id="formKayit">
       <label>Kullanıcı adı <input name="username" autocomplete="username" required></label>
       <label>Şifre <input name="password" type="password" autocomplete="new-password" required></label>
@@ -159,32 +153,32 @@
   </section>
 
   <section id="sayfaCadir" class="sayfa" hidden>
-    <h2>⛺ Çadır</h2>
+    <h2>Çadır</h2>
     <div id="cadirDurum"></div>
     <p class="hata" id="hataDepo"></p>
 
     <p class="bos adminNot">Üzerindeki ve depondaki ürünler Karakter sekmesinde görünür.
       Burada çadırın, deposu, tarlan ve ağılın yer alır.</p>
 
-    <h3>🌾 Tarla</h3>
+    <h3>Tarla</h3>
     <div id="tarlaDurum"></div>
     <p class="hata" id="hataTarla"></p>
     <p class="bos adminNot">Buğday: 1 gün ekme, 6 gün olgunlaşma, 1 gün biçme.
       Mısır: 1 gün ekme, 5 gün olgunlaşma, 1 gün toplama.
       Tohum envanterinde olmalı; pazarda 1 akçeye satılır.</p>
 
-    <h3>🐑 Ağıl</h3>
+    <h3>Ağıl</h3>
     <div id="agilDurum"></div>
     <p class="hata" id="hataAgil"></p>
     <p class="bos adminNot">Ağılda 6 tavuk, 4 koyun, 4 inek ve 4 dana beslenir.
       Tavuk her gün yumurta, koyun her gün süt ve 3 günde bir yün, inek her gün süt verir.
       Kesim: koyun 1-2 deri, inek 1 kg et + 1-2 deri, dana 1-3 kg et + 1-3 deri.</p>
 
-    <h3>⚒️ Üretim</h3>
+    <h3>Üretim</h3>
     <div id="atolyeTarifler"></div>
     <p class="hata" id="hataUretim"></p>
 
-    <h3>⏳ Süren üretimler</h3>
+    <h3>Süren üretimler</h3>
     <div id="atolyeUretimler"></div>
   </section>
 
@@ -645,23 +639,6 @@ function goster(oturumVar) {
     $$('.sayfa').forEach(x => { if (x.id === 'sayfaAdmin') x.hidden = true; });
   }
 }
-
-// Mobil hizli islem cubugu: bolumlere tek dokunusla gider
-(function mobilCubukKur() {
-  const cubuk = document.getElementById('mobilIslemCubugu');
-  if (!cubuk) return;
-  const guncelle = () => { cubuk.hidden = !jeton(); };
-  document.querySelectorAll('#mobilIslemCubugu [data-hizli]').forEach(b => {
-    b.onclick = () => {
-      const hedef = b.dataset.hizli;
-      if (typeof sayfaAc === 'function') sayfaAc(hedef);
-      const kutu = document.getElementById(hedef === 'tarla' || hedef === 'agil' || hedef === 'atolye'
-        ? 'sayfaCadir' : 'sayfa' + hedef[0].toUpperCase() + hedef.slice(1));
-      if (kutu) kutu.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
-  });
-  window.mobilCubukGuncelle = guncelle;
-})();
 
 function sayfaAc(ad) {
   // Yolda kilidi: başka sekmeye geçilemez
@@ -4108,12 +4085,5 @@ $('#formKayit').onsubmit = async (e) => {
 })();
 </script>
 <script src="/beylik.js"></script>
-<div id="mobilIslemCubugu" hidden>
-  <button data-hizli="tarla">🌾 Tarla</button>
-  <button data-hizli="agil">🐑 Ağıl</button>
-  <button data-hizli="atolye">⚒️ Üretim</button>
-  <button data-hizli="cadir">⛺ Çadır</button>
-  <button data-hizli="karakter">♙ Karakter</button>
-</div>
 </body>
 </html>
