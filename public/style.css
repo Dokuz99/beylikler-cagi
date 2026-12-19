@@ -492,3 +492,30 @@ body.girisModu {
   .ozetAd { font-size: 15px; }
   .ozetUclu { gap: 6px; }
 }
+
+/* ===== MOBIL: FERAH DUZEN (telefon) ===================================== */
+@media (max-width: 760px) {
+  /* Tablolar dar ekranda kaydirilir, huceler ezilmez */
+  table { display: block; overflow-x: auto; white-space: nowrap; width: 100%; }
+  th, td { padding: 7px 8px; font-size: 13px; }
+  /* Islem hucresi: dugmeler alt alta, tam genislik */
+  .islemHucresi { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  .islemHucresi button, .islemHucresi select, .islemHucresi input { width: 100% !important; }
+  /* Kartlar: iki sutun, esit yukseklik */
+  .kartlar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kart { padding: 9px; }
+  .kart strong { font-size: 17px; }
+  /* Bolum baslikleri */
+  h3, .sayfa > h3 { font-size: 15px; margin: 14px 0 8px; }
+  /* Aciklama kutulari */
+  .adminNot { font-size: 12px; padding: 7px 9px; }
+  section { padding: 12px 11px; border-radius: 10px; }
+}
+
+/* ===== MASAUSTU: OZET KART DUZENI (pc) ================================== */
+@media (min-width: 761px) {
+  .ozetUclu { grid-template-columns: repeat(3, 1fr); }
+  .kartlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+  table { width: 100%; }
+  th, td { padding: 8px 10px; }
+}
