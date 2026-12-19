@@ -770,6 +770,29 @@ async function karakterYukle() {
   } catch (e) {
     gv.cinsiyet = v.cinsiyet || 'erkek';
   }
+  // Envanter listesi en basta cizilir: giysi istegi patlasa da kaybolmaz
+  const envKutu = $('#envListe');
+  try {
+    envKutu.innerHTML = v.envanter.urunler.length
+      ? '<table><tr><th>Ürün</th><th>Adet</th><th>Ağırlık</th><th>İşlem</th></tr>' +
+        v.envanter.urunler.map(u => {
+          const elinde = Number(u.qty);
+          const secenekler = Array.from({ length: elinde }, (_, i) => i + 1)
+            .map(n => `<option value="${n}">${n}</option>`).join('');
+          return `<tr>
+            <td>${u.simge || ''} ${u.ad}</td>
+            <td>${u.qty}</td>
+            <td>${u.toplam_agirlik}</td>
+            <td class="islemHucresi">${secenekler ? `<select class="adetKutu" id="sa-${u.item_id}">${secenekler}</select>` : ''}
+              ${['kazma','balta','bicak','kova','olta','kayik'].includes(u.item_id)
+                ? '<span class="bos">ödünç · satılamaz</span>'
+                : `<button data-sat="${u.item_id}">Sat</button>`}
+              ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}">Eve bırak</button>`}
+            </td></tr>`;
+        }).join('') + '</table>'
+      : '<p class="bos">Üzerinde hiç ürün yok.</p>';
+  } catch (e) { envKutu.innerHTML = '<p class="hata">Envanter çizilemedi: ' + e.message + '</p>'; }
+
   try {
     $('#karakterFigur').innerHTML = karakterFigur(gv.cinsiyet, gv.giyilen);
     $('#giyilenListe').innerHTML = gv.giyilen.length
