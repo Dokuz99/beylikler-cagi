@@ -183,7 +183,7 @@ async function durum(pool, playerId) {
       })(),
       kurallar: {
         tavuk: 'Alındıktan 1 gün sonra yumurta; bekledikçe verim artar',
-        koyun: 'Alındıktan 1 gün sonra süt ve yün; bekledikçe verim artar',
+        koyun: 'Alındıktan 1 gün sonra süt ve deri; bekledikçe verim artar',
         inek: 'Alındıktan 1 gün sonra süt; bekledikçe verim artar',
         dana: 'Alındıktan 1 gün sonra kesilebilir; bekledikçe et ve deri artar'
       }
@@ -540,7 +540,7 @@ async function isBitir(pool, playerId) {
     const [tip, tur] = cal.tip.split('_');
     const olcek = await gucOlcek(c, playerId);
     const kisi = sayi(duz(await ayar(c, tur === 'tavuk' ? 'yumurta_tavuk_miktar'
-      : tur === 'inek' ? 'sut_inek_miktar' : 'sut_koyun_miktar', 2)));
+      : tur === 'inek' ? 'sut_inek_miktar' : 'sut_inek_miktar', 2)));
 
     // GÜN ÇARPANI: hayvan ne kadar beklediyse verim o kadar artar.
     // İşin başladığı andaki en yaşlı hayvanın günü esas alınır.
@@ -581,7 +581,10 @@ async function isBitir(pool, playerId) {
           sayi(duz(await ayar(c, 'tavuk_but_kg', 1))) * gunCarpani));
         await inv.ekle(c, playerId, 'but', adet);
         verilen.but = adet;
-      } else if (tur === 'koyun') deri = rast(await aralik(c, 'koyun_kesim_deri', '[1,2]'));
+      } else if (tur === 'koyun') {
+        et = rast(await aralik(c, 'dana_kesim_et', '[1,3]'));
+        deri = rast(await aralik(c, 'dana_kesim_deri', '[1,3]'));
+      }
       else if (tur === 'inek') {
         et = sayi(duz(await ayar(c, 'inek_kesim_et', 1)));
         deri = rast(await aralik(c, 'inek_kesim_deri', '[1,2]'));
