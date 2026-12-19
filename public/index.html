@@ -63,21 +63,21 @@
 
   <section id="sayfaKarakter" class="sayfa" hidden>
     <h2 id="karakterAd"></h2>
-    <div class="kartlar">
-      <div class="kart"><span class="etiket">Kendi beyliğim</span><strong id="k-beylik"></strong></div>
-      <div class="kart"><span class="etiket">Şu an buradayım</span><strong id="k-konum"></strong></div>
-      <div class="kart"><span class="etiket">Akçe</span><strong id="k-akce"></strong></div>
-      <div class="kart"><span class="etiket">Güç</span><strong id="k-guc"></strong></div>
-      <div class="kart"><span class="etiket">Zeka</span><strong id="k-zeka"></strong></div>
-      <div class="kart"><span class="etiket">Karizma</span><strong id="k-karizma"></strong>
-        <span class="bos" id="k-giysikarizma"></span></div>
+    <div class="ozetSerit">
+      <span class="seritKalem"><span class="seritEtiket">🏰</span><strong id="k-beylik"></strong></span>
+      <span class="seritKalem"><span class="seritEtiket">📍</span><strong id="k-konum"></strong></span>
+      <span class="seritKalem"><span class="seritEtiket">💰</span><strong id="k-akce"></strong></span>
+      <span class="seritKalem"><span class="seritEtiket">💪</span><strong id="k-guc"></strong></span>
+      <span class="seritKalem"><span class="seritEtiket">🧠</span><strong id="k-zeka"></strong></span>
+      <span class="seritKalem"><span class="seritEtiket">✨</span><strong id="k-karizma"></strong></span>
     <p class="bos" id="beylikOzet"></p>
     <p class="hata" id="seyahatBilgi"></p>
 
     <h3>Karakterin</h3>
-    <div class="figurKutu">
-      <div id="karakterFigur"></div>
-      <div class="figurYan">
+    <div class="karakterKutu">
+      <div class="karakterFigurAlan"><div id="karakterFigur"></div></div>
+      <div class="karakterYan">
+        <p class="isDurum" id="isDurumYazi"></p>
         <p class="bos adminNot">Cinsiyet kayıtta seçilir ve oyun içinde değişmez.</p>
         <h4>Giyilenler</h4>
         <div id="giyilenListe"></div>
@@ -91,7 +91,9 @@
       Sat: birim fiyat 1-20 akçe arasıdır, elinde birden fazla varsa adet seçersin.</p>
 
     <h3>Karın</h3>
-    <div class="cubuk"><div id="karinDoluluk"></div></div>
+    <div class="karinSerit" id="karinSerit">
+      <span class="karinBolum"></span><span class="karinBolum"></span><span class="karinBolum"></span>
+    </div>
     <p class="etiket" id="karinYazi"></p>
     <p class="bos" id="karinNot"></p>
 
