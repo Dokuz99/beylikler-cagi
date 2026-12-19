@@ -317,7 +317,7 @@ async function hayvanAl(pool, playerId, tur) {
     const yerTur2 = Number(canli.n) > 0 ? yerTur : null;
     if (yerTur2 && yerTur2 !== tur) {
       const kalan = Number(canli.n);
-      throw new Error(`Bu ${yerAd(yerTur2)}de yalnızca ${TURLER[yerTur2].ad.toLowerCase()} beslenir. `
+      throw new Error(`${TURLER[tur].ad} alınamaz: bu ${yerAd(yerTur2)} ${TURLER[yerTur2].ad.toLowerCase()} için ayarlı. `
         + (kalan > 0
           ? `Ağılda ${kalan} adet sağ ${TURLER[yerTur].ad.toLowerCase()} var; `
             + 'çeşidi değiştirmek için önce hepsini kesmelisin.'
