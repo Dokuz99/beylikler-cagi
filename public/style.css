@@ -460,3 +460,35 @@ body.girisModu {
   }
   #mobilIslemCubugu button:active { transform: scale(.96); }
 }
+
+/* === CADIR: parsonmen ozet karti (tasarim dili) === */
+.ozetKart {
+  background: linear-gradient(160deg, #faf2e2 0%, #efe1c4 100%);
+  border: 1px solid #d4b680; border-radius: 14px; padding: 14px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.7);
+}
+.ozetUst { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ozetSol { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ozetArma {
+  width: 46px; height: 46px; border-radius: 14px; flex: 0 0 auto;
+  background: linear-gradient(160deg, #6d1b1b 0%, #24170f 100%);
+  border: 2px solid #dfbc63; color: #f3d78a;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 17px; letter-spacing: .5px;
+}
+.ozetAd { margin: 0; font-size: 17px; color: #24170f; }
+.ozetAlt { margin: 2px 0 0; font-size: 12px; opacity: .8; }
+.ozetSag { text-align: right; flex: 0 0 auto; }
+.ozetEtiket { margin: 0; font-size: 10px; text-transform: uppercase; letter-spacing: .7px; opacity: .7; }
+.ozetDeger { margin: 0; font-size: 18px; font-weight: 700; color: #8b2626; }
+.ozetUclu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.ozetKutu {
+  background: rgba(209,181,132,.28); border: 1px solid rgba(158,120,36,.28);
+  border-radius: 10px; padding: 7px; text-align: center;
+}
+.ozetSayi { margin: 0; font-size: 15px; font-weight: 700; color: #24170f; }
+@media (max-width: 640px) {
+  .ozetArma { width: 40px; height: 40px; font-size: 15px; }
+  .ozetAd { font-size: 15px; }
+  .ozetUclu { gap: 6px; }
+}
