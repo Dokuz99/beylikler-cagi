@@ -40,6 +40,15 @@ async function tarlaAgilIlanAc(pool, playerId, body) {
     if (Number(p.akce) < ucret)
       throw new Error(`Ücret için ${ucret} akçe gerekiyor, akçen ${p.akce}`);
 
+    // Agil/tarla isi suren oyuncu o yer icin ilan acamaz
+    const { rows: [mesgul] } = await c.query(
+      `SELECT busy_until, busy_reason FROM players WHERE id=$1`, [playerId]);
+    if (mesgul && mesgul.busy_until && new Date(mesgul.busy_until) > new Date()
+        && String(mesgul.busy_reason || '').toLowerCase().includes(
+             tip === 'agil' ? 'ağıl' : 'tarla')) {
+      throw new Error(`Şu an ${mesgul.busy_reason} yapıyorsun; önce işin bitmeli.`);
+    }
+
     const notlar = require('./notlar');
 
     // İLAN AÇILIRKEN MALZEME KONTROLÜ
