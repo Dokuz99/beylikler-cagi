@@ -209,130 +209,113 @@
     <div id="pazarIlanlarim"></div>
   </section>
 
-  <section id="sayfaMerkez" class="sayfa" hidden>
-    <h2>Beylik Merkezi — <span id="merkezAd"></span></h2>
-    <div id="merkezSur"></div>
-    <div id="merkezNobetci" hidden></div>
-    <p class="bos" id="merkezDurum"></p>
+  <!-- ============================================================
+     DİVAN EKRANI (sayfaDivan · sayfaMerkez · sayfaKadi)
+     Oyunun index.html'inden bu üç bölümü sil, bu bloğu koy.
+     Kimlikler aynı kaldığı için beylik.js'e dokunmaya gerek yok.
+     ============================================================ -->
 
-    <!-- Herkes: satın alma -->
-    <h3>Satın al</h3>
-    <div id="merkezSatin"></div>
-    <p class="hata" id="hataSatin"></p>
+<!-- ===== BEYLİK MERKEZİ: sur, satın alma, divan ve kadı kapıları ===== -->
+<section id="sayfaMerkez" class="sayfa" hidden>
+  <h2>🏰 Beylik Merkezi — <span id="merkezAd"></span></h2>
 
-    <!-- Divan Merkezi ve Kadı Makamı: yan yana iki kapı -->
-    <div id="divanKapi" class="satir">
-      <button id="divanKapisi" class="buyuk">⚜️ Divan Merkezi</button>
-      <button id="kadiKapisi" class="buyuk">⚖️ Kadı Makamı</button>
-    <p class="bos adminNot">Divan görevleri, onay işleri ve beylik yönetimi burada.</p>
-    <p class="bos adminNot">Kadı Makamı'na herkes girebilir: süren davalar ve verilen cezalar açıktır.</p>
-
-    <!-- Yetkisiz oyuncuya gösterilen uyarı -->
-    <p class="hata" id="askerUyari" hidden></p>
-    <p class="hata" id="hataMerkez"></p>
-  </section>
-
-  <section id="sayfaDivan" class="sayfa" hidden>
-    <h2>Divan Merkezi — <span id="divanAdUst"></span></h2>
-    <p class="bos" id="divanKimlikUst"></p>
-    <div id="beyOzet">
-      <h3>Beylik Durumu</h3>
-      <div class="kartlar">
-        <div class="kart"><span class="etiket">Hazine</span><strong id="beyHazine">—</strong></div>
-        <div class="kart" id="beyKalemKart" style="cursor:pointer"><span class="etiket">Depo kalemi</span><strong id="beyKalem">—</strong><span class="bos">detay için tıkla</span></div>
-        <div class="kart"><span class="etiket">Oyuncu</span><strong id="beyOyuncu">—</strong></div>
-      </div>
-      <div id="beyStok"></div>
-      <div id="beyStokPencere" hidden>
-        <div class="pencereBaslik">
-          <strong>Beylik Deposu</strong>
-          <button id="beyStokKapat">✕ Kapat</button>
-        </div>
-        <div id="beyStokDetay"></div>
-      </div>
+  <!-- Sur görünümü -->
+  <div class="surKart">
+    <div class="surUst">
+      <span style="font-size:19px">🏯</span>
+      <span class="ad">Beylik Suru</span>
+      <span class="etiket" id="surSeviye">Seviye 1</span>
     </div>
-
-    <div id="beyTalepler">
-      <h3>Talep edilen görevler <span class="bos">(divanın önerileri)</span></h3>
-      <div id="beyTalepListe"></div>
-      <p class="bos" id="beyTalepBos" hidden>Onay bekleyen öneri yok.</p>
-      <h4>Son işlemler <span class="bos">(son 30 · kaydırılabilir)</span></h4>
-      <div id="beyGecmis" style="max-height:220px;overflow:auto;border:1px solid #d9c9a8;border-radius:8px;padding:8px"></div>
+    <div class="surSahne">
+      <div class="kule"><div class="pencere"></div></div>
+      <div class="duvar"></div>
+      <div class="kule"><div class="pencere"></div></div>
+      <div class="duvar"></div>
+      <div class="kule"><div class="pencere"></div></div>
+      <div class="kapi"></div>
     </div>
+    <div class="surBar"><span id="surCubuk" style="width:0%"></span></div>
+    <div class="surAlt" id="surYazi">Sur bilgisi yükleniyor…</div>
+  </div>
+  <div id="merkezSur"></div>
+  <div id="merkezNobetci" hidden></div>
+  <p class="bos" id="merkezDurum"></p>
 
-    <div id="beyDivan">
-      <h3>Divan görevleri ver</h3>
-      <p class="bos">Beyliğindeki oyuncuya görev verebilirsin. Görev değişince eskisi kapanır.</p>
-      <div id="beyDivanListe"></div>
-      <p class="hata" id="hataDivanVer"></p>
-    </div>
+  <!-- Herkes: satın alma -->
+  <h3>🛒 Satın al</h3>
+  <div id="merkezSatin"></div>
+  <p class="hata" id="hataSatin"></p>
 
-    <div id="beyDuyuru">
-      <h3>Beyliğe duyuru gönder</h3>
-      <textarea id="beyDuyuruMetin" rows="3" maxlength="300"
-        placeholder="Beylik oyuncularına duyurmak istediğin metin" style="width:100%"></textarea>
-      <button id="beyDuyuruGonder">Duyuruyu gönder</button>
-      <p class="bos">Duyuru, beyliğindeki bütün oyunculara bildirim olarak gider.</p>
-      <p class="hata" id="hataDuyuru"></p>
-    </div>
+  <!-- Divan ve Kadı kapıları -->
+  <h3>⚜️ Divan</h3>
+  <div id="divanKapi" class="satir">
+    <button id="divanKapisi" class="buyuk">⚜️ Divan Merkezi</button>
+    <button id="kadiKapisi" class="buyuk">⚖️ Kadı Makamı</button>
+  </div>
+  <div class="inset" style="margin-top:8px">
+    <p><b>Divan</b></p>
+    <p class="muted">Görevliler kendi işini görür: Bey görev verir ve önerileri onaylar,
+      Defterdar fiyat ve hazineyi, Beylerbeyi savaş ve askeri işleri, Kadı davaları yürütür.</p>
+  </div>
 
-    <div id="magilKapisi">
-      <button id="magilAc" class="buyuk">🐄 Merkez Ağılı</button>
-      <p class="bos">Stokları gör, hayvan satın al. Ücret beylik hazinesinden düşer.</p>
-    </div>
-    <div id="magilPencere" hidden>
-      <div class="pencereBaslik">
-        <strong>Merkez Ağılı</strong>
-        <button id="magilKapat">✕ Kapat</button>
-      </div>
-      <p class="bos" id="magilHazine"></p>
-      <div id="magilStok"></div>
-    </div>
+  <p class="hata" id="askerUyari" hidden></p>
+  <p class="hata" id="hataMerkez"></p>
+</section>
 
-    <div id="gorevPanel" hidden>
-      <h3>Görev Merkezi — <span id="gorevAd"></span></h3>
-      <p class="bos" id="gorevAciklama"></p>
-      <div id="gorevIslemler"></div>
-      <p class="hata" id="hataGorev"></p>
-      <p class="hata" id="hataGorevIslem"></p>
+<!-- ===== DİVAN MERKEZİ: bey ve görevli görünümleri ===== -->
+<section id="sayfaDivan" class="sayfa" hidden>
+  <h2>⚜️ Divan Merkezi — <span id="divanAd"></span></h2>
+  <p class="bos" id="divanKimlik"></p>
 
-    <h3>Onay bekleyen işlemler</h3>
-    <div id="onayKutu"></div>
-    <p class="hata" id="hataOnay"></p>
+  <!-- GÖREVLİ: kendi işlemleri -->
+  <div id="gorevPanel" hidden>
+    <h3>🎖️ Görev Merkezi — <span id="gorevAd"></span></h3>
+    <p class="bos" id="gorevAciklama"></p>
+    <div id="gorevIslemler"></div>
+    <p class="hata" id="hataGorev"></p>
+    <p class="hata" id="hataGorevIslem"></p>
+  </div>
 
-    <div id="divanListeKutu" hidden>
-      <h3>Divan</h3>
-      <div id="divanListe"></div>
+  <!-- ONAY BEKLEYEN İŞLEMLER: bey ve görevli ikisi de görür -->
+  <h3>📥 Onay bekleyen işlemler</h3>
+  <div id="onayKutu"></div>
+  <p class="hata" id="hataOnay"></p>
 
-    <div id="tahtPanel" hidden>
-      <h3>Beylik Yönetimi</h3>
-      <div id="beylikYonetim"></div>
-      <p class="hata" id="hataBeylik"></p>
-      <div id="divanYonetim"></div>
+  <!-- DİVAN LİSTESİ: yalnızca bey -->
+  <div id="divanListeKutu" hidden>
+    <h3>👥 Divan</h3>
+    <div id="divanListe"></div>
+  </div>
 
-      <h4>Son divan işlemleri</h4>
-      <p class="bos adminNot">Beylik adına yapılan son 50 işlem: kim önerdi, bey ne karar verdi.</p>
-      <div id="divanIslemler" class="kutu kaydir"></div>
+  <!-- BEY: beylik yönetimi -->
+  <div id="tahtPanel" hidden>
+    <h3>👑 Beylik Yönetimi</h3>
+    <div id="beylikYonetim"></div>
+    <p class="hata" id="hataBeylik"></p>
+    <div id="divanYonetim"></div>
 
-      <h4>Beylik deposu</h4>
-      <div id="beylikStok"></div>
+    <h4>📜 Son divan işlemleri</h4>
+    <p class="bos">Beylik adına yapılan son 50 işlem: kim önerdi, bey ne karar verdi.</p>
+    <div id="divanIslemler" class="kutu kaydir"></div>
 
+    <h4>🧰 Beylik deposu</h4>
+    <div id="beylikStok"></div>
+  </div>
+</section>
 
+<!-- ===== KADI MAKAMI: davalar ve zindan ===== -->
+<section id="sayfaKadi" class="sayfa" hidden>
+  <h2>⚖️ Kadı Makamı — <span id="kadiBeylik"></span></h2>
+  <p class="bos">Buraya herkes girebilir. Süren davalar ve verilen cezalar açıktır.
+    Şikâyet etmek için Han sekmesindeki sohbette bir mesajın yanındaki
+    "Kadıya şikâyet et" düğmesini kullan.</p>
 
-  </section>
+  <h3>📜 Süren davalar</h3>
+  <div id="davaListe"></div>
 
-  <section id="sayfaKadi" class="sayfa" hidden>
-    <h2>⚖️ Kadı Makamı — <span id="kadiBeylik"></span></h2>
-    <p class="bos adminNot">Buraya herkes girebilir. Süren davalar ve verilen cezalar açıktır.
-      Şikâyet etmek için Han sekmesindeki sohbette bir mesajın yanındaki
-      "Kadıya şikâyet et" düğmesini kullan.</p>
-
-    <h3>Süren davalar</h3>
-    <div id="davaListe"></div>
-
-    <h3>Zindanda olanlar</h3>
-    <div id="zindanListe"></div>
-  </section>
+  <h3>🔒 Zindanda olanlar</h3>
+  <div id="zindanListe"></div>
+</section>
 
   <section id="sayfaHan" class="sayfa" hidden>
     <h2>🏠 Han — <span id="hanBeylik"></span></h2>
