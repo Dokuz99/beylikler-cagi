@@ -3268,7 +3268,6 @@ async function oyunSifirlaKur() {
       const out = await api('/admin/sifirla', { method: 'POST', body: JSON.stringify({}) });
       if (hata) hata.textContent = 'Sıfırlandı. Beylik sayısı: ' + (out.beylik || 0);
       await kayitlarYukle();
-  oyunSifirlaKur();
     } catch (e) { if (hata) hata.textContent = 'Sıfırlanamadı: ' + e.message; }
   };
 }
