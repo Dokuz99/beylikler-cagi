@@ -366,12 +366,3 @@ body.yonetici .adminNot { display: block; }
   flex: 1 1 0; border-radius: 8px; border: 1px solid var(--altin);
   transition: background .25s;
 }
-
-/* Karakter ekrani: yan kutu bosken sismesin */
-.karakterYan { display: flex; flex-direction: column; gap: 6px; }
-.karakterYan:empty { display: none; }
-.karakterFigurAlan { display: flex; align-items: center; justify-content: center; }
-
-/* Karin seridi daha ince */
-.karinSerit { display: flex; gap: 5px; height: 12px; margin: 6px 0 4px; }
-.karinBolum { flex: 1 1 0; border-radius: 6px; border: 1px solid var(--altin); }
