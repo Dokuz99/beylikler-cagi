@@ -726,10 +726,16 @@ async function karakterYukle() {
   $('#konumEtiket').textContent = k.bulundugu || k.beylik;
   $('#beylikOzet').textContent = '';   // kasa yalnızca Beylik Yönetimi'nde
   $('#seyahatBilgi').textContent = k.mesgul ? `Şu an: ${k.mesgul}` : '';
+  { const iy = $('#isDurumYazi');
+    if (iy) iy.textContent = k.mesgul ? `⏳ ${k.mesgul}` : 'Boşta · bir iş yapmıyorsun'; }
 
   // Karın çubuğu: 0-3 arası
-  const yuzde = Math.min(100, (k.karin / k.karinLimiti) * 100);
-  $('#karinDoluluk').style.width = yuzde + '%';
+  // Karin seridi: her bolum sirayla kirmizi, sari, yesil
+  { const dolu = Math.max(0, Math.min(3, Number(k.karin) || 0));
+    const renkler = ['#8b2626', '#c59b3c', '#2f7d32'];
+    document.querySelectorAll('#karinSerit .karinBolum').forEach((el, i) => {
+      el.style.background = i < dolu ? renkler[i] : 'rgba(0,0,0,.10)';
+    }); }
   $('#karinYazi').textContent = `Karın: ${k.karin} / ${k.karinLimiti}`;
   $('#karinNot').textContent = k.doydu
     ? 'Karnın doydu.'

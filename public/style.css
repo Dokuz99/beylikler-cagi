@@ -336,3 +336,33 @@ body.yonetici .adminNot { display: block; }
   .gvEtiket { min-width: 100%; }
   .gvSatir input[type="number"], .gvSatir select { flex: 1; }
 }
+
+/* === KARAKTER: tek satir ozet seridi === */
+.ozetSerit {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  padding: 8px 10px; background: #fbf3e2;
+  border: 1px solid var(--altin); border-radius: 10px;
+}
+.seritKalem { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.seritKalem + .seritKalem { border-left: 1px solid rgba(181,139,60,.35); padding-left: 8px; }
+.seritEtiket { font-size: 12px; opacity: .75; }
+.seritKalem strong { font-size: 14px; }
+@media (max-width: 640px) { .seritKalem strong { font-size: 13px; } .seritEtiket { font-size: 11px; } }
+
+/* === KARAKTER: figur ve is durumu === */
+.karakterKutu {
+  display: flex; gap: 14px; align-items: flex-start;
+  background: #fbf3e2; border: 1px solid var(--altin);
+  border-radius: 12px; padding: 12px;
+}
+.karakterFigurAlan { flex: 0 0 auto; }
+.karakterYan { flex: 1 1 auto; min-width: 0; }
+.isDurum { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #8b2626; }
+@media (max-width: 520px) { .karakterKutu { flex-direction: column; align-items: center; } }
+
+/* === KARIN: uc bolumlu serit === */
+.karinSerit { display: flex; gap: 6px; height: 18px; }
+.karinBolum {
+  flex: 1 1 0; border-radius: 8px; border: 1px solid var(--altin);
+  transition: background .25s;
+}
