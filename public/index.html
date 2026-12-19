@@ -63,32 +63,25 @@
 
   <section id="sayfaKarakter" class="sayfa" hidden>
     <h2 id="karakterAd"></h2>
-    <div class="ozetSerit">
-      <span class="seritKalem"><span class="seritEtiket">🏰</span><strong id="k-beylik"></strong></span>
-      <span class="seritKalem"><span class="seritEtiket">📍</span><strong id="k-konum"></strong></span>
-      <span class="seritKalem"><span class="seritEtiket">💰</span><strong id="k-akce"></strong></span>
-      <span class="seritKalem"><span class="seritEtiket">💪</span><strong id="k-guc"></strong></span>
-      <span class="seritKalem"><span class="seritEtiket">🧠</span><strong id="k-zeka"></strong></span>
-      <span class="seritKalem"><span class="seritEtiket">✨</span><strong id="k-karizma"></strong></span>
+    <div class="kartlar">
+      <div class="kart"><span class="etiket">Kendi beyliğim</span><strong id="k-beylik"></strong></div>
+      <div class="kart"><span class="etiket">Şu an buradayım</span><strong id="k-konum"></strong></div>
+      <div class="kart"><span class="etiket">Akçe</span><strong id="k-akce"></strong></div>
+      <div class="kart"><span class="etiket">Güç</span><strong id="k-guc"></strong></div>
+      <div class="kart"><span class="etiket">Zeka</span><strong id="k-zeka"></strong></div>
+      <div class="kart"><span class="etiket">Karizma</span><strong id="k-karizma"></strong>
+        <span class="bos" id="k-giysikarizma"></span></div>
     <p class="bos" id="beylikOzet"></p>
     <p class="hata" id="seyahatBilgi"></p>
 
-    <div class="karakterKutu">
-      <div class="karakterFigurAlan"><div id="karakterFigur"></div></div>
-      <div class="karakterYan">
-        <p class="isDurum" id="isDurumYazi"></p>
+    <h3>Karakterin</h3>
+    <div class="figurKutu">
+      <div id="karakterFigur"></div>
+      <div class="figurYan">
         <p class="bos adminNot">Cinsiyet kayıtta seçilir ve oyun içinde değişmez.</p>
         <h4>Giyilenler</h4>
         <div id="giyilenListe"></div>
-        <h4>Karın</h4>
-        <div class="karinSerit" id="karinSerit">
-          <span class="karinBolum"></span><span class="karinBolum"></span><span class="karinBolum"></span>
-        </div>
-        <p class="etiket" id="karinYazi"></p>
-        <p class="bos" id="karinNot"></p>
-      </div>
-    </div>
-
+  
     <h4>Envanter · <span id="envYazi"></span></h4>
     <div class="cubuk"><div id="envDoluluk"></div></div>
 
@@ -97,6 +90,10 @@
     <p class="bos adminNot">Yalnızca üzerinde taşıdığın ürünler görünür; depoya bıraktıkların burada çıkmaz.
       Sat: birim fiyat 1-20 akçe arasıdır, elinde birden fazla varsa adet seçersin.</p>
 
+    <h3>Karın</h3>
+    <div class="cubuk"><div id="karinDoluluk"></div></div>
+    <p class="etiket" id="karinYazi"></p>
+    <p class="bos" id="karinNot"></p>
 
     <p class="bos adminNot">Karın 3 birimde doyar. Yiyecekler envanter listesindeki "Ye" düğmesiyle yenir.
       Gün sonunda karın dolmamışsa rastgele iki özellikten 2'şer puan kaybedersin.</p>
@@ -770,29 +767,6 @@ async function karakterYukle() {
   } catch (e) {
     gv.cinsiyet = v.cinsiyet || 'erkek';
   }
-  // Envanter listesi en basta cizilir: giysi istegi patlasa da kaybolmaz
-  const envKutu = $('#envListe');
-  try {
-    envKutu.innerHTML = v.envanter.urunler.length
-      ? '<table><tr><th>Ürün</th><th>Adet</th><th>Ağırlık</th><th>İşlem</th></tr>' +
-        v.envanter.urunler.map(u => {
-          const elinde = Number(u.qty);
-          const secenekler = Array.from({ length: elinde }, (_, i) => i + 1)
-            .map(n => `<option value="${n}">${n}</option>`).join('');
-          return `<tr>
-            <td>${u.simge || ''} ${u.ad}</td>
-            <td>${u.qty}</td>
-            <td>${u.toplam_agirlik}</td>
-            <td class="islemHucresi">${secenekler ? `<select class="adetKutu" id="sa-${u.item_id}">${secenekler}</select>` : ''}
-              ${['kazma','balta','bicak','kova','olta','kayik'].includes(u.item_id)
-                ? '<span class="bos">ödünç · satılamaz</span>'
-                : `<button data-sat="${u.item_id}">Sat</button>`}
-              ${u.cadir_esya ? '' : `<button data-eve="${u.item_id}">Eve bırak</button>`}
-            </td></tr>`;
-        }).join('') + '</table>'
-      : '<p class="bos">Üzerinde hiç ürün yok.</p>';
-  } catch (e) { envKutu.innerHTML = '<p class="hata">Envanter çizilemedi: ' + e.message + '</p>'; }
-
   try {
     $('#karakterFigur').innerHTML = karakterFigur(gv.cinsiyet, gv.giyilen);
     $('#giyilenListe').innerHTML = gv.giyilen.length
