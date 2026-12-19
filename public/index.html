@@ -190,7 +190,6 @@
       ödenir; iş boyunca balta ya da kazma sende durur, iş bitince araç ve çıkan ürün beyliğe döner.</p>
     <div id="ilanListe"></div>
     <p class="hata" id="hataIlan"></p>
-    <div id="calismaListe"></div>
     <div id="uzakIlanlar"></div>
 
     <div id="beylikEnvanter"></div>
@@ -1482,16 +1481,6 @@ async function ilanYukle() {
         <td>${ilanVerenYazi(i)}</td>
         <td>${ben.id === i.veren_id
             ? `<button data-kaldir="${i.id}" class="sil">Kaldır</button>` : ''}</td></tr>`).join('') + '</table>'
-    : '';
-
-  $('#calismaListe').innerHTML = v.calismalar.length
-    ? '<h3>Çalışmaların</h3><table><tr><th>İş</th><th>Ürün</th><th>Bitiş</th><th></th></tr>' +
-      v.calismalar.map(c => {
-        const bitti = new Date(c.bitis) <= new Date();
-        return `<tr><td>${c.tip}</td><td>${c.urun_id}</td>
-          <td>${new Date(c.bitis).toLocaleString('tr-TR')}</td>
-          <td>${c.teslim ? 'Teslim edildi' : bitti ? `<button data-bitir="${c.id}">Bitir ve teslim et</button>` : 'Sürüyor'}</td></tr>`;
-      }).join('') + '</table>'
     : '';
 
   $$('[data-gir]').forEach(b => b.onclick = async () => {
