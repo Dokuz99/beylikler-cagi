@@ -370,3 +370,54 @@ th { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: #7
   .secim { grid-template-columns: repeat(5, 1fr); }
   .geriDugme { position: sticky; transform: none; left: auto; margin: 10px auto; }
 }
+
+/* ---------- 20. DÜZELTME: koyu zemin üstündeki tüm yazılar ----------
+   Divan, Kadı, Merkez, Han, Bildirim ve Admin ekranlarında başlıklar
+   doğrudan zemine oturuyor. Kart içinde olanlar koyu, zemindekiler açık olur. */
+
+/* Zemindeki başlıklar: altın */
+.sayfa > h1, .sayfa > h2, .sayfa > h3, .sayfa > h4 { color: var(--gold-300); }
+.sayfa > h3, .sayfa > h4 {
+  border-bottom: 1px solid rgba(197,155,60,.45);
+  padding-bottom: 5px;
+}
+/* Sayfa başlığı (h2) parşömen kart gibi dursun */
+.sayfa > h2 {
+  background: linear-gradient(160deg, var(--parchment-50) 0%, var(--parchment-100) 100%);
+  border: 1px solid var(--parchment-300);
+  border-radius: 16px;
+  padding: 12px 14px;
+  color: var(--ink);
+  font-size: 17px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.65);
+}
+/* Ama divan içindeki kart başlıkları koyu kalır */
+.kart h1, .kart h2, .kart h3, .kart h4,
+.panel h1, .panel h2, .panel h3, .panel h4,
+.kutu h1, .kutu h2, .kutu h3, .kutu h4,
+.kimlik h1, .kimlik h2, .kimlik h3, .kimlik h4 { color: var(--ink); }
+
+/* Zemin üstündeki tablo ve açıklama yazıları */
+.sayfa table th { color: var(--gold-600); border-bottom: 1px solid rgba(197,155,60,.4); }
+.sayfa table td { color: var(--parchment-100); border-bottom: 1px solid rgba(197,155,60,.22); background: transparent; }
+.sayfa > .bos, .sayfa > p.bos { color: var(--muted); font-style: italic; }
+.sayfa > .hata, .sayfa > p.hata { color: #e08a82; }
+
+/* Divan/Kadı listeleri birer kart gibi görünsün */
+#onayKutu .satir, #divanListe .satir, #divanYonetim .satir,
+#beylikYonetim .satir, #divanIslemler .satir, #beylikStok .satir,
+#davaListe .satir, #zindanListe .satir, #merkezSatin .satir,
+#merkezSur .satir, #ilanListe .satir, #pazarListe .satir,
+#bildirimListe .satir, #calismaListe .satir, #envListe .satir,
+#giyilenListe .satir, #beylikListe .satir {
+  color: var(--ink);
+}
+/* Bu listelerde kart olmayan başlıklar altın */
+#onayKutu > h3, #onayKutu > h4, #divanIslemler > h4, #beylikStok > h4 { color: var(--gold-300); }
+
+/* Han sohbeti ve mektup satırları */
+#hanSohbet .sohbetSatir, #mektupSohbet .sohbetSatir, #mektupArkadaslar .satir { color: var(--ink); }
+
+/* Admin paneli zeminde açık yazı */
+#sayfaAdmin h3, #sayfaAdmin h4, #sayfaAdmin summary { color: var(--gold-300); }
+#sayfaAdmin details { border-bottom: 1px solid rgba(197,155,60,.3); padding-bottom: 6px; margin-bottom: 8px; }
